@@ -45,16 +45,15 @@ The API keys for Clerk, OpenAI, TTS and Resend are set as environment variables 
 
 ## Tests
 
-270 Vitest test files cover the UI, Convex functions and Netlify functions.
+Vitest tests cover the UI, Convex functions and Netlify functions.
 
 ```sh
 npm run test:run     # the full test suite once
 npm run verify       # lint, app and Convex type checks, tests
 ```
 
-There are also coverage, code-metrics and mutation-testing scripts (`npm run quality:*`); see [docs/quality/README.md](docs/quality/README.md).
+There are also coverage, code-metrics and mutation-testing scripts (`npm run quality:*`); see [quality/README.md](quality/README.md).
 
 ## More
 
 - [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md): product thesis, system map and data model
-- [docs/convex/README.md](docs/convex/README.md): backend notes

@@ -15,7 +15,8 @@
     "scripts/**/*.ts",
     "tests/**/*.{ts,tsx}"
   ],
-  "ignoreDependencies": ["tailwindcss"],
+  "ignoreDependencies": ["tailwindcss", "@vitest/coverage-istanbul"],
+  "ignoreBinaries": ["python3"],
   "ignoreExportsUsedInFile": true,
   "vitest": {
     "config": "vitest.config.ts"
