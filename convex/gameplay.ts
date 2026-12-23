@@ -26,7 +26,6 @@ import {
   clearSentenceBoard as clearSentenceBoardRule,
   confirmSentenceRound as confirmSentenceRoundRule,
   buildSentenceAnswerPatch,
-  validateTimedOutFlag,
 } from "./rules/sentenceGameplayRules";
 import { getEffectiveQuestionStartTime } from "../lib/duelTiming";
 import { getDuelQuestionOrThrow, requireWordDuelQuestion } from "./rules/duelScoringRules";
@@ -35,91 +34,37 @@ import {
   planSkipCountdown,
 } from "./rules/countdownPlanners";
 
-type DuelLifecycleIntent = {
-  completed: boolean;
-  completeWeeklyGoalMilestone: boolean;
-  completeSpacedRepetition: boolean;
-};
-
-const noLifecycleIntent: DuelLifecycleIntent = {
-  completed: false,
-  completeWeeklyGoalMilestone: false,
-  completeSpacedRepetition: false,
-};
-
-async function scheduleLifecycleCompletions(
+/**
+ * Shared tail of every answer/timeout mutation: once both players have answered,
+ * move to the next question or finish the duel. Goal progress for a finished
+ * duel is scheduled server-side so it does not depend on the client staying
+ * connected. A duel that ran out of lives is already completed and stops here.
+ */
+async function advanceDuelIfBothAnswered(
   ctx: MutationCtx,
-  duelId: Id<"duels">,
-  intent: DuelLifecycleIntent
+  duelId: Id<"duels">
 ): Promise<void> {
-  if (!intent.completed) return;
-  if (intent.completeWeeklyGoalMilestone) {
+  const duel = await ctx.db.get(duelId);
+  if (!duel || duel.status !== "active" || !haveBothPlayersAnswered(duel)) return;
+
+  const nextItemIndex = duel.currentItemIndex + 1;
+  if (nextItemIndex < getSessionItems(duel).length) {
+    await ctx.db.patch(duelId, buildNextRoundPatch(duel, nextItemIndex, Date.now()));
+    return;
+  }
+
+  await ctx.db.patch(duelId, buildFinalCompletionPatch(duel, nextItemIndex));
+
+  if (shouldCompleteWeeklyGoalBoss(duel)) {
     await ctx.scheduler.runAfter(0, internal.gameplay.completeWeeklyGoalMilestoneDuelInternal, {
       duelId,
     });
   }
-  if (intent.completeSpacedRepetition) {
+  if (shouldCompleteSpacedRepetitionDuel(duel)) {
     await ctx.scheduler.runAfter(0, internal.gameplay.completeSpacedRepetitionDuelInternal, {
       duelId,
     });
   }
-}
-
-async function advanceDuelIfBothAnswered(
-  ctx: MutationCtx,
-  duelId: Id<"duels">,
-  duel: Doc<"duels">,
-  itemCount: number
-): Promise<DuelLifecycleIntent> {
-  if (!haveBothPlayersAnswered(duel)) {
-    return noLifecycleIntent;
-  }
-
-  const nextItemIndex = duel.currentItemIndex + 1;
-
-  if (nextItemIndex >= itemCount) {
-    const bossWasDefeated = shouldCompleteWeeklyGoalBoss(duel);
-
-    await ctx.db.patch(duelId, buildFinalCompletionPatch(duel, nextItemIndex));
-
-    const intent: DuelLifecycleIntent = {
-      completed: true,
-      completeWeeklyGoalMilestone: Boolean(duel.weeklyGoalId && duel.bossType && bossWasDefeated),
-      completeSpacedRepetition: shouldCompleteSpacedRepetitionDuel(duel),
-    };
-    await scheduleLifecycleCompletions(ctx, duelId, intent);
-    return intent;
-  }
-
-  await ctx.db.patch(duelId, buildNextRoundPatch(duel, nextItemIndex, Date.now()));
-  return noLifecycleIntent;
-}
-
-/**
- * Shared post-answer tail for `answerDuel` / `timeoutAnswer`: re-read the duel
- * after the patch, then advance it if both players have answered, report the
- * already-completed lifecycle intent, or no-op.
- */
-async function finalizeAfterAnswer(
-  ctx: MutationCtx,
-  duelId: Id<"duels">
-): Promise<DuelLifecycleIntent> {
-  const updatedDuel = await ctx.db.get(duelId);
-  if (!updatedDuel) {
-    return noLifecycleIntent;
-  }
-  if (updatedDuel.status === "active") {
-    const itemCount = getSessionItems(updatedDuel).length;
-    return await advanceDuelIfBothAnswered(ctx, duelId, updatedDuel, itemCount);
-  }
-  if (updatedDuel.status === "completed") {
-    return {
-      completed: true,
-      completeWeeklyGoalMilestone: shouldCompleteWeeklyGoalBoss(updatedDuel),
-      completeSpacedRepetition: shouldCompleteSpacedRepetitionDuel(updatedDuel),
-    };
-  }
-  return noLifecycleIntent;
 }
 
 // ===========================================
@@ -153,7 +98,7 @@ export const answerDuel = mutation({
       await ctx.db.patch(duelId, answerPatch);
     }
 
-    return await finalizeAfterAnswer(ctx, duelId);
+    await advanceDuelIfBothAnswered(ctx, duelId);
   },
 });
 
@@ -183,7 +128,7 @@ export const timeoutAnswer = mutation({
       await ctx.db.patch(duelId, timeoutPatch);
     }
 
-    return await finalizeAfterAnswer(ctx, duelId);
+    await advanceDuelIfBothAnswered(ctx, duelId);
   },
 });
 
@@ -310,9 +255,10 @@ export const answerSentenceRound = mutation({
   args: {
     duelId: v.id("duels"),
     questionIndex: v.number(),
+    // Sent by the client but not used: only the server knows whether the round was solved.
     timedOut: v.boolean(),
   },
-  handler: async (ctx, { duelId, questionIndex, timedOut }) => {
+  handler: async (ctx, { duelId, questionIndex }) => {
     const { duel, playerRole, isChallenger } = await getDuelParticipant(ctx, duelId);
 
     validateActiveQuestion(
@@ -330,20 +276,17 @@ export const answerSentenceRound = mutation({
       });
     }
 
-    validateTimedOutFlag(timedOut);
-
     const answerPatch = buildSentenceAnswerPatch({
       duel,
       playerRole,
       isChallenger,
-      timedOut,
       questionIndex,
     });
     if (Object.keys(answerPatch).length > 0) {
       await ctx.db.patch(duelId, answerPatch);
     }
 
-    return await finalizeAfterAnswer(ctx, duelId);
+    await advanceDuelIfBothAnswered(ctx, duelId);
   },
 });
 

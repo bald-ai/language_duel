@@ -154,7 +154,7 @@ describe("duel gameplay", () => {
       _handler: (
         ctx: unknown,
         args: { duelId: Id<"duels">; selectedAnswer: string; questionIndex: number }
-      ) => Promise<{ completed: boolean; completeWeeklyGoalMilestone: boolean; completeSpacedRepetition: boolean }>;
+      ) => Promise<void>;
     })._handler;
 
     await handler(createCtx(db, "clerk_1"), {
@@ -294,17 +294,12 @@ describe("duel gameplay", () => {
     expect(db.duels[0].challengerPerfectRun).toBe(false);
 
     const schedulerRunAfter = vi.fn();
-    const result = await handler(createCtx(db, "clerk_2", schedulerRunAfter), {
+    await handler(createCtx(db, "clerk_2", schedulerRunAfter), {
       duelId: "duel_1" as Id<"duels">,
       selectedAnswer: "mesa",
       questionIndex: 0,
     });
 
-    expect(result).toEqual({
-      completed: true,
-      completeWeeklyGoalMilestone: true,
-      completeSpacedRepetition: false,
-    });
     expect(db.duels[0].livesRemaining).toBe(1);
     expect(db.duels[0].status).toBe("completed");
     expect(db.duels[0].opponentPerfectRun).toBe(false);
@@ -338,19 +333,17 @@ describe("duel gameplay", () => {
       _handler: (
         ctx: unknown,
         args: { duelId: Id<"duels">; questionIndex: number }
-      ) => Promise<{ completed: boolean; completeWeeklyGoalMilestone: boolean; completeSpacedRepetition: boolean }>;
+      ) => Promise<void>;
     })._handler;
 
-    const result = await handler(createCtx(db, "clerk_1"), {
+    const schedulerRunAfter = vi.fn();
+    await handler(createCtx(db, "clerk_1", schedulerRunAfter), {
       duelId: "duel_1" as Id<"duels">,
       questionIndex: 0,
     });
 
-    expect(result).toEqual({
-      completed: true,
-      completeWeeklyGoalMilestone: false,
-      completeSpacedRepetition: false,
-    });
+    // A lost attempt must not count towards the goal.
+    expect(schedulerRunAfter).not.toHaveBeenCalled();
     expect(db.duels[0].livesRemaining).toBe(0);
     expect(db.duels[0].status).toBe("completed");
     expect(db.duels[0].challengerLastAnswer).toBe("__TIMEOUT__");
@@ -553,14 +546,14 @@ describe("self-duel gameplay", () => {
     _handler: (
       ctx: unknown,
       args: { duelId: Id<"duels">; selectedAnswer: string; questionIndex: number }
-    ) => Promise<{ completed: boolean; completeWeeklyGoalMilestone: boolean; completeSpacedRepetition: boolean }>;
+    ) => Promise<void>;
   })._handler;
 
   const timeoutHandler = (timeoutAnswer as unknown as {
     _handler: (
       ctx: unknown,
       args: { duelId: Id<"duels">; questionIndex: number }
-    ) => Promise<{ completed: boolean; completeWeeklyGoalMilestone: boolean; completeSpacedRepetition: boolean }>;
+    ) => Promise<void>;
   })._handler;
 
   const confirmUnpauseHandler = (confirmUnpauseCountdown as unknown as {
@@ -599,13 +592,12 @@ describe("self-duel gameplay", () => {
       })
     );
 
-    const result = await answerHandler(createCtx(db, "clerk_1"), {
+    await answerHandler(createCtx(db, "clerk_1"), {
       duelId: "duel_1" as Id<"duels">,
       selectedAnswer: "gato",
       questionIndex: 0,
     });
 
-    expect(result).toMatchObject({ completed: true });
     expect(db.duels[0].challengerAnswered).toBe(false);
     expect(db.duels[0].opponentAnswered).toBe(false);
     expect(db.duels[0].challengerScore).toBe(1);
@@ -618,12 +610,11 @@ describe("self-duel gameplay", () => {
     db.users.push(userDoc());
     db.duels.push(selfDuelDoc());
 
-    const result = await timeoutHandler(createCtx(db, "clerk_1"), {
+    await timeoutHandler(createCtx(db, "clerk_1"), {
       duelId: "duel_1" as Id<"duels">,
       questionIndex: 0,
     });
 
-    expect(result.completed).toBe(true);
     expect(db.duels[0].challengerScore).toBe(0);
     expect(db.duels[0].opponentScore).toBe(0);
     expect(db.duels[0].challengerLastAnswer).toBe("__TIMEOUT__");
@@ -777,14 +768,14 @@ describe("sentence answer mutation", () => {
   }
   it("scores stored confirmation state once and waits for the opponent", async () => {
     const f = setup();
-    await expect(f.run()).resolves.toMatchObject({ completed: false });
+    await f.run();
     expect(f.duel).toMatchObject({ status: "active", challengerAnswered: true, challengerScore: 1, opponentAnswered: false });
     expect(f.duel.sentenceProgress?.[0].finalized).toBe(true);
     await f.run(); expect(f.patch).toHaveBeenCalledOnce(); expect(f.duel.challengerScore).toBe(1); expect(f.scheduler).not.toHaveBeenCalled();
   });
   it("finalizes a timed-out opponent submission with no points and retains the last valid question index", async () => {
     const f = setup(); await f.run();
-    await expect(f.run("clerk_2", 0, true)).resolves.toMatchObject({ completed: true });
+    await f.run("clerk_2", 0, true);
     expect(f.duel).toMatchObject({ status: "completed", challengerScore: 1, opponentScore: 0, opponentAnswered: false, currentItemIndex: 0 });
     expect(f.duel.sentenceProgress?.find(progress => progress.role === "opponent")).toMatchObject({ finalized: true, completed: false });
   });

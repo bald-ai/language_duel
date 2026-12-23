@@ -21,7 +21,7 @@ import {
   SENTENCE_PVP_SINGLE_FAIL_POINTS,
   SENTENCE_PVP_FLOOR_POINTS,
 } from "../../lib/themes/sentenceConstants";
-import { getLimitedLivesMissPatch, isBossAttempt } from "./duelScoringRules";
+import { getLimitedLivesMissPatch } from "./duelScoringRules";
 import { mirrorPatchForSelfDuel } from "./selfDuelMirror";
 import type { PlayerRole } from "../helpers/auth";
 import { TIMEOUT_ANSWER } from "../constants";
@@ -426,11 +426,6 @@ export function buildSentenceAnswerPatch(params: {
   duel: Doc<"duels">;
   playerRole: PlayerRole;
   isChallenger: boolean;
-  // Part of the mutation contract (the client distinguishes a timeout submit
-  // from a completion submit), but unused for scoring: build-and-confirm derives
-  // completion from the server-tracked `completed` flag, which a timeout never
-  // sets. Kept so `answerSentenceRound` can validate the client's input.
-  timedOut: boolean;
   questionIndex: number;
 }): Partial<Doc<"duels">> {
   const { duel, playerRole, isChallenger, questionIndex } = params;
@@ -491,19 +486,3 @@ function sentenceSubmission(
     failedConfirms: entry?.failedConfirms ?? 0,
   };
 }
-
-export function validateTimedOutFlag(timedOut: unknown) {
-  if (typeof timedOut !== "boolean") {
-    throw new ConvexError({
-      code: "INVALID_INPUT",
-      message: "answerSentenceRound requires a boolean `timedOut`",
-    });
-  }
-}
-
-/**
- * Test seam: avoid importing the entire scoring rules barrel just to detect
- * boss completion in the answer flow. Re-export so the mutation layer doesn't
- * need both files.
- */
-export { isBossAttempt };

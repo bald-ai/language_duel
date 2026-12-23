@@ -8,7 +8,6 @@ import {
   confirmSentenceRound,
   buildSentenceAnswerPatch,
   scorePvpSentenceSubmission,
-  validateTimedOutFlag,
 } from "@/convex/rules/sentenceGameplayRules";
 import {
   SENTENCE_PVP_CLEAN_CONFIRM_POINTS,
@@ -273,14 +272,13 @@ describe("buildSentenceAnswerPatch — PvE uses the unified build-and-confirm la
       duel,
       playerRole: "challenger",
       isChallenger: true,
-      timedOut: false,
       questionIndex: 0,
     });
     expect(patch.challengerScore).toBe(SENTENCE_PVP_CLEAN_CONFIRM_POINTS);
     expect(patch.challengerLastAnswer).toBe("sentence:confirms=0");
   });
 
-  it("a PvE timeout with no failed Confirms scores 0 (timedOut flag is not used for scoring)", () => {
+  it("a PvE timeout with no failed Confirms scores 0", () => {
     const duel = duplicateWordPvpDuel(
       pvpProgress({ placedTileIndices: [0, 1], completed: false, failedConfirms: 0 })
     );
@@ -289,7 +287,6 @@ describe("buildSentenceAnswerPatch — PvE uses the unified build-and-confirm la
       duel,
       playerRole: "challenger",
       isChallenger: true,
-      timedOut: true,
       questionIndex: 0,
     });
     expect(patch.challengerScore).toBe(0);
@@ -308,7 +305,6 @@ describe("buildSentenceAnswerPatch — PvE uses the unified build-and-confirm la
       duel,
       playerRole: "challenger",
       isChallenger: true,
-      timedOut: false,
       questionIndex: 0,
     });
     expect(patch.challengerAnswered).toBe(true);
@@ -526,7 +522,6 @@ describe("buildSentenceAnswerPatch — PvP build-and-confirm ladder", () => {
       duel,
       playerRole: "challenger",
       isChallenger: true,
-      timedOut: false,
       questionIndex: 0,
     });
     expect(patch.challengerScore).toBe(0 + SENTENCE_PVP_CLEAN_CONFIRM_POINTS);
@@ -542,7 +537,6 @@ describe("buildSentenceAnswerPatch — PvP build-and-confirm ladder", () => {
       duel,
       playerRole: "challenger",
       isChallenger: true,
-      timedOut: false,
       questionIndex: 0,
     });
     expect(patch.challengerScore).toBe(SENTENCE_PVP_FLOOR_POINTS);
@@ -558,7 +552,6 @@ describe("buildSentenceAnswerPatch — PvP build-and-confirm ladder", () => {
         duel: withFails,
         playerRole: "challenger",
         isChallenger: true,
-        timedOut: true,
         questionIndex: 0,
       }).challengerScore
     ).toBe(SENTENCE_PVP_FLOOR_POINTS);
@@ -570,7 +563,6 @@ describe("buildSentenceAnswerPatch — PvP build-and-confirm ladder", () => {
       duel: noFails,
       playerRole: "challenger",
       isChallenger: true,
-      timedOut: true,
       questionIndex: 0,
     });
     expect(patch.challengerScore).toBe(0);
@@ -587,7 +579,6 @@ describe("buildSentenceAnswerPatch — PvP boss (build-and-confirm lives)", () =
       duel,
       playerRole: "challenger",
       isChallenger: true,
-      timedOut: true,
       questionIndex: 0,
     });
     expect(patch.livesRemaining).toBe(2);
@@ -602,7 +593,6 @@ describe("buildSentenceAnswerPatch — PvP boss (build-and-confirm lives)", () =
       duel,
       playerRole: "challenger",
       isChallenger: true,
-      timedOut: false,
       questionIndex: 0,
     });
     expect(patch.livesRemaining).toBeUndefined();
@@ -618,23 +608,11 @@ describe("buildSentenceAnswerPatch — PvP boss (build-and-confirm lives)", () =
       duel,
       playerRole: "challenger",
       isChallenger: true,
-      timedOut: true,
       questionIndex: 0,
     });
     expect(patch.livesRemaining).toBe(0);
     expect(patch.status).toBe("completed");
     expect(patch.challengerPerfectRun).toBe(false);
-  });
-});
-
-describe("validateTimedOutFlag", () => {
-  it("accepts boolean values", () => {
-    expect(() => validateTimedOutFlag(true)).not.toThrow();
-    expect(() => validateTimedOutFlag(false)).not.toThrow();
-  });
-  it("rejects non-boolean values", () => {
-    expect(() => validateTimedOutFlag("yes")).toThrow(/boolean/i);
-    expect(() => validateTimedOutFlag(0)).toThrow(/boolean/i);
   });
 });
 
@@ -722,7 +700,7 @@ describe("sentence round lifecycle boundaries", () => {
 
   it("records opponent score and finalization once without changing the challenger", () => {
     const duel = sentenceDuel(pvpProgress({ role: "opponent", completed: true }), { opponentScore: 5, challengerScore: 7 });
-    const submission = { playerRole: "opponent" as const, isChallenger: false, timedOut: false, questionIndex: 0 };
+    const submission = { playerRole: "opponent" as const, isChallenger: false, questionIndex: 0 };
     const patch = buildSentenceAnswerPatch({ duel, ...submission });
     expect(patch).toEqual({ opponentAnswered: true, opponentScore: 6, opponentLastAnswer: "sentence:confirms=0",
       sentenceProgress: [{ ...duel.sentenceProgress![0], finalized: true }] });
@@ -731,7 +709,7 @@ describe("sentence round lifecycle boundaries", () => {
   });
 
   it("finalizes an untouched timeout and preserves an already finalized row", () => {
-    const submission = { playerRole: "challenger" as const, isChallenger: true, timedOut: true, questionIndex: 0 };
+    const submission = { playerRole: "challenger" as const, isChallenger: true, questionIndex: 0 };
     const patch = buildSentenceAnswerPatch({ duel: sentenceDuel(), ...submission });
     expect(patch.challengerLastAnswer).toBe("__TIMEOUT__");
     expect(patch.challengerScore).toBe(0);
