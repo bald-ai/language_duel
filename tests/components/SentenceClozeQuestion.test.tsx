@@ -2,12 +2,12 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { Id } from "@/convex/_generated/dataModel";
 import { SentenceClozeQuestion } from "@/app/solo/[sessionId]/components/SentenceClozeQuestion";
-import { initializeSoloSession } from "@/lib/soloPracticeRuntime";
+import type { SoloQuestionLevel } from "@/lib/soloPracticeRuntime";
 import { cssVarColors } from "@/app/components/themeCssVars";
 
 function props() {
   return {
-    session: { ...initializeSoloSession({ items: [{ kind: "sentence", maxLevel: 1 }], initialConfidenceByItemIndex: null, random: () => 0 }), questionLevel: 1 as const },
+    level: 1 as SoloQuestionLevel,
     currentSentence: { kind: "sentence" as const, englishPrompt: "I eat", spanishSentence: "Yo como", wordMeanings: ["I", "eat"], freeWordPositions: [1], distractors: ["bebo"], themeId: "theme" as Id<"themes">, themeName: "Basics", ttsStorageId: "audio" as Id<"_storage"> },
     hasMultipleThemes: true, onCorrect: vi.fn(), onIncorrect: vi.fn(), isTTSPlaying: false, isTTSDisabled: false, onPlayTTS: vi.fn(),
   };
@@ -72,7 +72,7 @@ describe("sentence cloze answering", () => {
   });
 
   it.each(["got-it", "not-yet"])("accepts only the first recognition answer (%s)", first => {
-    const p = props(); render(<SentenceClozeQuestion {...p} session={{ ...p.session, questionLevel: 0 }} />);
+    const p = props(); render(<SentenceClozeQuestion {...p} level={0} />);
     fireEvent.click(screen.getByTestId(`solo-practice-sentence-level0-${first}`));
     fireEvent.click(screen.getByTestId("solo-practice-sentence-level0-got-it"));
     fireEvent.click(screen.getByTestId("solo-practice-sentence-level0-not-yet"));
@@ -82,18 +82,18 @@ describe("sentence cloze answering", () => {
   });
 
   it("offers stored recognition audio and disables it while busy, playing or unavailable", () => {
-    const p = props(); const session = { ...p.session, questionLevel: 0 as const };
-    const view = render(<SentenceClozeQuestion {...p} session={session} />);
+    const p = { ...props(), level: 0 as const };
+    const view = render(<SentenceClozeQuestion {...p} />);
     fireEvent.click(screen.getByTestId("solo-practice-sentence-listen"));
     expect(p.onPlayTTS).toHaveBeenCalledOnce();
-    view.rerender(<SentenceClozeQuestion {...p} session={session} isTTSPlaying />);
+    view.rerender(<SentenceClozeQuestion {...p} isTTSPlaying />);
     const listen = screen.getByTestId("solo-practice-sentence-listen") as HTMLButtonElement;
     expect(listen.disabled).toBe(true); expect(listen.textContent).toBe("Playing...");
     fireEvent.click(listen);
-    view.rerender(<SentenceClozeQuestion {...p} session={session} isTTSDisabled />);
+    view.rerender(<SentenceClozeQuestion {...p} isTTSDisabled />);
     expect(listen.disabled).toBe(true); fireEvent.click(listen);
     expect(p.onPlayTTS).toHaveBeenCalledOnce();
-    view.rerender(<SentenceClozeQuestion {...p} session={session} currentSentence={{ ...p.currentSentence, ttsStorageId: undefined }} />);
+    view.rerender(<SentenceClozeQuestion {...p} currentSentence={{ ...p.currentSentence, ttsStorageId: undefined }} />);
     expect(screen.queryByTestId("solo-practice-sentence-listen")).toBeNull();
   });
 });

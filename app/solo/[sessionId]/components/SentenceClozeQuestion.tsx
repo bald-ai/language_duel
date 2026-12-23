@@ -4,7 +4,6 @@ import type { CSSProperties } from "react";
 import type { ThemeColors } from "@/lib/appearance";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
-import { cssVarColors as cssColors } from "@/app/components/themeCssVars";
 import {
   buildSoloSentenceCloze,
   evaluateSoloSentencePlacement,
@@ -20,36 +19,11 @@ import { useSentenceClozeKeyboard } from "../hooks/useSentenceClozeKeyboard";
 import { Level0Input } from "@/app/game/levels";
 import { SpeakerIcon } from "@/app/components/icons";
 import type { SessionSentenceItem } from "@/lib/sessionItems";
-import type { SoloSessionState } from "@/lib/soloPracticeRuntime";
-
-const LEVEL_0_GREY = "#9CA3AF";
-const LEVEL_0_GREY_DARK = "#6B7280";
-
-const levelBadgeStyles: Record<0 | 1 | 2 | 3, { color: string; borderColor: string; backgroundColor: string }> = {
-  0: {
-    color: LEVEL_0_GREY,
-    borderColor: LEVEL_0_GREY_DARK,
-    backgroundColor: `${LEVEL_0_GREY_DARK}26`,
-  },
-  1: {
-    color: cssColors.status.success.DEFAULT,
-    borderColor: cssColors.status.success.DEFAULT,
-    backgroundColor: `${cssColors.status.success.DEFAULT}26`,
-  },
-  2: {
-    color: cssColors.status.warning.DEFAULT,
-    borderColor: cssColors.status.warning.DEFAULT,
-    backgroundColor: `${cssColors.status.warning.DEFAULT}26`,
-  },
-  3: {
-    color: cssColors.status.danger.DEFAULT,
-    borderColor: cssColors.status.danger.DEFAULT,
-    backgroundColor: `${cssColors.status.danger.DEFAULT}26`,
-  },
-};
+import type { SoloQuestionLevel } from "@/lib/soloPracticeRuntime";
+import { QuestionCard } from "./QuestionCard";
 
 interface SentenceClozeQuestionProps {
-  session: SoloSessionState;
+  level: SoloQuestionLevel;
   currentSentence: SessionSentenceItem;
   hasMultipleThemes: boolean;
   onCorrect: () => void;
@@ -60,7 +34,7 @@ interface SentenceClozeQuestionProps {
 }
 
 export function SentenceClozeQuestion({
-  session,
+  level,
   currentSentence,
   hasMultipleThemes,
   onCorrect,
@@ -71,28 +45,21 @@ export function SentenceClozeQuestion({
 }: SentenceClozeQuestionProps) {
   const colors = useAppearanceColors();
   const cloze = useMemo(
-    () => buildSoloSentenceCloze(currentSentence, session.questionLevel),
-    [currentSentence, session.questionLevel]
+    () => buildSoloSentenceCloze(currentSentence, level),
+    [currentSentence, level]
   );
   const [filledBlanks, setFilledBlanks] = useState<SoloSentencePlacement[]>([]);
   const [wrongChipId, setWrongChipId] = useState<string | null>(null);
   const [isLocked, setIsLocked] = useState(false);
 
-  // Level 0 is a recognition rung, identical in role to word Level 0: the whole
-  // sentence is shown and the learner self-assesses with "Got it / Not yet".
-  // "Got it" counts as correct (climbs to the first build rung); "Not yet" as
-  // incorrect (stays put). One-shot locked so the auto-advance delay can't be
-  // double-clicked into a double answer.
-  const isRecognition = session.questionLevel === 0;
+  // Level 0 shows the whole sentence and the learner rates themselves, like word level 0.
+  const isRecognition = level === 0;
   const usedChipIds = useMemo(
     () => new Set(filledBlanks.map((entry) => entry.chip.id)),
     [filledBlanks]
   );
   const nextBlankPosition = cloze.blankPositions[filledBlanks.length] ?? null;
 
-  // Keyboard navigation over the bank, mirroring the word levels: arrows move a
-  // highlighted selection across the still-available chips and Enter places the
-  // selected chip into the next blank. Selection starts on the first chip.
   const [selectedChipIndex, setSelectedChipIndex] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -154,28 +121,8 @@ export function SentenceClozeQuestion({
     filledBlanks.map((entry) => [entry.blankPosition, entry.chip])
   );
 
-  const baseCardStyle = {
-    backgroundColor: colors.background.elevated,
-    borderColor: colors.primary.dark,
-    boxShadow: `0 18px 45px ${colors.primary.glow}`,
-  };
-
   return (
-    <section
-      className="w-full rounded-3xl border-2 p-6 backdrop-blur-sm animate-slide-up delay-300"
-      style={baseCardStyle}
-      data-testid="solo-practice-sentence"
-    >
-      <div className="flex justify-center mb-4">
-        <span
-          className="inline-block px-3 py-1 rounded-full border-2 text-xs font-bold uppercase tracking-widest"
-          style={levelBadgeStyles[session.questionLevel]}
-          data-testid="solo-practice-sentence-level"
-        >
-          Level {session.questionLevel}
-        </span>
-      </div>
-
+    <QuestionCard level={level} dataTestId="solo-practice-sentence">
       {hasMultipleThemes && currentSentence.themeName ? (
         <div
           className="text-xs uppercase tracking-[0.25em] mb-3 text-center"
@@ -265,27 +212,21 @@ export function SentenceClozeQuestion({
           </div>
         </div>
       )}
-
-    </section>
+    </QuestionCard>
   );
 }
 
 function SentenceRecognition({ currentSentence, onCorrect, onIncorrect, isTTSPlaying, isTTSDisabled, onPlayTTS }:
   Pick<SentenceClozeQuestionProps, "currentSentence" | "onCorrect" | "onIncorrect" | "isTTSPlaying" | "isTTSDisabled" | "onPlayTTS">) {
   const colors = useAppearanceColors();
-  const [recognitionLocked, setRecognitionLocked] = useState(false);
-  const showRecognitionListen = !!currentSentence.ttsStorageId;
+  const [hasAnswered, setHasAnswered] = useState(false);
   const listenDisabled = isTTSDisabled || isTTSPlaying;
 
-  const handleRecognitionGotIt = () => {
-    if (recognitionLocked) return;
-    setRecognitionLocked(true);
-    onCorrect();
-  };
-  const handleRecognitionNotYet = () => {
-    if (recognitionLocked) return;
-    setRecognitionLocked(true);
-    onIncorrect();
+  // The next question only appears after a short delay; a second click must not count.
+  const answerOnce = (onAnswer: () => void) => () => {
+    if (hasAnswered) return;
+    setHasAnswered(true);
+    onAnswer();
   };
 
   return (
@@ -293,15 +234,15 @@ function SentenceRecognition({ currentSentence, onCorrect, onIncorrect, isTTSPla
       <Level0Input
         word={currentSentence.englishPrompt}
         answer={currentSentence.spanishSentence}
-        onGotIt={handleRecognitionGotIt}
-        onNotYet={handleRecognitionNotYet}
+        onGotIt={answerOnce(onCorrect)}
+        onNotYet={answerOnce(onIncorrect)}
         dataTestIdBase="solo-practice-sentence-level0"
       />
-      {showRecognitionListen && (
+      {currentSentence.ttsStorageId && (
         <div className="mt-4 flex justify-center">
           <button
             type="button"
-            onClick={listenDisabled ? undefined : onPlayTTS}
+            onClick={onPlayTTS}
             disabled={listenDisabled}
             className="inline-flex items-center gap-2 rounded-xl border-2 px-5 py-2 text-sm font-bold shadow-lg transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
             style={getListenButtonStyle(colors, isTTSPlaying)}

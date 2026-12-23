@@ -14,11 +14,7 @@ interface SoloStatusScreenProps {
   testIdBase: string;
 }
 
-/**
- * Renders the four pre-session states (no theme / loading / unavailable / theme
- * not found) inside the shared {@link SoloPageShell}. The `unavailable` state
- * intentionally has no back-home test id, matching the original pages.
- */
+/** What both solo pages show before a session can start: loading, or an error with a way back. */
 export function SoloStatusScreen({
   status,
   message,
@@ -31,13 +27,6 @@ export function SoloStatusScreen({
       <div className="relative z-10 flex-1 flex flex-col items-center justify-center w-full max-w-md mx-auto px-6">
         {status === "loading" ? (
           <SoloStatusCard message={message} variant="loading" />
-        ) : status === "unavailable" ? (
-          <SoloStatusCard
-            message={message}
-            variant="error"
-            buttonLabel={returnLabel}
-            onButtonClick={onExit}
-          />
         ) : (
           <SoloStatusCard
             message={message}

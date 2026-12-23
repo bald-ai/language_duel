@@ -12,213 +12,104 @@ import {
   SOLO_CORRECT_ADVANCE_DELAY_MS,
   SOLO_INCORRECT_ADVANCE_DELAY_MS,
   SOLO_SENTENCE_INCORRECT_ADVANCE_DELAY_MS,
+  soloItemMaxLevel,
   type SoloMasteryLevel,
-  type SoloRuntimeItem,
   type SoloSessionState,
 } from "@/lib/soloPracticeRuntime";
-import { sentenceItemMaxLevel } from "@/lib/soloSentenceRuntime";
 import type { SessionItem } from "@/lib/sessionItems";
-import { getDirectionalCopy } from "../translationDirection";
-
-type SessionState = SoloSessionState;
 
 interface UseSoloSessionParams {
   items: SessionItem[] | undefined;
   initialConfidenceByItemIndex: Record<number, SoloMasteryLevel> | null;
 }
 
-interface UseSoloSessionResult {
-  session: SessionState;
-  showFeedback: boolean;
-  feedbackCorrect: boolean;
-  feedbackAnswer: string | null;
-  elapsedTime: number;
-  // Actions
-  handleCorrect: () => void;
-  handleIncorrect: () => void;
-  handleLevel0GotIt: () => void;
-  handleLevel0NotYet: () => void;
-  // Derived
-  currentItem: SessionItem | null;
-  masteredCount: number;
-}
-
-/**
- * Manages the solo practice session state machine.
- * Handles word pool management, mastery progression, and question selection.
- */
-export function useSoloSession({
-  items,
-  initialConfidenceByItemIndex,
-}: UseSoloSessionParams): UseSoloSessionResult {
-  const [session, setSession] = useState<SessionState>(initialSoloSessionState);
-  const [showFeedback, setShowFeedback] = useState(false);
-  const [feedbackCorrect, setFeedbackCorrect] = useState(false);
-  const [feedbackAnswer, setFeedbackAnswer] = useState<string | null>(null);
-  const autoAdvanceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Timer state
+/** Runs one solo practice session: the question order, mastery, feedback and elapsed time. */
+export function useSoloSession({ items, initialConfidenceByItemIndex }: UseSoloSessionParams) {
+  const [session, setSession] = useState<SoloSessionState>(initialSoloSessionState);
+  /** The last word answer's result, shown until the next question. */
+  const [feedback, setFeedback] = useState<"correct" | "wrong" | null>(null);
+  const advanceTimeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [startTime, setStartTime] = useState<number | null>(null);
   const [elapsedTime, setElapsedTime] = useState(0);
 
-  const runtimeItems = useMemo<SoloRuntimeItem[] | undefined>(() => {
-    return items?.map((item) => ({
-      kind: item.kind,
-      maxLevel: item.kind === "sentence" ? sentenceItemMaxLevel(item) : 3,
-    }));
-  }, [items]);
-
-  const clearAutoAdvanceTimeout = useCallback(() => {
-    if (autoAdvanceTimeoutRef.current !== null) {
-      clearTimeout(autoAdvanceTimeoutRef.current);
-      autoAdvanceTimeoutRef.current = null;
-    }
-  }, []);
-
-  // Advance to the next question, clearing any in-flight feedback. Shared by the
-  // auto-advance timeout and the immediate Level-0 handlers so timed and
-  // immediate advances can never drift apart.
-  const advanceToNextQuestion = useCallback(() => {
-    setSession((prev) => selectNextSoloQuestion(prev, Math.random));
-    setShowFeedback(false);
-    setFeedbackAnswer(null);
-  }, []);
-
-  const scheduleAutoAdvance = useCallback(
-    (delayMs: number) => {
-      clearAutoAdvanceTimeout();
-      autoAdvanceTimeoutRef.current = setTimeout(() => {
-        autoAdvanceTimeoutRef.current = null;
-        advanceToNextQuestion();
-      }, delayMs);
-    },
-    [clearAutoAdvanceTimeout, advanceToNextQuestion]
-  );
-
-  useEffect(() => clearAutoAdvanceTimeout, [clearAutoAdvanceTimeout]);
-
-  // Initialize session when items load. The setState pair is deferred via
-  // queueMicrotask because this project's react-hooks/set-state-in-effect lint
-  // rule forbids synchronous setState in an effect body; a microtask callback is
-  // the supported escape hatch.
+  // The state is set in a microtask because the react-hooks/set-state-in-effect
+  // lint rule forbids setting it directly in the effect body.
   useEffect(() => {
-    if (runtimeItems && runtimeItems.length > 0 && !session.initialized) {
-      const newSession = initializeSoloSession({
-        items: runtimeItems,
-        initialConfidenceByItemIndex,
-        random: Math.random,
-      });
-      queueMicrotask(() => {
-        setSession(newSession);
-        setStartTime(Date.now());
-      });
-    }
-  }, [runtimeItems, session.initialized, initialConfidenceByItemIndex]);
+    if (!items || items.length === 0 || session.initialized) return;
+    const newSession = initializeSoloSession({
+      items: items.map((item) => ({ kind: item.kind, maxLevel: soloItemMaxLevel(item) })),
+      initialConfidenceByItemIndex,
+      random: Math.random,
+    });
+    queueMicrotask(() => {
+      setSession(newSession);
+      setStartTime(Date.now());
+    });
+  }, [items, session.initialized, initialConfidenceByItemIndex]);
 
-  // Live elapsed timer update
   useEffect(() => {
     if (!startTime || session.completed) return;
-
     const interval = setInterval(() => {
       setElapsedTime(Math.floor((Date.now() - startTime) / 1000));
     }, 1000);
-
     return () => clearInterval(interval);
   }, [startTime, session.completed]);
 
-  /**
-   * Selects the next question, handling pool expansion when needed.
-   */
-  const selectNextQuestion = useCallback(() => {
-    clearAutoAdvanceTimeout();
-    advanceToNextQuestion();
-  }, [clearAutoAdvanceTimeout, advanceToNextQuestion]);
+  useEffect(() => () => clearTimeout(advanceTimeoutRef.current), []);
 
-  /**
-   * Handle correct answer - progress mastery and auto-advance.
-   */
+  const showNextQuestion = useCallback(() => {
+    clearTimeout(advanceTimeoutRef.current);
+    setSession((prev) => selectNextSoloQuestion(prev, Math.random));
+    setFeedback(null);
+  }, []);
+
+  const showNextQuestionAfter = useCallback(
+    (delayMs: number) => {
+      clearTimeout(advanceTimeoutRef.current);
+      advanceTimeoutRef.current = setTimeout(showNextQuestion, delayMs);
+    },
+    [showNextQuestion]
+  );
+
+  const currentItem =
+    session.currentItemIndex === null ? null : items?.[session.currentItemIndex] ?? null;
+
+  // Sentences show the result on their own tiles, so only words get feedback.
   const handleCorrect = useCallback(() => {
-    if (
-      session.currentItemIndex === null ||
-      !session.itemStates.has(session.currentItemIndex)
-    ) {
-      return;
-    }
-
-    const currentItem = items?.[session.currentItemIndex];
-    setFeedbackCorrect(true);
-    setShowFeedback(currentItem?.kind === "word");
-    setFeedbackAnswer(null);
-
+    if (!currentItem) return;
+    setFeedback(currentItem.kind === "word" ? "correct" : null);
     setSession((prev) => answerSoloQuestionCorrect(prev, Math.random));
-    scheduleAutoAdvance(SOLO_CORRECT_ADVANCE_DELAY_MS);
-  }, [items, scheduleAutoAdvance, session.currentItemIndex, session.itemStates]);
+    showNextQuestionAfter(SOLO_CORRECT_ADVANCE_DELAY_MS);
+  }, [currentItem, showNextQuestionAfter]);
 
-  /**
-   * Handle incorrect answer - drop mastery by 1, show correct answer.
-   */
   const handleIncorrect = useCallback(() => {
-    if (!items || session.currentItemIndex === null) return;
-
-    const currentItem = items[session.currentItemIndex];
-    if (!currentItem || !session.itemStates.has(session.currentItemIndex)) return;
-
-    if (currentItem.kind === "sentence") {
-      setFeedbackCorrect(false);
-      setShowFeedback(false);
-      setFeedbackAnswer(null);
-      setSession(answerSoloQuestionIncorrect);
-      scheduleAutoAdvance(SOLO_SENTENCE_INCORRECT_ADVANCE_DELAY_MS);
-      return;
-    }
-
-    setFeedbackCorrect(false);
-    setShowFeedback(true);
-    setFeedbackAnswer(
-      getDirectionalCopy(currentItem, session.translationDirection).feedbackAnswer
-    );
-
+    if (!currentItem) return;
+    const isWord = currentItem.kind === "word";
+    setFeedback(isWord ? "wrong" : null);
     setSession(answerSoloQuestionIncorrect);
-    scheduleAutoAdvance(SOLO_INCORRECT_ADVANCE_DELAY_MS);
-  }, [
-    scheduleAutoAdvance,
-    items,
-    session.currentItemIndex,
-    session.translationDirection,
-    session.itemStates,
-  ]);
+    showNextQuestionAfter(
+      isWord ? SOLO_INCORRECT_ADVANCE_DELAY_MS : SOLO_SENTENCE_INCORRECT_ADVANCE_DELAY_MS
+    );
+  }, [currentItem, showNextQuestionAfter]);
 
-  /**
-   * Level 0: User indicates they know the word.
-   */
   const handleLevel0GotIt = useCallback(() => {
     setSession(answerSoloLevel0GotIt);
-    selectNextQuestion();
-  }, [selectNextQuestion]);
+    showNextQuestion();
+  }, [showNextQuestion]);
 
-  /**
-   * Level 0: User indicates they don't know the word yet.
-   */
   const handleLevel0NotYet = useCallback(() => {
     setSession(answerSoloLevel0NotYet);
-    selectNextQuestion();
-  }, [selectNextQuestion]);
+    showNextQuestion();
+  }, [showNextQuestion]);
 
-  // Derived values
-  const currentItem = useMemo(() => {
-    if (!items || session.currentItemIndex === null) return null;
-    return items[session.currentItemIndex];
-  }, [items, session.currentItemIndex]);
-
-  const masteredCount = useMemo(() => {
-    return Array.from(session.itemStates.values()).filter((itemState) => itemState.completedMaxLevel).length;
-  }, [session.itemStates]);
+  const masteredCount = useMemo(
+    () => [...session.itemStates.values()].filter((itemState) => itemState.completedMaxLevel).length,
+    [session.itemStates]
+  );
 
   return {
     session,
-    showFeedback,
-    feedbackCorrect,
-    feedbackAnswer,
+    feedback,
     elapsedTime,
     handleCorrect,
     handleIncorrect,

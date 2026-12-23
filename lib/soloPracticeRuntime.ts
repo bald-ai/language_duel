@@ -1,8 +1,10 @@
 import {
   answerSentenceCorrect,
   answerSentenceIncorrect,
+  sentenceItemMaxLevel,
   type SoloSentenceLevel,
 } from "./soloSentenceRuntime";
+import type { SessionItem } from "./sessionItems";
 import {
   INITIAL_POOL_RATIO,
   POOL_EXPANSION_SIZE,
@@ -51,6 +53,11 @@ export interface SoloSessionState {
   questionsAnswered: number;
   correctAnswers: number;
   completed: boolean;
+}
+
+/** The level an item must clear to be mastered. Short sentences have fewer levels. */
+export function soloItemMaxLevel(item: SessionItem): SoloMasteryLevel {
+  return item.kind === "sentence" ? sentenceItemMaxLevel(item) : 3;
 }
 
 /** Identify the item whose final level this correct answer will complete. */

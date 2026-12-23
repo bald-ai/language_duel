@@ -3,179 +3,113 @@
 import { useCallback, useEffect, useState } from "react";
 import { revealablePositions } from "@/lib/stringUtils";
 import { tokenizeSpanishSentence } from "@/lib/themes/sentenceValidation";
-import { sentenceItemMaxLevel } from "@/lib/soloSentenceRuntime";
+import { soloItemMaxLevel } from "@/lib/soloPracticeRuntime";
 import type { SessionItem } from "@/lib/sessionItems";
 import type { ConfidenceLevel } from "../components/ConfidenceSlider";
-import type { HintState } from "../components/SoloLearnWordRow";
-
-export const DEFAULT_HINT_STATE = Object.freeze({
-  hintCount: 0,
-  revealedPositions: Object.freeze([] as number[]),
-}) as HintState;
 
 interface UseSoloLearnStateParams {
   sessionItems: SessionItem[];
-  /** `${sessionSourceKey}-${index}` is the per-item key these mutators build. */
+  /** Identifies the studied items, so state never carries over to other ones. */
   sessionSourceKey: string;
   sessionId: string;
 }
 
 /**
- * Owns the Learn page's per-item confidence state, word reveals, and the bulk
- * actions over it (reveal/hide all, set-all confidence, legend dismissal).
- * Extracted from the page so the reveal/confidence logic is unit-testable.
+ * What the learner revealed and how confident they are, per study item.
+ * Revealed positions are letters for words and whole words for sentences.
  */
 export function useSoloLearnState({
   sessionItems,
   sessionSourceKey,
   sessionId,
 }: UseSoloLearnStateParams) {
-  const [hintStates, setHintStates] = useState<Record<string, HintState>>({});
+  const [revealedByItem, setRevealedByItem] = useState<Record<string, number[]>>({});
   const [isAllRevealed, setIsAllRevealed] = useState(false);
-  const [confidenceLevels, setConfidenceLevels] = useState<Record<string, ConfidenceLevel>>({});
+  const [confidenceByItem, setConfidenceByItem] = useState<Record<string, ConfidenceLevel>>({});
   const [isConfidenceLegendDismissed, setIsConfidenceLegendDismissed] = useState(false);
-  const [isSetAllOpen, setIsSetAllOpen] = useState(false);
 
-  const confidenceLegendStorageKey = `soloLearnConfidenceLegendDismissed:${sessionId}:${sessionSourceKey}`;
+  const legendStorageKey = `soloLearnConfidenceLegendDismissed:${sessionId}:${sessionSourceKey}`;
 
   useEffect(() => {
     try {
-      setIsConfidenceLegendDismissed(sessionStorage.getItem(confidenceLegendStorageKey) === "1");
+      setIsConfidenceLegendDismissed(sessionStorage.getItem(legendStorageKey) === "1");
     } catch {
-      // ignore
+      // Storage can be blocked; the legend then simply shows again.
     }
-  }, [confidenceLegendStorageKey]);
+  }, [legendStorageKey]);
 
   const dismissConfidenceLegend = useCallback(() => {
     setIsConfidenceLegendDismissed(true);
     try {
-      sessionStorage.setItem(confidenceLegendStorageKey, "1");
+      sessionStorage.setItem(legendStorageKey, "1");
     } catch {
-      // ignore
+      // See above.
     }
-  }, [confidenceLegendStorageKey]);
+  }, [legendStorageKey]);
 
-  const getConfidence = useCallback(
-    (itemKey: string, maxLevel: ConfidenceLevel = 3): ConfidenceLevel =>
-      Math.min(maxLevel, confidenceLevels[itemKey] ?? 0) as ConfidenceLevel,
-    [confidenceLevels]
+  const getItemKey = useCallback((index: number) => `${sessionSourceKey}-${index}`, [sessionSourceKey]);
+
+  const setConfidence = useCallback((itemKey: string, level: ConfidenceLevel) => {
+    setConfidenceByItem((prev) => ({ ...prev, [itemKey]: level }));
+  }, []);
+
+  const setAllConfidence = useCallback(
+    (level: ConfidenceLevel) => {
+      setConfidenceByItem((prev) => ({
+        ...prev,
+        ...Object.fromEntries(
+          sessionItems.map((item, index) => [
+            getItemKey(index),
+            Math.min(soloItemMaxLevel(item), level) as ConfidenceLevel,
+          ])
+        ),
+      }));
+    },
+    [getItemKey, sessionItems]
   );
 
-  const setConfidence = useCallback((itemKey: string, level: ConfidenceLevel, maxLevel: ConfidenceLevel = 3) => {
-    setConfidenceLevels((prev) => ({
+  const reveal = useCallback((itemKey: string, positions: number[]) => {
+    setRevealedByItem((prev) => ({
       ...prev,
-      [itemKey]: Math.min(maxLevel, level) as ConfidenceLevel,
+      [itemKey]: [...new Set([...(prev[itemKey] ?? []), ...positions])],
     }));
   }, []);
 
-  const revealLetter = useCallback((wordKey: string, position: number) => {
-    setHintStates((prev) => {
-      const current = prev[wordKey] || DEFAULT_HINT_STATE;
-      if (current.revealedPositions.includes(position)) return prev;
-      return {
-        ...prev,
-        [wordKey]: {
-          hintCount: current.hintCount + 1,
-          revealedPositions: [...current.revealedPositions, position],
-        },
-      };
-    });
-  }, []);
-
-  const revealFullWord = useCallback((wordKey: string, answer: string) => {
-    const allPositions = revealablePositions(answer);
-    setHintStates((prev) => ({
-      ...prev,
-      [wordKey]: {
-        hintCount: allPositions.length,
-        revealedPositions: allPositions,
-      },
-    }));
-  }, []);
-
-  // Generic reveal-all for one item. Sentence study cards reveal whole tokens
-  // (positions are token indices) rather than letter positions.
-  const revealAllPositions = useCallback((itemKey: string, positions: number[]) => {
-    setHintStates((prev) => ({
-      ...prev,
-      [itemKey]: {
-        hintCount: positions.length,
-        revealedPositions: positions,
-      },
-    }));
-  }, []);
-
-  const resetWord = useCallback((wordKey: string) => {
-    setHintStates((prev) => {
-      const newState = { ...prev };
-      delete newState[wordKey];
-      return newState;
+  const hide = useCallback((itemKey: string) => {
+    setRevealedByItem((prev) => {
+      const { [itemKey]: _hidden, ...rest } = prev;
+      return rest;
     });
     setIsAllRevealed(false);
   }, []);
 
   const toggleRevealAll = useCallback(() => {
-    if (isAllRevealed) {
-      setHintStates({});
-      setIsAllRevealed(false);
-      return;
-    }
-
-    const nextHintStates: Record<string, HintState> = {};
-    sessionItems.forEach((item, index) => {
-      const allPositions =
-        item.kind === "word"
-          ? revealablePositions(item.answer)
-          : tokenizeSpanishSentence(item.spanishSentence).map((_, i) => i);
-      nextHintStates[`${sessionSourceKey}-${index}`] = {
-        hintCount: allPositions.length,
-        revealedPositions: allPositions,
-      };
-    });
-
-    setHintStates(nextHintStates);
-    setIsAllRevealed(true);
-  }, [isAllRevealed, sessionSourceKey, sessionItems]);
-
-  const setAllConfidence = useCallback(
-    (level: ConfidenceLevel) => {
-      if (sessionItems.length === 0) {
-        setIsSetAllOpen(false);
-        return;
-      }
-
-      setConfidenceLevels((prev) => {
-        const next = { ...prev };
-        sessionItems.forEach((item, index) => {
-          const maxLevel =
-            item.kind === "sentence" ? sentenceItemMaxLevel(item) : 3;
-          next[`${sessionSourceKey}-${index}`] = Math.min(
-            maxLevel,
-            level
-          ) as ConfidenceLevel;
-        });
-        return next;
-      });
-      setIsSetAllOpen(false);
-    },
-    [sessionSourceKey, sessionItems]
-  );
+    setIsAllRevealed(!isAllRevealed);
+    setRevealedByItem(
+      isAllRevealed
+        ? {}
+        : Object.fromEntries(
+            sessionItems.map((item, index) => [
+              getItemKey(index),
+              item.kind === "word"
+                ? revealablePositions(item.answer)
+                : tokenizeSpanishSentence(item.spanishSentence).map((_, position) => position),
+            ])
+          )
+    );
+  }, [getItemKey, isAllRevealed, sessionItems]);
 
   return {
-    hintStates,
+    getItemKey,
+    revealedByItem,
     isAllRevealed,
-    confidenceLevels,
-    isConfidenceLegendDismissed,
-    isSetAllOpen,
-    setIsSetAllOpen,
-    dismissConfidenceLegend,
-    getConfidence,
-    setConfidence,
-    revealLetter,
-    revealFullWord,
-    revealAllPositions,
-    resetWord,
+    reveal,
+    hide,
     toggleRevealAll,
+    confidenceByItem,
+    setConfidence,
     setAllConfidence,
+    isConfidenceLegendDismissed,
+    dismissConfidenceLegend,
   };
 }

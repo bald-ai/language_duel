@@ -146,7 +146,7 @@ describe("useSoloSession", () => {
     act(() => incResult.current.handleIncorrect());
     expect(incResult.current.session.itemStates.get(0)?.masteryLevel).toBe(0);
     expect(incResult.current.session.correctAnswers).toBe(0);
-    expect(incResult.current.feedbackAnswer).toBe("hola");
+    expect(incResult.current.feedback).toBe("wrong");
     vi.useRealTimers();
   });
 
@@ -175,7 +175,7 @@ describe("useSoloSession", () => {
     act(() => incResult.current.handleIncorrect());
     expect(incResult.current.session.itemStates.get(0)?.masteryLevel).toBe(0);
     expect(incResult.current.session.correctAnswers).toBe(0);
-    expect(incResult.current.feedbackAnswer).toBe("hello");
+    expect(incResult.current.feedback).toBe("wrong");
     vi.useRealTimers();
   });
 

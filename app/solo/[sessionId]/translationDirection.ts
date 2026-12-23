@@ -1,29 +1,12 @@
+import type { SoloTranslationDirection } from "@/lib/soloPracticeRuntime";
 import { stripIrr } from "@/lib/stringUtils";
 
-export type TranslationDirection = "forward" | "reverse";
-
-interface DirectionalWord {
-  word: string;
-  answer: string;
-}
-
+/** The cue and answer of a word question, for the direction it is asked in. */
 export function getDirectionalCopy(
-  word: DirectionalWord,
-  direction: TranslationDirection
+  { word, answer }: { word: string; answer: string },
+  direction: SoloTranslationDirection
 ) {
-  if (direction === "reverse") {
-    return {
-      cueText: stripIrr(word.answer),
-      helperText: "Translate to English",
-      expectedAnswer: word.word,
-      feedbackAnswer: word.word,
-    };
-  }
-
-  return {
-    cueText: word.word,
-    helperText: "Translate to Spanish",
-    expectedAnswer: word.answer,
-    feedbackAnswer: word.answer,
-  };
+  return direction === "reverse"
+    ? { cueText: stripIrr(answer), helperText: "Translate to English", expectedAnswer: word }
+    : { cueText: word, helperText: "Translate to Spanish", expectedAnswer: answer };
 }

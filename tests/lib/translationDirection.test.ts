@@ -15,7 +15,6 @@ describe("getDirectionalCopy", () => {
       cueText: "cat",
       helperText: "Translate to Spanish",
       expectedAnswer: "gato",
-      feedbackAnswer: "gato",
     });
   });
 
@@ -32,7 +31,6 @@ describe("getDirectionalCopy", () => {
       cueText: "hablar",
       helperText: "Translate to English",
       expectedAnswer: "to speak",
-      feedbackAnswer: "to speak",
     });
   });
 });

@@ -10,43 +10,34 @@ const sessionItems: SessionItem[] = [
 const params = { sessionItems, sessionSourceKey: "source", sessionId: "session" };
 beforeEach(() => sessionStorage.clear());
 
-it("counts each letter hint once and resets one item without losing another reveal", () => {
+it("reveals each position once and hides one item without losing another reveal", () => {
   const { result } = renderHook(() => useSoloLearnState(params));
-  act(() => result.current.revealLetter("source-0", 1));
-  act(() => result.current.revealLetter("source-0", 1));
-  expect(result.current.hintStates["source-0"]).toEqual({ hintCount: 1, revealedPositions: [1] });
-  act(() => result.current.revealLetter("source-0", 3));
-  expect(result.current.hintStates["source-0"]).toEqual({ hintCount: 2, revealedPositions: [1, 3] });
-  act(() => result.current.revealAllPositions("source-1", [0, 1]));
-  act(() => result.current.resetWord("source-0"));
-  expect(result.current.hintStates["source-0"]).toBeUndefined();
-  expect(result.current.hintStates["source-1"]).toEqual({ hintCount: 2, revealedPositions: [0, 1] });
-  act(() => result.current.revealFullWord("source-0", "gato"));
-  expect(result.current.hintStates["source-0"]).toEqual({ hintCount: 4, revealedPositions: [0, 1, 2, 3] });
+  act(() => result.current.reveal("source-0", [1]));
+  act(() => result.current.reveal("source-0", [1]));
+  expect(result.current.revealedByItem["source-0"]).toEqual([1]);
+  act(() => result.current.reveal("source-0", [3]));
+  expect(result.current.revealedByItem["source-0"]).toEqual([1, 3]);
+  act(() => result.current.reveal("source-1", [0, 1]));
+  act(() => result.current.hide("source-0"));
+  expect(result.current.revealedByItem).toEqual({ "source-1": [0, 1] });
 });
 
 it("reveals letters for words and tokens for sentences, then hides the whole deck", () => {
   const { result } = renderHook(() => useSoloLearnState(params));
   act(() => result.current.toggleRevealAll());
   expect(result.current.isAllRevealed).toBe(true);
-  expect(result.current.hintStates).toEqual({
-    "source-0": { hintCount: 4, revealedPositions: [0, 1, 2, 3] },
-    "source-1": { hintCount: 2, revealedPositions: [0, 1] },
-  });
+  expect(result.current.revealedByItem).toEqual({ "source-0": [0, 1, 2, 3], "source-1": [0, 1] });
   act(() => result.current.toggleRevealAll());
   expect(result.current.isAllRevealed).toBe(false);
-  expect(result.current.hintStates).toEqual({});
+  expect(result.current.revealedByItem).toEqual({});
 });
 
 it("caps bulk confidence per item and persists legend dismissal for this session", () => {
   const hook = renderHook(() => useSoloLearnState(params));
-  act(() => hook.result.current.setIsSetAllOpen(true));
   act(() => hook.result.current.setAllConfidence(3));
-  expect(hook.result.current.getConfidence("source-0")).toBe(3);
-  expect(hook.result.current.getConfidence("source-1", 1)).toBe(1);
-  expect(hook.result.current.isSetAllOpen).toBe(false);
+  expect(hook.result.current.confidenceByItem).toEqual({ "source-0": 3, "source-1": 1 });
   act(() => hook.result.current.setConfidence("source-0", 2));
-  expect(hook.result.current.getConfidence("source-0")).toBe(2);
+  expect(hook.result.current.confidenceByItem["source-0"]).toBe(2);
   act(() => hook.result.current.dismissConfidenceLegend());
   expect(sessionStorage.getItem("soloLearnConfidenceLegendDismissed:session:source")).toBe("1");
   hook.unmount();

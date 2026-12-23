@@ -1,30 +1,29 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo } from "react";
-import { SOLO_TIMER_OPTIONS, DEFAULT_DURATION } from "./constants";
-import { useSoloLearnState } from "./hooks/useSoloLearnState";
-import { SoloLearnContent } from "./components/SoloLearnContent";
-import { useSoloLearnTimer } from "./hooks/useSoloLearnTimer";
-import { useTTS } from "@/hooks/useTTS";
-import { buildSoloSearchParams } from "@/lib/soloNavigation";
+import { useCallback, useEffect } from "react";
+import { DEFAULT_SOLO_STUDY_DURATION, SOLO_TIMER_OPTIONS } from "@/lib/soloLearnTimer";
 import { encodeConfidenceParam } from "@/lib/soloConfidenceParam";
-
-// Shared solo chrome
+import { buildSoloSearchParams } from "@/lib/soloNavigation";
+import type { SessionItem } from "@/lib/sessionItems";
 import { useSoloSessionSource } from "@/app/solo/hooks/useSoloSessionSource";
 import { SoloStatusScreen } from "@/app/solo/components/SoloStatusScreen";
-import { sentenceItemMaxLevel } from "@/lib/soloSentenceRuntime";
+import { useTTS } from "@/hooks/useTTS";
+import { useSoloLearnState } from "./hooks/useSoloLearnState";
+import { useSoloLearnTimer } from "./hooks/useSoloLearnTimer";
+import { SoloLearnContent } from "./components/SoloLearnContent";
 
+const TTS_KEY_PREFIX = "solo-learn-";
+
+/** The study step before solo practice: look through the items, rate confidence, then practice. */
 export default function LearnPhasePage() {
-  const params = useParams();
   const router = useRouter();
-  const sessionId = params.sessionId as string;
-
-  const source = useSoloSessionSource({ loadingMessage: "Loading study session..." });
+  const { sessionId } = useParams<{ sessionId: string }>();
   const {
     status,
     statusMessage,
     sessionItems,
+    themeSummary,
     requestedThemeIds,
     soloPracticeSessionId,
     weeklyGoalId,
@@ -32,52 +31,36 @@ export default function LearnPhasePage() {
     returnLabel,
     isSessionReady,
     durationParam,
-  } = source;
+  } = useSoloSessionSource({ loadingMessage: "Loading study session..." });
 
-  const initialDuration = useMemo(() => {
-    const parsed = Number.parseInt(durationParam ?? "", 10);
-    const presetDuration = SOLO_TIMER_OPTIONS.includes(parsed as (typeof SOLO_TIMER_OPTIONS)[number])
-      ? parsed
-      : null;
-    return presetDuration ?? DEFAULT_DURATION;
-  }, [durationParam]);
-
-  const themeIdsKey = useMemo(() => requestedThemeIds.join(","), [requestedThemeIds]);
+  const themeIdsKey = requestedThemeIds.join(",");
   const sessionSourceKey = soloPracticeSessionId
     ? `solo-practice:${soloPracticeSessionId}`
     : weeklyGoalId
       ? `weeklyGoal:${weeklyGoalId}:${themeIdsKey}`
       : themeIdsKey || "no-theme";
-
   const study = useSoloLearnState({ sessionItems, sessionSourceKey, sessionId });
-  const { getConfidence } = study;
+  const { confidenceByItem, getItemKey } = study;
 
-  const timer = useSoloLearnTimer(initialDuration, isSessionReady);
-  const { timeRemaining } = timer;
-
-  const { playingWordKey, playTTS } = useTTS();
-
-  const playingWordIndex = useMemo(() => {
-    if (!playingWordKey || !playingWordKey.startsWith("solo-learn-")) {
-      return null;
-    }
-    const parsed = Number.parseInt(playingWordKey.replace("solo-learn-", ""), 10);
-    return Number.isNaN(parsed) ? null : parsed;
-  }, [playingWordKey]);
-
-  const hasMultipleThemes = useMemo(
-    () => new Set(sessionItems.map((item) => String(item.themeId))).size > 1,
-    [sessionItems]
+  const timer = useSoloLearnTimer(
+    SOLO_TIMER_OPTIONS.find((option) => String(option) === durationParam) ??
+      DEFAULT_SOLO_STUDY_DURATION,
+    isSessionReady
   );
 
-  const buildPracticeUrl = useCallback(() => {
-    const confidenceByItemIndex: Record<number, number> = {};
-    sessionItems.forEach((item, itemIndex) => {
-      const itemKey = `${sessionSourceKey}-${itemIndex}`;
-      const maxLevel = item.kind === "sentence" ? sentenceItemMaxLevel(item) : 3;
-      confidenceByItemIndex[itemIndex] = getConfidence(itemKey, maxLevel);
-    });
+  const { playingWordKey, playTTS } = useTTS();
+  const playItem = useCallback(
+    (index: number, item: SessionItem) => {
+      const text = item.kind === "word" ? item.answer : item.spanishSentence;
+      void playTTS(`${TTS_KEY_PREFIX}${index}`, text, {
+        storageId: item.ttsStorageId,
+        themeId: item.themeId,
+      });
+    },
+    [playTTS]
+  );
 
+  const startPractice = useCallback(() => {
     const urlParams = buildSoloSearchParams({
       soloPracticeSessionId,
       weeklyGoalId,
@@ -85,40 +68,34 @@ export default function LearnPhasePage() {
       returnTo,
       returnLabel,
     });
-    urlParams.set("confidence", encodeConfidenceParam(confidenceByItemIndex));
-
-    return `/solo/${sessionId}?${urlParams.toString()}`;
+    urlParams.set(
+      "confidence",
+      encodeConfidenceParam(
+        Object.fromEntries(
+          sessionItems.map((_, index) => [index, confidenceByItem[getItemKey(index)] ?? 0])
+        )
+      )
+    );
+    router.push(`/solo/${sessionId}?${urlParams.toString()}`);
   }, [
-    getConfidence,
+    confidenceByItem,
+    getItemKey,
     requestedThemeIds,
     returnLabel,
     returnTo,
+    router,
     sessionId,
     sessionItems,
-    sessionSourceKey,
     soloPracticeSessionId,
     weeklyGoalId,
   ]);
 
-  // Auto-advance to practice when the study timer runs out.
+  const isTimeUp = timer.timeRemaining === 0 && isSessionReady;
   useEffect(() => {
-    if (timeRemaining === 0 && isSessionReady) {
-      router.push(buildPracticeUrl());
-    }
-  }, [buildPracticeUrl, timeRemaining, isSessionReady, router]);
+    if (isTimeUp) startPractice();
+  }, [isTimeUp, startPractice]);
 
-  const playWordTTS = useCallback(
-    (wordIndex: number, spanishWord: string, storageId?: string, themeId?: string) => {
-      void playTTS(`solo-learn-${wordIndex}`, spanishWord, { storageId, themeId });
-    },
-    [playTTS]
-  );
-
-  const handleSkip = useCallback(() => {
-    router.push(buildPracticeUrl());
-  }, [buildPracticeUrl, router]);
-
-  const handleExit = useCallback(() => router.push(returnTo), [router, returnTo]);
+  const handleExit = () => router.push(returnTo);
 
   if (status !== "ready") {
     return (
@@ -133,8 +110,17 @@ export default function LearnPhasePage() {
   }
 
   return (
-    <SoloLearnContent source={source} study={study} timer={timer} sessionSourceKey={sessionSourceKey}
-      playingWordIndex={playingWordIndex} hasMultipleThemes={hasMultipleThemes}
-      playWordTTS={playWordTTS} handleSkip={handleSkip} handleExit={handleExit} />
+    <SoloLearnContent
+      sessionItems={sessionItems}
+      themeSummary={themeSummary}
+      study={study}
+      timer={timer}
+      playingItemIndex={
+        playingWordKey === null ? null : Number(playingWordKey.slice(TTS_KEY_PREFIX.length))
+      }
+      playItem={playItem}
+      onSkip={startPractice}
+      onExit={handleExit}
+    />
   );
 }

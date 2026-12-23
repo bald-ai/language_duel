@@ -1,38 +1,26 @@
 "use client";
 
-import type { SessionItem } from "@/lib/sessionItems";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo } from "react";
 import { formatDuration } from "@/lib/displayFormat";
 import { decodeConfidenceParam } from "@/lib/soloConfidenceParam";
-
-// Feature-local imports
-import { useSoloSession } from "./hooks/useSoloSession";
-import { useSoloCompletionReporting } from "./hooks/useSoloCompletionReporting";
-import { CompletionScreen } from "./components/CompletionScreen";
-import { SoloQuestion } from "./components/SoloQuestion";
-import { SentenceClozeQuestion } from "./components/SentenceClozeQuestion";
-import { getDirectionalCopy } from "./translationDirection";
-
-// Shared solo chrome
+import type { SessionItem } from "@/lib/sessionItems";
 import { useSoloSessionSource } from "@/app/solo/hooks/useSoloSessionSource";
 import { SoloStatusScreen } from "@/app/solo/components/SoloStatusScreen";
-import { SoloStatusCard } from "@/app/solo/components/SoloStatusCard";
 import { SoloPageShell } from "@/app/solo/components/SoloPageShell";
 import { SoloExitButton } from "@/app/solo/components/SoloExitButton";
 import { SoloHeader } from "@/app/solo/components/SoloHeader";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { useTTS } from "@/hooks/useTTS";
+import { useSoloSession } from "./hooks/useSoloSession";
+import { useSoloCompletionReporting } from "./hooks/useSoloCompletionReporting";
+import { CompletionScreen } from "./components/CompletionScreen";
+import { SoloQuestion } from "./components/SoloQuestion";
+import { SentenceClozeQuestion } from "./components/SentenceClozeQuestion";
 
-/**
- * Solo Practice Page - Controller component
- * Wires the shared session-source resolution to the session state machine, the
- * server progress reporting, and the question dispatch. Pre-session states are
- * delegated to {@link SoloStatusScreen}.
- */
+/** Solo practice: loads the chosen items, runs the session, and saves its progress. */
 export default function SoloPracticePage() {
   const router = useRouter();
-  const source = useSoloSessionSource({ loadingMessage: "Loading practice..." });
   const {
     status,
     statusMessage,
@@ -44,26 +32,22 @@ export default function SoloPracticePage() {
     spacedRepetitionStep,
     isBossPractice,
     confidenceParam,
-  } = source;
+  } = useSoloSessionSource({ loadingMessage: "Loading practice..." });
 
   const initialConfidenceByItemIndex = useMemo(
     () => decodeConfidenceParam(confidenceParam),
     [confidenceParam]
   );
-
   const practice = useSoloSession({ items: sessionItems, initialConfidenceByItemIndex });
-  const { session, handleCorrect, currentItem } = practice;
-
+  const { session, currentItem } = practice;
   const { handleCorrectWithProgress } = useSoloCompletionReporting({
     soloPracticeSessionId,
     spacedRepetitionStep,
     isBossPractice,
     session,
-    handleCorrect,
+    handleCorrect: practice.handleCorrect,
   });
-  const { playingWordKey, playTTS } = useTTS();
 
-  // Navigation
   const handleExit = useCallback(() => {
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
@@ -71,185 +55,118 @@ export default function SoloPracticePage() {
     router.push(returnTo);
   }, [router, returnTo]);
 
-  const hasMultipleThemes = useMemo(
-    () => new Set(sessionItems.map((item) => String(item.themeId))).size > 1,
-    [sessionItems]
-  );
-
-  const playSentenceAudio = useCallback(
-    (ttsKey: string, spanishSentence: string, storageId?: string, themeId?: string) => {
-      if (!storageId) return;
-      void playTTS(ttsKey, spanishSentence, { storageId, themeId });
-    },
-    [playTTS]
-  );
+  const statusScreenProps = { returnLabel, onExit: handleExit, testIdBase: "solo-practice" };
 
   if (status !== "ready") {
-    return (
-      <SoloStatusScreen
-        status={status}
-        message={statusMessage}
-        returnLabel={returnLabel}
-        onExit={handleExit}
-        testIdBase="solo-practice"
-      />
-    );
+    return <SoloStatusScreen {...statusScreenProps} status={status} message={statusMessage} />;
   }
 
   if (sessionItems.length === 0) {
     return (
-      <SoloPageShell>
-        <div className="relative z-10 flex-1 flex flex-col items-center justify-center w-full max-w-md mx-auto px-6">
-          <SoloStatusCard
-            message="This selection has no items to practice"
-            variant="error"
-            buttonLabel={returnLabel}
-            onButtonClick={handleExit}
-            dataTestId="solo-practice-back-home"
-          />
-        </div>
-      </SoloPageShell>
+      <SoloStatusScreen
+        {...statusScreenProps}
+        status="invalid"
+        message="This selection has no items to practice"
+      />
     );
   }
 
   if (!session.initialized || !currentItem) {
     return (
-      <SoloPageShell>
-        <div className="relative z-10 flex-1 flex flex-col items-center justify-center w-full max-w-md mx-auto px-6">
-          <SoloStatusCard message="Preparing your next question..." variant="loading" />
-        </div>
-      </SoloPageShell>
+      <SoloStatusScreen
+        {...statusScreenProps}
+        status="loading"
+        message="Preparing your next question..."
+      />
     );
   }
 
   return (
-    <SoloPracticeContent
-      practice={practice} currentItem={currentItem} itemCount={sessionItems.length}
-      themeSummary={themeSummary} returnLabel={returnLabel} hasMultipleThemes={hasMultipleThemes}
-      handleExit={handleExit} handleCorrectWithProgress={handleCorrectWithProgress}
-      playingWordKey={playingWordKey} playSentenceAudio={playSentenceAudio}
-    />
+    <SoloPageShell>
+      <div
+        className={`relative z-10 flex-1 min-h-0 flex flex-col items-center w-full max-w-xl mx-auto px-6 pt-6 pb-0 ${
+          session.completed ? "justify-center" : ""
+        }`}
+      >
+        {session.completed ? (
+          <CompletionScreen
+            questionsAnswered={session.questionsAnswered}
+            correctAnswers={session.correctAnswers}
+            totalItems={sessionItems.length}
+            totalDuration={practice.elapsedTime}
+            onExit={handleExit}
+            exitLabel={returnLabel}
+          />
+        ) : (
+          <>
+            <div
+              className="w-full flex justify-end animate-slide-up delay-100"
+              style={{
+                paddingTop: "max(1rem, var(--sat))",
+                paddingRight: "max(0px, var(--sar))",
+              }}
+            >
+              <SoloExitButton onExit={handleExit} dataTestId="solo-practice-exit" />
+            </div>
+            <ActivePractice
+              practice={practice}
+              currentItem={currentItem}
+              sessionItems={sessionItems}
+              themeSummary={themeSummary}
+              onCorrect={handleCorrectWithProgress}
+            />
+          </>
+        )}
+      </div>
+    </SoloPageShell>
   );
 }
 
-function SoloPracticeContent({
-  practice, currentItem, itemCount, themeSummary, returnLabel, hasMultipleThemes,
-  handleExit, handleCorrectWithProgress, playingWordKey, playSentenceAudio,
+function ActivePractice({
+  practice,
+  currentItem,
+  sessionItems,
+  themeSummary,
+  onCorrect,
 }: {
   practice: ReturnType<typeof useSoloSession>;
   currentItem: SessionItem;
-  itemCount: number;
+  sessionItems: SessionItem[];
   themeSummary: string;
-  returnLabel: string;
-  hasMultipleThemes: boolean;
-  handleExit: () => void;
-  handleCorrectWithProgress: ReturnType<typeof useSoloCompletionReporting>["handleCorrectWithProgress"];
-  playingWordKey: string | null;
-  playSentenceAudio: (key: string, text: string, storageId?: string, themeId?: string) => void;
+  onCorrect: () => void;
 }) {
   const colors = useAppearanceColors();
-  const {
-    session, showFeedback, feedbackCorrect, feedbackAnswer, elapsedTime,
-    handleIncorrect, handleLevel0GotIt, handleLevel0NotYet, masteredCount,
-  } = practice;
-  const baseCardStyle = {
-    backgroundColor: colors.background.elevated,
-    borderColor: colors.primary.dark,
-    boxShadow: `0 18px 45px ${colors.primary.glow}`,
-  };
-
-  const progressPercentage = itemCount
-    ? Math.min(100, (masteredCount / itemCount) * 100)
-    : 0;
-
-  const themePill = (
-    <div
-      className="mt-3 inline-flex items-center gap-2 px-3 py-1 rounded-full border-2 text-xs uppercase tracking-widest max-w-full"
-      style={{
-        backgroundColor: colors.background.elevated,
-        borderColor: colors.primary.dark,
-        color: colors.text.muted,
-      }}
-    >
-      <span className="truncate max-w-[240px]">{themeSummary}</span>
-    </div>
-  );
-  // Single source for the sentence-audio playback key so the "is playing" check
-  // and the play call can never drift (e.g. mismatched index fallbacks).
+  const { playingWordKey, playTTS } = useTTS();
+  const { session, masteredCount } = practice;
+  const itemCount = sessionItems.length;
+  const hasMultipleThemes = new Set(sessionItems.map((item) => item.themeId)).size > 1;
   const sentenceTTSKey = `solo-practice-sentence-${session.currentItemIndex ?? 0}-${session.questionKey}`;
 
-  const questionCard =
-    currentItem.kind === "word" ? (
-      (() => {
-        const directionalCopy = getDirectionalCopy(
-          currentItem,
-          session.translationDirection
-        );
-        return (
-          <SoloQuestion
-            session={session}
-            currentWord={currentItem}
-            cueText={directionalCopy.cueText}
-            helperText={directionalCopy.helperText}
-            expectedAnswer={directionalCopy.expectedAnswer}
-            hasMultipleThemes={hasMultipleThemes}
-            showFeedback={showFeedback}
-            feedbackCorrect={feedbackCorrect}
-            feedbackAnswer={feedbackAnswer}
-            onCorrect={handleCorrectWithProgress}
-            onIncorrect={handleIncorrect}
-            onLevel0GotIt={handleLevel0GotIt}
-            onLevel0NotYet={handleLevel0NotYet}
-          />
-        );
-      })()
-    ) : (
-      <SentenceClozeQuestion
-        key={`sentence-${session.questionKey}`}
-        session={session}
-        currentSentence={currentItem}
-        hasMultipleThemes={hasMultipleThemes}
-        onCorrect={handleCorrectWithProgress}
-        onIncorrect={handleIncorrect}
-        isTTSPlaying={playingWordKey === sentenceTTSKey}
-        isTTSDisabled={playingWordKey !== null}
-        onPlayTTS={() =>
-          playSentenceAudio(
-            sentenceTTSKey,
-            currentItem.spanishSentence,
-            currentItem.ttsStorageId,
-            String(currentItem.themeId)
-          )
+  return (
+    <>
+      <SoloHeader
+        variant="outline"
+        subtitle={
+          <div
+            className="mt-3 inline-flex items-center gap-2 px-3 py-1 rounded-full border-2 text-xs uppercase tracking-widest max-w-full"
+            style={{
+              backgroundColor: colors.background.elevated,
+              borderColor: colors.primary.dark,
+              color: colors.text.muted,
+            }}
+          >
+            <span className="truncate max-w-[240px]">{themeSummary}</span>
+          </div>
         }
       />
-    );
-
-  const content = session.completed ? (
-    <CompletionScreen
-      questionsAnswered={session.questionsAnswered}
-      correctAnswers={session.correctAnswers}
-      totalItems={itemCount}
-      totalDuration={elapsedTime}
-      onExit={handleExit}
-      exitLabel={returnLabel}
-    />
-  ) : (
-    <>
-      <div
-        className="w-full flex justify-end animate-slide-up delay-100"
-        style={{
-          paddingTop: "max(1rem, var(--sat))",
-          paddingRight: "max(0px, var(--sar))",
-        }}
-      >
-        <SoloExitButton onExit={handleExit} dataTestId="solo-practice-exit" />
-      </div>
-
-      <SoloHeader variant="outline" subtitle={themePill} />
 
       <section
         className="w-full rounded-3xl border-2 p-4 sm:p-5 mb-4 backdrop-blur-sm animate-slide-up delay-200"
-        style={baseCardStyle}
+        style={{
+          backgroundColor: colors.background.elevated,
+          borderColor: colors.primary.dark,
+          boxShadow: `0 18px 45px ${colors.primary.glow}`,
+        }}
       >
         <div className="flex items-center justify-between gap-4">
           <div>
@@ -257,7 +174,7 @@ function SoloPracticeContent({
               Elapsed Time
             </div>
             <div className="mt-1 text-3xl sm:text-4xl font-mono" style={{ color: colors.text.DEFAULT }}>
-              {formatDuration(elapsedTime)}
+              {formatDuration(practice.elapsedTime)}
             </div>
           </div>
           <div className="text-right">
@@ -280,14 +197,42 @@ function SoloPracticeContent({
           <div
             className="h-full rounded-full transition-all duration-300"
             style={{
-              width: `${progressPercentage}%`,
+              width: `${(masteredCount / itemCount) * 100}%`,
               backgroundImage: `linear-gradient(90deg, ${colors.primary.DEFAULT}, ${colors.cta.DEFAULT})`,
             }}
           />
         </div>
       </section>
 
-      {questionCard}
+      {currentItem.kind === "word" ? (
+        <SoloQuestion
+          session={session}
+          currentWord={currentItem}
+          hasMultipleThemes={hasMultipleThemes}
+          feedback={practice.feedback}
+          onCorrect={onCorrect}
+          onIncorrect={practice.handleIncorrect}
+          onLevel0GotIt={practice.handleLevel0GotIt}
+          onLevel0NotYet={practice.handleLevel0NotYet}
+        />
+      ) : (
+        <SentenceClozeQuestion
+          key={session.questionKey}
+          level={session.questionLevel}
+          currentSentence={currentItem}
+          hasMultipleThemes={hasMultipleThemes}
+          onCorrect={onCorrect}
+          onIncorrect={practice.handleIncorrect}
+          isTTSPlaying={playingWordKey === sentenceTTSKey}
+          isTTSDisabled={playingWordKey !== null}
+          onPlayTTS={() =>
+            void playTTS(sentenceTTSKey, currentItem.spanishSentence, {
+              storageId: currentItem.ttsStorageId,
+              themeId: currentItem.themeId,
+            })
+          }
+        />
+      )}
 
       <div
         className="mt-4 text-xs uppercase tracking-widest"
@@ -296,15 +241,5 @@ function SoloPracticeContent({
         Questions: {session.questionsAnswered} | Correct: {session.correctAnswers}
       </div>
     </>
-  );
-
-  const containerClassName = `relative z-10 flex-1 min-h-0 flex flex-col items-center w-full max-w-xl mx-auto px-6 pt-6 pb-0 ${
-    session.completed ? "justify-center" : ""
-  }`;
-
-  return (
-    <SoloPageShell>
-      <div className={containerClassName}>{content}</div>
-    </SoloPageShell>
   );
 }

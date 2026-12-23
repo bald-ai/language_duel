@@ -104,9 +104,7 @@ type SessionMock = {
 
 type HookReturnMock = {
   session: SessionMock;
-  showFeedback: boolean;
-  feedbackCorrect: boolean;
-  feedbackAnswer: string | null;
+  feedback: "correct" | "wrong" | null;
   elapsedTime: number;
   handleCorrect: ReturnType<typeof vi.fn>;
   handleIncorrect: ReturnType<typeof vi.fn>;
@@ -172,9 +170,7 @@ function createHookReturn(overrides: Partial<HookReturnMock> = {}) {
 function createBaseHookReturn(): HookReturnMock {
   return {
     session: createBaseSession(),
-    showFeedback: false,
-    feedbackCorrect: false,
-    feedbackAnswer: null,
+    feedback: null,
     elapsedTime: 0,
     handleCorrect: vi.fn(),
     handleIncorrect: vi.fn(),
@@ -428,8 +424,7 @@ describe("SoloPracticePage", () => {
           questionLevel: 1,
           translationDirection: "reverse",
         }),
-        showFeedback: true,
-        feedbackAnswer: "to speak",
+        feedback: "wrong",
         currentItem: {
           kind: "word" as const, word: "to speak",
           answer: "hablar (Irr)",

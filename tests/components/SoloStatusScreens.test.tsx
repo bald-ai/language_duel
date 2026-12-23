@@ -14,7 +14,6 @@ describe("solo status screens", () => {
     expect(screen.queryByRole("button")).toBeNull();
     view.rerender(<SoloStatusScreen {...props} status="unavailable" message="Session expired" />);
     expect(screen.queryByText("Session expired")).not.toBeNull();
-    expect(screen.queryByTestId("solo-practice-back-home")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Return to goal" }));
     expect(onExit).toHaveBeenCalledTimes(1);
     view.rerender(<SoloStatusScreen {...props} status="invalid" message="Select a theme" />);

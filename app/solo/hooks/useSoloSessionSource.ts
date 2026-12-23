@@ -4,19 +4,13 @@ import { useMemo } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
-import { Id } from "@/convex/_generated/dataModel";
+import type { Id } from "@/convex/_generated/dataModel";
 import {
   buildSessionItems,
   summarizeThemes,
   type SessionItem,
 } from "@/lib/sessionItems";
 import { sanitizeSoloReturnTo } from "@/lib/soloNavigation";
-
-/**
- * Ad-hoc Solo Practice, weekly-goal practice, persisted boss sessions, and
- * spaced repetition all support mixed word + sentence decks.
- */
-export type SoloSessionEntry = SessionItem;
 
 /**
  * Gate state shared by the Solo Practice and Solo Learn pages. `ready` means all
@@ -29,7 +23,7 @@ export interface SoloSessionSource {
   status: SoloSourceStatus;
   /** Message for the non-ready states; empty string when ready. */
   statusMessage: string;
-  sessionItems: SoloSessionEntry[];
+  sessionItems: SessionItem[];
   themeSummary: string;
   requestedThemeIds: Id<"themes">[];
   soloPracticeSessionId: string | null;
@@ -49,10 +43,8 @@ export interface SoloSessionSource {
 }
 
 /**
- * Resolves where a solo session's words come from — a boss/spaced-repetition
- * snapshot, a weekly goal's themes, or ad-hoc theme ids — and reports the entry
- * gate. Both solo pages share this so the ~95 lines of param reading, the three
- * Convex queries, and the five gate branches live in one place.
+ * Reads the solo page URL and loads its items: a saved boss or repetition
+ * session, a weekly goal's themes, or directly chosen themes.
  */
 export function useSoloSessionSource({
   loadingMessage,
@@ -90,11 +82,10 @@ export function useSoloSessionSource({
     });
   }, [allThemes, requestedThemeIds, weeklyGoalPractice]);
 
-  const rawSessionItems = useMemo(
+  const sessionItems = useMemo(
     () => practiceSession?.sessionItems ?? buildSessionItems(selectedThemes),
     [practiceSession?.sessionItems, selectedThemes]
   );
-  const sessionItems: SoloSessionEntry[] = rawSessionItems;
   const themeSummary = useMemo(
     () => practiceSession?.themeSummary ?? summarizeThemes(selectedThemes),
     [practiceSession?.themeSummary, selectedThemes]

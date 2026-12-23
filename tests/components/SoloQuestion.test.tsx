@@ -4,7 +4,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { SoloQuestion } from "@/app/solo/[sessionId]/components/SoloQuestion";
 import { initializeSoloSession } from "@/lib/soloPracticeRuntime";
 function props() {
-  return { session: initializeSoloSession({ items: [{ kind: "word", maxLevel: 3 }], initialConfidenceByItemIndex: null, random: () => 0 }), currentWord: { kind: "word" as const, word: "cat", answer: "gato", wrongAnswers: ["perro", "pez", "ave"], themeId: "theme_1" as Id<"themes">, themeName: "Animals" }, cueText: "cat", helperText: "Translate to Spanish", expectedAnswer: "gato", hasMultipleThemes: true, showFeedback: false, feedbackCorrect: false, feedbackAnswer: null, onCorrect: vi.fn(), onIncorrect: vi.fn(), onLevel0GotIt: vi.fn(), onLevel0NotYet: vi.fn() };
+  return { session: { ...initializeSoloSession({ items: [{ kind: "word", maxLevel: 3 }], initialConfidenceByItemIndex: null, random: () => 0 }), translationDirection: "forward" as const }, currentWord: { kind: "word" as const, word: "cat", answer: "gato", wrongAnswers: ["perro", "pez", "ave"], themeId: "theme_1" as Id<"themes">, themeName: "Animals" }, hasMultipleThemes: true, feedback: null, onCorrect: vi.fn(), onIncorrect: vi.fn(), onLevel0GotIt: vi.fn(), onLevel0NotYet: vi.fn() };
 }
 describe("solo question input dispatch", () => {
   it("renders recognition without a duplicated cue and wires both recall decisions", () => {
@@ -22,15 +22,15 @@ describe("solo question input dispatch", () => {
     expect(p.onIncorrect).toHaveBeenCalledOnce();
   });
   it.each([
-    [1, "reverse", "solo-practice-level1-reverse"],
-    [2, "forward", "solo-practice-level2-typing"],
-    [3, "forward", "solo-practice-level3"],
-  ] as const)("routes level %s %s typed answers to the correct callback", (questionLevel, translationDirection, id) => {
+    [1, "reverse", "solo-practice-level1-reverse", "cat"],
+    [2, "forward", "solo-practice-level2-typing", "gato"],
+    [3, "forward", "solo-practice-level3", "gato"],
+  ] as const)("routes level %s %s typed answers to the correct callback", (questionLevel, translationDirection, id, answer) => {
     const p = props(); render(<SoloQuestion {...p} session={{ ...p.session, questionLevel, translationDirection, level2Mode: "typing" }} />);
     const input = screen.queryByTestId(`${id}-input`);
     expect(input).not.toBeNull();
-    fireEvent.change(input!, { target: { value: "gato" } }); fireEvent.keyDown(input!, { key: "Enter" });
-    expect(p.onCorrect).toHaveBeenCalledExactlyOnceWith("gato"); expect(p.onIncorrect).not.toHaveBeenCalled();
+    fireEvent.change(input!, { target: { value: answer } }); fireEvent.keyDown(input!, { key: "Enter" });
+    expect(p.onCorrect).toHaveBeenCalledExactlyOnceWith(answer); expect(p.onIncorrect).not.toHaveBeenCalled();
   });
   it("uses multiple choice for the level two choice mode", () => {
     const p = props(); render(<SoloQuestion {...p} session={{ ...p.session, questionLevel: 2, level2Mode: "multiple_choice" }} />);
@@ -38,12 +38,12 @@ describe("solo question input dispatch", () => {
     fireEvent.click(screen.getByRole("button", { name: /confirm/i }));
     expect(p.onCorrect).toHaveBeenCalledOnce(); expect(p.onIncorrect).not.toHaveBeenCalled();
   });
-  it.each([false, true])("shows feedback correct=%s instead of live answer inputs", feedbackCorrect => {
+  it.each(["wrong", "correct"] as const)("shows %s feedback instead of live answer inputs", feedback => {
     const p = props();
-    render(<SoloQuestion {...p} hasMultipleThemes={false} showFeedback feedbackCorrect={feedbackCorrect} feedbackAnswer={feedbackCorrect ? null : "gato"} />);
-    expect(screen.getByText(feedbackCorrect ? "Correct" : "Wrong")).toBeInTheDocument();
+    render(<SoloQuestion {...p} hasMultipleThemes={false} feedback={feedback} />);
+    expect(screen.getByText(feedback === "correct" ? "Correct" : "Wrong")).toBeInTheDocument();
     expect(screen.queryByText("Animals")).toBeNull();
     expect(screen.queryByRole("textbox")).toBeNull();
-    expect(screen.queryByText("Answer:") !== null).toBe(!feedbackCorrect);
+    expect(screen.queryByText("gato") !== null).toBe(feedback === "wrong");
   });
 });

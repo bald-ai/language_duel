@@ -1,42 +1,26 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { isSoloStudyTimerInfinite } from "@/lib/soloLearnTimer";
-import { TIMER_THRESHOLDS } from "../constants";
 
-/**
- * Counts the study timer down from `initialDuration` once the session is ready,
- * and derives the green/yellow/red color for the remaining time. The countdown
- * is constant from `initialDuration`, so no separate mutable `duration` is kept.
- */
-export function useSoloLearnTimer(initialDuration: number, isSessionReady: boolean) {
-  const colors = useAppearanceColors();
-  const [timeRemaining, setTimeRemaining] = useState(initialDuration);
+/** Counts the study time down once the session is ready, turning from green to yellow to red. */
+export function useSoloLearnTimer(durationSeconds: number, isSessionReady: boolean) {
+  const { status } = useAppearanceColors();
+  const [timeRemaining, setTimeRemaining] = useState(durationSeconds);
 
   useEffect(() => {
     if (!isSessionReady) return;
     const interval = setInterval(() => {
-      setTimeRemaining((prev) => {
-        if (prev <= 1) {
-          clearInterval(interval);
-          return 0;
-        }
-        return prev - 1;
-      });
+      setTimeRemaining((prev) => Math.max(0, prev - 1));
     }, 1000);
     return () => clearInterval(interval);
   }, [isSessionReady]);
 
-  const timerStyle = useMemo(() => {
-    if (isSoloStudyTimerInfinite(initialDuration)) {
-      return { color: colors.status.success.DEFAULT };
-    }
-    const percentage = timeRemaining / initialDuration;
-    if (percentage > TIMER_THRESHOLDS.GREEN) return { color: colors.status.success.DEFAULT };
-    if (percentage > TIMER_THRESHOLDS.YELLOW) return { color: colors.status.warning.DEFAULT };
-    return { color: colors.status.danger.DEFAULT };
-  }, [colors, timeRemaining, initialDuration]);
+  const fractionLeft = isSoloStudyTimerInfinite(durationSeconds) ? 1 : timeRemaining / durationSeconds;
+  const timerColor = (
+    fractionLeft > 0.5 ? status.success : fractionLeft > 0.17 ? status.warning : status.danger
+  ).DEFAULT;
 
-  return { timeRemaining, timerStyle };
+  return { timeRemaining, timerColor };
 }
