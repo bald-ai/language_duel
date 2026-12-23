@@ -3,8 +3,6 @@ import { expect, it, vi } from "vitest";
 import type { ComponentProps } from "react";
 import type { Id } from "@/convex/_generated/dataModel";
 import { ChallengeLobbyModals } from "@/app/components/modals/ChallengeLobbyModals";
-// The modals are loaded on demand, which can take a while on a busy machine.
-const LAZY_MODAL = { timeout: 4000 };
 vi.mock("convex/react", () => ({ useQuery: () => [] }));
 
 function lobby(): ComponentProps<typeof ChallengeLobbyModals>["lobby"] {
@@ -25,7 +23,7 @@ it("loads the requested waiting and joining surfaces and wires cancellation with
   const state = lobby(); const view = render(<ChallengeLobbyModals lobby={state} />);
   expect(screen.queryByRole("button")).toBeNull();
   view.rerender(<ChallengeLobbyModals lobby={{ ...state, showWaitingModal: true }} />);
-  const cancel = await screen.findByTestId("waiting-modal-cancel", {}, LAZY_MODAL) as HTMLButtonElement;
+  const cancel = await screen.findByTestId("waiting-modal-cancel") as HTMLButtonElement;
   fireEvent.click(cancel);
   expect(state.handleCancelWaiting).toHaveBeenCalledOnce();
   view.rerender(<ChallengeLobbyModals lobby={{ ...state, showWaitingModal: true, isCancellingChallenge: true }} />);
@@ -34,7 +32,7 @@ it("loads the requested waiting and joining surfaces and wires cancellation with
   fireEvent.click(cancel);
   expect(state.handleCancelWaiting).toHaveBeenCalledOnce();
   view.rerender(<ChallengeLobbyModals lobby={{ ...state, isJoiningDuel: true }} />);
-  expect(await screen.findByText("Preparing the duel. Please wait.", {}, LAZY_MODAL)).toBeInTheDocument();
+  expect(await screen.findByText("Preparing the duel. Please wait.")).toBeInTheDocument();
   expect(screen.queryByTestId("waiting-modal-cancel")).toBeNull();
 });
 

@@ -1,5 +1,9 @@
 import "@testing-library/jest-dom/vitest";
+import { configure } from "@testing-library/react";
 import { vi } from "vitest";
+
+// Dialogs that load on demand can take a while to appear on a busy machine.
+configure({ asyncUtilTimeout: 4000 });
 
 class ResizeObserver {
   observe() {}
