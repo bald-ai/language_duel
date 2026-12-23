@@ -42,6 +42,7 @@ export const deleteUserFully = internalMutation({
       notifications: 0,
       notificationPreferences: 0,
       emailNotificationLog: 0,
+      creditTransactions: 0,
     };
 
     const deletedIds = new Set<string>();
@@ -97,13 +98,13 @@ export const deleteUserFully = internalMutation({
     const deleteFriendRequests = async () => {
       const sentRequests = await ctx.db
         .query("friendRequests")
-        .withIndex("by_sender", (q) => q.eq("senderId", userId))
+        .withIndex("by_sender_status", (q) => q.eq("senderId", userId))
         .collect();
       await deleteRowsAndCount(sentRequests, "friendRequests");
   
       const receivedRequests = await ctx.db
         .query("friendRequests")
-        .filter((q) => q.eq(q.field("receiverId"), userId))
+        .withIndex("by_receiver", (q) => q.eq("receiverId", userId))
         .collect();
       await deleteRowsAndCount(receivedRequests, "friendRequests");
     };
@@ -201,7 +202,7 @@ export const deleteUserFully = internalMutation({
 
       const goalRepetitions = await ctx.db
         .query("weeklyGoalRepetitions")
-        .withIndex("by_goal", (q) => q.eq("weeklyGoalId", goal._id))
+        .withIndex("by_goal_user", (q) => q.eq("weeklyGoalId", goal._id))
         .collect();
       await deleteRowsAndCount(rowsToDelete(goalRepetitions), "weeklyGoalRepetitions");
 
@@ -258,7 +259,7 @@ export const deleteUserFully = internalMutation({
     const deleteUserNotifications = async () => {
       const notificationsReceived = await ctx.db
         .query("notifications")
-        .filter((q) => q.eq(q.field("toUserId"), userId))
+        .withIndex("by_recipient", (q) => q.eq("toUserId", userId))
         .collect();
       await deleteRowsAndCount(notificationsReceived, "notifications");
   
@@ -288,13 +289,21 @@ export const deleteUserFully = internalMutation({
     };
 
     const deleteEmailLogs = async () => {
-      const emailLogs = [...(await ctx.db.query("emailNotificationLog").collect())];
+      const emailLogs = await ctx.db.query("emailNotificationLog").collect();
       for (const emailLog of emailLogs) {
         if (!emailReferencesDeletedRecord(emailLog)) {
           continue;
         }
         if (await deleteOnce(emailLog._id)) deletionReport.emailNotificationLog++;
       }
+    };
+
+    const deleteCreditTransactions = async () => {
+      const creditTransactions = await ctx.db
+        .query("creditTransactions")
+        .withIndex("by_user", (q) => q.eq("userId", userId))
+        .collect();
+      await deleteRowsAndCount(creditTransactions, "creditTransactions");
     };
 
     await deleteOwnedThemes();
@@ -307,6 +316,7 @@ export const deleteUserFully = internalMutation({
     await deleteUserNotifications();
     await deletePreferences();
     await deleteEmailLogs();
+    await deleteCreditTransactions();
 
     if (await deleteOnce(userId)) deletionReport.user = 1;
 

@@ -22,7 +22,8 @@ type TableName =
   | "weeklyGoalThemeSnapshots"
   | "notifications"
   | "notificationPreferences"
-  | "emailNotificationLog";
+  | "emailNotificationLog"
+  | "creditTransactions";
 
 class InMemoryDb {
   public tables: Record<TableName, TestRow[]> = {
@@ -39,6 +40,7 @@ class InMemoryDb {
     notifications: [],
     notificationPreferences: [],
     emailNotificationLog: [],
+    creditTransactions: [],
   };
 
   async get(id: string) {
@@ -104,6 +106,10 @@ describe("admin deleteUserFully", () => {
       status: "sent",
       sentAt: 1,
     });
+    db.tables.creditTransactions.push(
+      { _id: "credit_1", userId: "user_1" },
+      { _id: "credit_2", userId: "user_2" }
+    );
 
     const handler = (deleteUserFully as unknown as {
       _handler: (
@@ -130,7 +136,9 @@ describe("admin deleteUserFully", () => {
       notifications: 2,
       notificationPreferences: 1,
       emailNotificationLog: 1,
+      creditTransactions: 1,
     });
+    expect(db.tables.creditTransactions).toEqual([{ _id: "credit_2", userId: "user_2" }]);
     expect(db.tables.users).toEqual([{ _id: "user_2", email: "keep@example.com" }]);
     expect(db.tables.weeklyGoals).toHaveLength(0);
     expect(db.tables.weeklyGoalRepetitions).toHaveLength(0);
