@@ -161,10 +161,9 @@ export function useDuelSessionViewModel({
     displayedIndex,
   );
 
-  const hasSentSabotageThisQuestion = hasSentSabotageForQuestion(
-    duel.questionStartTime,
-    theirSabotage,
-  );
+  // The server wipes my outgoing sabotage on every advance, so it only exists
+  // while the question it was sent on is still in play.
+  const hasSentSabotageThisQuestion = theirSabotage !== undefined;
 
   const hints = deriveHintFlags({
     isPve,
@@ -363,17 +362,6 @@ function revealedWordAnswer(
     correctAnswer: revealed ? (word?.answer ?? null) : null,
     hasNoneOption: revealed ? question.correctOption === NONE_OF_ABOVE : null,
   };
-}
-
-function hasSentSabotageForQuestion(
-  questionStartTime: number | undefined,
-  theirSabotage: Doc<"duels">["opponentSabotage"],
-) {
-  return (
-    typeof questionStartTime === "number" &&
-    typeof theirSabotage?.timestamp === "number" &&
-    theirSabotage.timestamp >= questionStartTime
-  );
 }
 
 function sourceThemeNameForRound(

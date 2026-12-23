@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
+import { buildNextRoundPatch } from "@/convex/rules/duelGameplayRules";
 import { sendSabotage } from "@/convex/sabotage";
 import { MAX_SABOTAGES } from "@/lib/sabotage/constants";
 import {
@@ -224,14 +225,35 @@ describe("sendSabotage", () => {
     expect(db.duels[0].challengerSabotagesUsed).toBe(1);
   });
 
-  it("allows a sabotage on a new question even if one was sent on the previous", async () => {
-    vi.spyOn(Date, "now").mockReturnValue(20_000);
-    // Previous sabotage's timestamp predates the current question's start.
+  it("still blocks a second sabotage after a hint extended the question timer", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(9_000);
+    // Hints push questionStartTime forward, past the moment the sabotage was sent.
     const db = seedDb({
-      questionStartTime: 10_000,
+      questionStartTime: 6_000,
       opponentSabotage: { effect: "sticky", timestamp: 1_500 },
       challengerSabotagesUsed: 1,
     });
+
+    await expect(
+      handler(createCtx(db, "clerk_1"), {
+        duelId: "duel_1" as Id<"duels">,
+        effect: "bounce",
+      })
+    ).rejects.toThrow("You've already used a sabotage on this question");
+    expect(db.duels[0].challengerSabotagesUsed).toBe(1);
+  });
+
+  it("allows a sabotage on a new question even if one was sent on the previous", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(20_000);
+    const db = seedDb({
+      questionStartTime: 1_000,
+      opponentSabotage: { effect: "sticky", timestamp: 1_500 },
+      challengerSabotagesUsed: 1,
+    });
+    db.duels[0] = {
+      ...db.duels[0],
+      ...buildNextRoundPatch(db.duels[0] as Doc<"duels">, 1, 10_000),
+    };
 
     await handler(createCtx(db, "clerk_1"), {
       duelId: "duel_1" as Id<"duels">,

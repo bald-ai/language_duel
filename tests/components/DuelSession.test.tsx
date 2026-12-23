@@ -325,15 +325,14 @@ describe("DuelSession", () => {
     expect(getDuelViewProps().answers.opponentLastAnswer).toBe("mesa");
   });
 
-  it.each([-1, 0, 1])("assigns outgoing sabotage only to the current round (%s)", offset => {
+  it("allows a sabotage only until one has been sent for the question", () => {
+    // A hint moves questionStartTime forward, past a sabotage sent earlier in the same question.
     const start = Date.now();
-    render(<DuelSession duel={createDuel({ questionStartTime: start, opponentSabotage: { effect: "sticky", timestamp: start + offset } })} challenger={challenger} opponent={opponent} viewerRole="challenger" />);
-    expect(getDuelViewProps().sabotage.hasSentSabotageThisQuestion).toBe(offset >= 0);
-  });
-
-  it("does not assign outgoing sabotage without a round start time", () => {
-    render(<DuelSession duel={createDuel({ questionStartTime: undefined, opponentSabotage: { effect: "sticky", timestamp: Date.now() } })} challenger={challenger} opponent={opponent} viewerRole="challenger" />);
+    const { rerender } = render(<DuelSession duel={createDuel({ questionStartTime: start })} challenger={challenger} opponent={opponent} viewerRole="challenger" />);
     expect(getDuelViewProps().sabotage.hasSentSabotageThisQuestion).toBe(false);
+
+    rerender(<DuelSession duel={createDuel({ questionStartTime: start, opponentSabotage: { effect: "sticky", timestamp: start - 1 } })} challenger={challenger} opponent={opponent} viewerRole="challenger" />);
+    expect(getDuelViewProps().sabotage.hasSentSabotageThisQuestion).toBe(true);
   });
 
   it("freezes the answered question snapshot during transition", async () => {

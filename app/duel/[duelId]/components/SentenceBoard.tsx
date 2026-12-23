@@ -333,13 +333,9 @@ function SentenceBoardFooter({
 }: SentenceBoardFooterProps) {
   const isPve = duel.duelMode === "pve";
   const isPvp = duel.duelMode === "pvp";
-  // Outgoing-sabotage footer inputs (PvP only), mirroring the word DuelFooter.
-  // "Already sabotaged this question" = my outgoing sabotage is timestamped at or
-  // after the current question's start.
-  const hasSentSabotageThisQuestion =
-    typeof duel.questionStartTime === "number" &&
-    typeof roleView.theirSabotage?.timestamp === "number" &&
-    roleView.theirSabotage.timestamp >= duel.questionStartTime;
+  // The server wipes my outgoing sabotage on every advance, so it only exists
+  // while the question it was sent on is still in play.
+  const hasSentSabotageThisQuestion = roleView.theirSabotage !== undefined;
 
   return (
     <>

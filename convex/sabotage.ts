@@ -44,11 +44,11 @@ export const sendSabotage = mutation({
       throw new ConvexError({ code: "INVALID_STATE", message: "Opponent has already answered this question" });
     }
 
-    // One sabotage per question per player. `theirSabotage` is the sabotage
-    // I've sent to my opponent; if its timestamp is at/after the current
-    // question's start, I've already sabotaged this question.
-    const myOutgoingSabotage = roleView.theirSabotage;
-    if (myOutgoingSabotage && myOutgoingSabotage.timestamp >= duel.questionStartTime) {
+    // One sabotage per question per player. `theirSabotage` is the sabotage I've
+    // sent to my opponent; it is wiped whenever the duel advances, so its mere
+    // presence means this question. Comparing timestamps would not work: hints
+    // push `questionStartTime` past the moment the sabotage was sent.
+    if (roleView.theirSabotage) {
       throw new ConvexError({
         code: "SABOTAGE_ALREADY_SENT_THIS_QUESTION",
         message: "You've already used a sabotage on this question",
