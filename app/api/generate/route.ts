@@ -16,7 +16,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    return handleGenerateRequest(parsedRequest.data);
+    return await handleGenerateRequest(parsedRequest.data);
   } catch (error) {
     console.error("Generate API error:", error);
     return generationFailureResponse();

@@ -188,4 +188,20 @@ describe("/api/generate theme generation", () => {
     expect(mutationMock).toHaveBeenCalledTimes(1);
     expect(responsesCreateMock).toHaveBeenCalledTimes(2);
   });
+
+  it("refunds the credits and explains the failure when the AI provider is down", async () => {
+    responsesCreateMock.mockRejectedValueOnce(new Error("provider disconnected"));
+
+    const { POST } = await import("@/app/api/generate/route");
+    const response = await POST(createJsonRequest({ type: "theme", themeName: "Animals" }));
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({
+      success: false,
+      error: "Could not generate content. Please try again.",
+    });
+    expect(mutationMock).toHaveBeenLastCalledWith("credits.refundConsumedCredits", {
+      creditTransactionId: "creditTransaction_1",
+    });
+  });
 });
