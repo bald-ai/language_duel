@@ -138,5 +138,42 @@ describe("ThemeSelector grouped sections", () => {
     render(<ThemeSelector requiredLanguages={["es"]} themes={[wordTheme("theme_word", "Travel")]} selectedThemeIds={[]} onConfirmSelection={vi.fn()} onCreateTheme={vi.fn()} hideConfirmButton />);
     expect(screen.queryByTestId("theme-selector-confirm")).toBeNull();
   });
+});
 
+describe("when no theme can be played in the chosen languages", () => {
+  const themes = [wordTheme("theme_word", "Travel"), wordTheme("theme_food", "Food")];
+  const props = { selectedThemeIds: [], onConfirmSelection: vi.fn(), hideConfirmButton: true };
+
+  beforeEach(() => {
+    useWeeklyGoalThemeIdsMock.mockReturnValue(new Set());
+  });
+
+  it("says what is missing and leads to the themes", () => {
+    const manageThemes = vi.fn();
+    render(
+      <ThemeSelector {...props} compact themes={themes} requiredLanguages={["fr", "es"]} onCreateTheme={manageThemes} />
+    );
+    expect(screen.getByTestId("theme-selector-none-ready")).toHaveTextContent(
+      "No theme here can be played in French and Spanish yet."
+    );
+    fireEvent.click(screen.getByTestId("theme-selector-manage"));
+    expect(manageThemes).toHaveBeenCalledOnce();
+  });
+
+  it("offers no way out where themes cannot be opened, as in goal practice", () => {
+    render(
+      <ThemeSelector {...props} themes={themes} requiredLanguages={["de"]} onCreateTheme={vi.fn()} hideCreateThemeButton />
+    );
+    expect(screen.getByTestId("theme-selector-none-ready")).toHaveTextContent("German");
+    expect(screen.queryByTestId("theme-selector-manage")).toBeNull();
+  });
+
+  it("stays quiet as soon as one theme is ready", () => {
+    const food: ModalTheme = { ...themes[1], readyLanguages: ["es", "fr"] };
+    render(
+      <ThemeSelector {...props} themes={[themes[0], food]} requiredLanguages={["fr", "es"]} onCreateTheme={vi.fn()} />
+    );
+    expect(screen.queryByTestId("theme-selector-none-ready")).toBeNull();
+    expect(screen.getByTestId("theme-selector-item-theme_word")).toHaveTextContent("Needs French");
+  });
 });

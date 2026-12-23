@@ -20,6 +20,19 @@ export function getMissingLanguagesNote(
   return missing.length > 0 ? `Needs ${formatLanguageNames(missing)}` : null;
 }
 
+/**
+ * What to tell a player who has themes but cannot pick any of them, as when
+ * their friend is the first to learn another language. Null when one can be picked.
+ */
+export function getNoReadyThemeNote(
+  themes: readonly ModalTheme[],
+  requiredLanguages: readonly LearningLanguage[]
+): string | null {
+  if (themes.some((theme) => getMissingLanguages(theme, requiredLanguages).length === 0)) return null;
+  const languages = formatLanguageNames(Array.from(new Set(requiredLanguages)));
+  return `No theme here can be played in ${languages} yet. Open one in Manage Themes and add the language it needs.`;
+}
+
 /** Drops the picked themes that cannot be played in every required language. */
 export function keepReadyThemeIds(
   themes: ModalTheme[] | undefined,

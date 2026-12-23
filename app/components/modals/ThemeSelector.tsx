@@ -7,7 +7,7 @@ import { useWeeklyGoalThemeIds } from "@/hooks/useWeeklyGoalThemeIds";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import type { ThemeColors } from "@/lib/appearance";
 import type { LearningLanguage } from "@/lib/languages";
-import { getMissingLanguagesNote } from "./themeLanguages";
+import { getMissingLanguagesNote, getNoReadyThemeNote } from "./themeLanguages";
 import type { ModalTheme } from "./types";
 
 type ThemeContentType = ModalTheme["contentType"];
@@ -168,6 +168,7 @@ export function ThemeSelector({
       />
     );
   }
+  const noReadyThemeNote = getNoReadyThemeNote(themes, requiredLanguages);
   const listProps = {
     colors,
     themeGroups,
@@ -177,21 +178,66 @@ export function ThemeSelector({
     handleToggleTheme,
     itemTestIdPrefix,
   };
-  if (compact)
-    return (
-      <CompactThemeList
-        {...listProps}
-        themes={themes}
-        scrollsWithParent={scrollsWithParent}
-      />
-    );
   return (
-    <SpaciousThemeList
-      {...listProps}
-      hideConfirmButton={hideConfirmButton}
-      onConfirmSelection={onConfirmSelection}
-      confirmLabel={confirmLabel}
-    />
+    <>
+      {noReadyThemeNote && (
+        <NoReadyTheme
+          colors={colors}
+          note={noReadyThemeNote}
+          onManageThemes={hideCreateThemeButton ? undefined : onCreateTheme}
+        />
+      )}
+      {compact ? (
+        <CompactThemeList
+          {...listProps}
+          themes={themes}
+          scrollsWithParent={scrollsWithParent}
+        />
+      ) : (
+        <SpaciousThemeList
+          {...listProps}
+          hideConfirmButton={hideConfirmButton}
+          onConfirmSelection={onConfirmSelection}
+          confirmLabel={confirmLabel}
+        />
+      )}
+    </>
+  );
+}
+
+function NoReadyTheme({
+  colors,
+  note,
+  onManageThemes,
+}: {
+  colors: ThemeColors;
+  note: string;
+  onManageThemes?: () => void;
+}) {
+  return (
+    <div
+      className="mb-3 rounded-2xl border-2 p-3 text-center"
+      style={{
+        backgroundColor: colors.background.elevated,
+        borderColor: colors.status.warning.DEFAULT,
+      }}
+      data-testid="theme-selector-none-ready"
+    >
+      <p className="text-sm" style={{ color: colors.text.DEFAULT }}>
+        {note}
+      </p>
+      {onManageThemes && (
+        <button
+          type="button"
+          onClick={onManageThemes}
+          className="mt-2 min-h-10 rounded-xl px-4 py-2 text-sm font-bold transition hover:brightness-110"
+          style={{ backgroundColor: colors.cta.DEFAULT, color: "#ffffff" }}
+          data-testid="theme-selector-manage"
+        >
+          Manage Themes
+        </button>
+      )}
+    </div>
   );
 }
 
