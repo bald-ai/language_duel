@@ -34,7 +34,7 @@ export interface TrampolineOption {
 interface UseTrampolineOptionsProps {
   activeSabotage: SabotageEffect | null;
   optionCount: number;
-  bounds?: AnimationBounds | null;
+  bounds: AnimationBounds | null;
 }
 
 interface UseTrampolineOptionsResult {

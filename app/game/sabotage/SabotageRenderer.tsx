@@ -8,16 +8,7 @@ interface SabotageRendererProps {
   phase: SabotagePhase;
 }
 
-// Top-level renderer for sabotage overlay effects (sticky notes)
-// Bounce/trampoline/reverse modify answer buttons directly, not via this renderer
+/** Full-screen sabotage layer. Every effect except sticky moves the answers instead. */
 export function SabotageRenderer({ effect, phase }: SabotageRendererProps) {
-  if (!effect) return null;
-
-  switch (effect) {
-    case "sticky":
-      return <StickyNotes phase={phase} />;
-    default:
-      return null;
-  }
+  return effect === "sticky" ? <StickyNotes phase={phase} /> : null;
 }
-

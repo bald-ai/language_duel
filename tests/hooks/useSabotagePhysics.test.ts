@@ -90,11 +90,11 @@ describe("sabotage animation physics", () => {
     expect(h.result.current.trampolineOptions).toEqual([]); frame(0); expect(h.result.current.trampolineOptions[0].phase).toBe("shaking");
     h.unmount(); expect(cancel).toHaveBeenCalled(); expect(callbacks.size).toBe(0);
   });
-  it("uses window bounds when none are supplied and skips empty option sets", () => {
-    const h = renderHook(({ count }) => useBounceOptions({ activeSabotage: "bounce", optionCount: count }), { initialProps: { count: 0 } });
+  it("starts only once there are options to move", () => {
+    const bounds = { width: 600, height: 500 };
+    const h = renderHook(({ count }) => useBounceOptions({ activeSabotage: "bounce", optionCount: count, bounds }), { initialProps: { count: 0 } });
     expect(callbacks.size).toBe(0);
     h.rerender({ count: 2 }); frame(0);
     expect(h.result.current.bouncingOptions).toHaveLength(2);
-    expect(h.result.current.bouncingOptions.every(o => o.x >= 0 && o.x < window.innerWidth)).toBe(true);
   });
 });

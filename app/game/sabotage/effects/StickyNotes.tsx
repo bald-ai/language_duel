@@ -29,14 +29,9 @@ const STICKY_TEXTS = [
   "RIP",
 ];
 
-interface StickyNotesProps {
-  phase: SabotagePhase;
-  seed?: number;
-}
-
-export function StickyNotes({ phase, seed = 0 }: StickyNotesProps) {
+export function StickyNotes({ phase }: { phase: SabotagePhase }) {
   const notes = useMemo(() => {
-    const rand = mulberry32(hashSeed(`sticky::${seed}`));
+    const rand = mulberry32(hashSeed("sticky::0"));
     return Array.from({ length: STICKY_NOTE_COUNT }, (_, i) => ({
       id: i,
       top: 2 + rand() * 85,
@@ -48,7 +43,7 @@ export function StickyNotes({ phase, seed = 0 }: StickyNotesProps) {
       text: STICKY_TEXTS[Math.floor(rand() * STICKY_TEXTS.length)],
       size: STICKY_NOTE_SIZE_MIN + rand() * STICKY_NOTE_SIZE_RANGE,
     }));
-  }, [seed]);
+  }, []);
   const opacity = phase === "wind-up" ? 0.5 : phase === "wind-down" ? 0.3 : 1;
 
   return (

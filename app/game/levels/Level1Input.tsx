@@ -2,10 +2,17 @@
 
 import { useState, useEffect, useMemo, useRef } from "react";
 import type { JSX } from "react";
-import { buildLetterSlots, groupSlotsByWord, normalizeForComparison, stripIrr } from "@/lib/stringUtils";
+import {
+  buildLetterSlots,
+  groupSlotsByWord,
+  normalizeForComparison,
+  stripIrr,
+  type LetterSlot,
+} from "@/lib/stringUtils";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
-import { AUTO_COMPLETE_DELAY_MS, CURSOR_MOVE_DELAY_MS } from "./constants";
 import type { Level1Props } from "./types";
+
+const AUTO_COMPLETE_DELAY_MS = 75;
 
 const LETTER_INPUT_REGEX = /[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ]/;
 
@@ -26,18 +33,13 @@ export function Level1Input({
   const [hasCompleted, setHasCompleted] = useState(false);
   const [inputBuffer, setInputBuffer] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
 
   const cleanAnswer = useMemo(() => stripIrr(answer), [answer]);
 
   const letterSlots = useMemo(() => buildLetterSlots(cleanAnswer), [cleanAnswer]);
 
   // Check if answer is all filled and correct
-  const isAnswerCorrect = letterSlots.every((slot, idx) => {
-    const typedChar = normalizeForComparison(typedLetters[idx] || "");
-    const expectedChar = normalizeForComparison(slot.char);
-    return typedChar === expectedChar;
-  }) && typedLetters.length >= letterSlots.length;
+  const isAnswerCorrect = letterSlots.every((slot, idx) => isSlotCorrect(slot, typedLetters[idx]));
 
   // Auto-complete (no manual confirm needed)
   useEffect(() => {
@@ -88,8 +90,9 @@ export function Level1Input({
     let hasChanges = false;
 
     for (const char of Array.from(rawText)) {
-      if (!LETTER_INPUT_REGEX.test(char)) continue;
       if (nextCursor >= letterSlots.length) break;
+      // Answers can contain other characters ("¿qué?"), typeable only in their own slot.
+      if (!LETTER_INPUT_REGEX.test(char) && char !== letterSlots[nextCursor].char) continue;
 
       while (nextTyped.length <= nextCursor) nextTyped.push("");
       nextTyped[nextCursor] = char;
@@ -144,8 +147,7 @@ export function Level1Input({
     }
   };
 
-  // Click/double-click on a slot to position the cursor there.
-  const handleSlotDoubleClick = (slotIndex: number) => {
+  const handleSlotClick = (slotIndex: number) => {
     setCursorPosition(slotIndex);
     inputRef.current?.focus();
   };
@@ -160,18 +162,8 @@ export function Level1Input({
     setTypedLetters(newTyped);
 
     // Move cursor to the next still-unfilled slot.
-    let nextUnfilled = -1;
-    for (let i = 0; i < letterSlots.length; i++) {
-      const isRevealed = newRevealed.has(i);
-      const hasTyped = newTyped[i] && newTyped[i].toLowerCase() === letterSlots[i].char;
-      if (!isRevealed && !hasTyped) {
-        nextUnfilled = i;
-        break;
-      }
-    }
-    if (nextUnfilled !== -1) {
-      setTimeout(() => setCursorPosition(nextUnfilled), CURSOR_MOVE_DELAY_MS);
-    }
+    const nextUnfilled = letterSlots.findIndex((slot, i) => !isSlotCorrect(slot, newTyped[i]));
+    if (nextUnfilled !== -1) setCursorPosition(nextUnfilled);
   };
 
   const handleContainerClick = () => {
@@ -198,7 +190,7 @@ export function Level1Input({
         const typedChar = typedLetters[currentSlotIdx] || "";
         const isRevealed = revealedPositions.has(currentSlotIdx);
         const hasTypedChar = typedChar.length > 0;
-        const isCorrect = normalizeForComparison(typedChar) === normalizeForComparison(slot.char);
+        const isCorrect = isSlotCorrect(slot, typedChar);
         const isCursor = cursorPosition === currentSlotIdx;
 
         const letterStyle = {
@@ -241,8 +233,7 @@ export function Level1Input({
               H
             </button>
             <div
-              onClick={() => handleSlotDoubleClick(currentSlotIdx)}
-              onDoubleClick={() => handleSlotDoubleClick(currentSlotIdx)}
+              onClick={() => handleSlotClick(currentSlotIdx)}
               className="w-8 h-10 flex items-center justify-center border-b-[3px] cursor-text"
               data-testid={dataTestIdBase ? `${dataTestIdBase}-letter-${currentSlotIdx}-slot` : undefined}
               style={{ borderColor: underlineColor }}
@@ -270,7 +261,6 @@ export function Level1Input({
   return (
     <div className="flex flex-col items-center gap-4">
       <div
-        ref={containerRef}
         onClick={handleContainerClick}
         className="flex flex-wrap gap-4 justify-center items-end p-4 cursor-text min-h-[120px] rounded-2xl border-2 backdrop-blur-sm"
         style={{
@@ -311,6 +301,11 @@ export function Level1Input({
       </button>
     </div>
   );
+}
+
+/** Accents and case do not matter, so "a" fills an "á" slot. */
+function isSlotCorrect(slot: LetterSlot, typedChar = ""): boolean {
+  return normalizeForComparison(typedChar) === normalizeForComparison(slot.char);
 }
 
 function getLetterUnderlineColor(hasTypedChar: boolean, isCorrect: boolean, correctColor: string, emptyColor: string): string {

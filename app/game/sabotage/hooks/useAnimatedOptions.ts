@@ -27,14 +27,9 @@ interface UseAnimatedOptionsArgs<T> {
   optionCount: number;
   init: (optionCount: number, screen: AnimationBounds, rand: () => number) => T[];
   step: (options: T[], frame: AnimationFrameContext) => T[];
-  /** Undefined means full window. Null means wait until a measured area exists. */
-  bounds?: AnimationBounds | null;
+  /** Null until the play area has been measured. */
+  bounds: AnimationBounds | null;
 }
-
-const getScreen = () => ({
-  width: typeof window !== "undefined" ? window.innerWidth : 800,
-  height: typeof window !== "undefined" ? window.innerHeight : 600,
-});
 
 export function useMeasuredAnimationBounds<T extends HTMLElement>() {
   const ref = useRef<T>(null);
@@ -87,15 +82,14 @@ export function useAnimatedOptions<T>({
   const [options, setOptions] = useState<T[]>([]);
   const positionsRef = useRef<T[]>([]);
   const animationRef = useRef<number | null>(null);
-  const { width: boundsWidth, height: boundsHeight } = bounds ?? { width: 0, height: 0 };
-  const waitingForBounds = isWaitingForAnimationBounds(bounds);
+  const { width, height } = bounds ?? { width: 0, height: 0 };
 
   // Reset the mirrored state on each activation edge. The rAF loop below only
   // writes `options` from the first post-paint frame onward, so without this a
   // re-activation of the same effect would paint the previous activation's final
   // scattered positions for one frame. Resetting during render (React's "adjust
   // state when a prop changes" pattern) clears that stale frame.
-  const isActive = activeSabotage === effect && optionCount > 0 && !waitingForBounds;
+  const isActive = activeSabotage === effect && optionCount > 0 && width > 0 && height > 0;
   const [wasActive, setWasActive] = useState(isActive);
   if (wasActive !== isActive) {
     setWasActive(isActive);
@@ -103,7 +97,7 @@ export function useAnimatedOptions<T>({
   }
 
   useEffect(() => {
-    if (activeSabotage !== effect || optionCount === 0 || waitingForBounds) {
+    if (!isActive) {
       positionsRef.current = [];
       return;
     }
@@ -114,12 +108,9 @@ export function useAnimatedOptions<T>({
     // variety; a shared duel-derived seed could be threaded later for cross-client
     // reproducibility.
     const rand = mulberry32(hashSeed(`${effect}-${optionCount}-${Date.now()}`));
-    const screenFor = () =>
-      bounds === undefined
-        ? getScreen()
-        : { width: boundsWidth, height: boundsHeight };
+    const screen = { width, height };
 
-    positionsRef.current = init(optionCount, screenFor(), rand);
+    positionsRef.current = init(optionCount, screen, rand);
 
     const startedAt = performance.now();
     let lastFrameAt = startedAt;
@@ -129,7 +120,7 @@ export function useAnimatedOptions<T>({
       if (painted) {
         const dt = Math.min(2, Math.max(0.5, (now - lastFrameAt) / 16.67));
         positionsRef.current = step(positionsRef.current, {
-          screen: screenFor(),
+          screen,
           now,
           startedAt,
           dt,
@@ -152,13 +143,7 @@ export function useAnimatedOptions<T>({
         animationRef.current = null;
       }
     };
-  }, [activeSabotage, effect, optionCount, init, step, bounds, boundsWidth, boundsHeight, waitingForBounds]);
+  }, [isActive, effect, optionCount, init, step, width, height]);
 
   return activeSabotage === effect ? options : (EMPTY as T[]);
-}
-
-function isWaitingForAnimationBounds(bounds: AnimationBounds | null | undefined) {
-  if (bounds === null) return true;
-  if (bounds === undefined) return false;
-  return bounds.width <= 0 || bounds.height <= 0;
 }

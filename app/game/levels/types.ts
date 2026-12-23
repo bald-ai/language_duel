@@ -1,15 +1,17 @@
-/**
- * Shared types for the Level input components (solo study mode).
- */
+/** Shared types for the solo study level inputs. */
 
-// Base props shared by all level components
-export interface BaseLevelProps {
+interface LevelProps {
   answer: string;
   onSkip: () => void;
   dataTestIdBase?: string;
 }
 
-// Props for Level0 (intro/reveal mode)
+/** Levels that check one submitted answer. */
+export interface CheckedLevelProps extends LevelProps {
+  onCorrect: (submittedAnswer: string) => void;
+  onWrong: (submittedAnswer: string) => void;
+}
+
 export interface Level0Props {
   word: string;
   answer: string;
@@ -18,26 +20,10 @@ export interface Level0Props {
   dataTestIdBase?: string;
 }
 
-// Level 1 - Guided typing with letter slots
-export interface Level1Props extends BaseLevelProps {
+export interface Level1Props extends LevelProps {
   onCorrect: (submittedAnswer: string) => void;
 }
 
-// Level 2 Typing - Free typing with dashes hint
-export interface Level2TypingProps extends BaseLevelProps {
-  onCorrect: (submittedAnswer: string) => void;
-  onWrong: (submittedAnswer: string) => void;
-}
-
-// Level 2 Multiple Choice
-export interface Level2MultipleChoiceProps extends BaseLevelProps {
+export interface Level2MultipleChoiceProps extends CheckedLevelProps {
   wrongAnswers: string[];
-  onCorrect: (submittedAnswer: string) => void;
-  onWrong: (submittedAnswer: string) => void;
-}
-
-// Level 3 - Free typing (hardest)
-export interface Level3Props extends BaseLevelProps {
-  onCorrect: (submittedAnswer: string) => void;
-  onWrong: (submittedAnswer: string) => void;
 }

@@ -2,9 +2,11 @@
 
 import { memo, useCallback } from "react";
 import { stripIrr } from "@/lib/stringUtils";
-import { LETTERS_PER_HINT } from "@/app/game/constants";
 import { WordCard } from "./WordCard";
 import type { ConfidenceLevel } from "./ConfidenceSlider";
+
+/** One hint is available for every this many letters. */
+const LETTERS_PER_HINT = 3;
 
 // State for each word: hintCount and revealedPositions
 export interface HintState {

@@ -26,7 +26,7 @@ export interface BouncingOption {
 interface UseBounceOptionsProps {
   activeSabotage: SabotageEffect | null;
   optionCount: number;
-  bounds?: AnimationBounds | null;
+  bounds: AnimationBounds | null;
 }
 
 interface UseBounceOptionsResult {

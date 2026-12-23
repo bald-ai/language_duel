@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Level0Props } from "./types";
 import { stripIrr } from "@/lib/stringUtils";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
-import { useTwoOptionKeyboard } from "./hooks/useTwoOptionKeyboard";
 import { getLevelPrimaryActionStyle, getLevelSecondaryActionStyle } from "./levelButtonStyles";
 
 const actionButtonClassName =
@@ -23,19 +22,24 @@ export function Level0Input({ word, answer, onGotIt, onNotYet, dataTestIdBase }:
   const gotItButtonRef = useRef<HTMLButtonElement>(null);
   const notYetButtonRef = useRef<HTMLButtonElement>(null);
 
-  const { selectedOption, setSelectedOption } = useTwoOptionKeyboard({
-    enabled: true,
-    primaryOption: "got_it",
-    secondaryOption: "not_yet",
-    defaultOption: "got_it",
-    onConfirm: (option) => {
-      if (option === "got_it") {
-        onGotIt();
-      } else {
-        onNotYet();
+  const [selectedOption, setSelectedOption] = useState<"got_it" | "not_yet">("got_it");
+
+  // Any arrow key switches between the two answers and Enter confirms.
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key.startsWith("Arrow")) {
+        e.preventDefault();
+        setSelectedOption((current) => (current === "got_it" ? "not_yet" : "got_it"));
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        if (selectedOption === "got_it") onGotIt();
+        else onNotYet();
       }
-    },
-  });
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedOption, onGotIt, onNotYet]);
 
   useEffect(() => {
     if (selectedOption === "got_it") {

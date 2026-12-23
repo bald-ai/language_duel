@@ -1,7 +1,9 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import { Level1Input } from "@/app/game/levels/Level1Input";
-import { AUTO_COMPLETE_DELAY_MS } from "@/app/game/levels/constants";
+
+const AUTO_COMPLETE_DELAY_MS = 75;
+
 describe("Level1Input", () => {
   const answer = "hola";
 
@@ -137,10 +139,8 @@ describe("guided typing hints", () => {
     fireEvent.click(screen.getByTestId("guided-letter-2-hint"));
     expect(screen.getByTestId("guided-letter-2-box").textContent).toBe("L");
     expect(screen.getByTestId("guided-letter-2-hint")).toBeDisabled();
-    act(() => vi.advanceTimersByTime(50));
     expect(screen.getByTestId("guided-letter-1-box")).not.toHaveStyle({ borderColor: "transparent" });
     fireEvent.click(screen.getByTestId("guided-letter-1-hint"));
-    act(() => vi.advanceTimersByTime(50));
     expect(screen.getByTestId("guided-letter-3-box")).not.toHaveStyle({ borderColor: "transparent" });
     fireEvent.click(screen.getByTestId("guided-letter-3-hint"));
     act(() => vi.advanceTimersByTime(AUTO_COMPLETE_DELAY_MS));
@@ -152,9 +152,22 @@ describe("guided typing hints", () => {
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "xx" } });
     fireEvent.click(screen.getByTestId("guided-letter-0-hint"));
     expect(screen.getByTestId("guided-letter-0-box")).toHaveTextContent("E");
-    fireEvent.doubleClick(screen.getByTestId("guided-letter-1-slot"));
+    fireEvent.click(screen.getByTestId("guided-letter-1-slot"));
     expect(screen.getByRole("textbox")).toHaveFocus();
     fireEvent.click(screen.getByTestId("guided-skip")); expect(onSkip).toHaveBeenCalledOnce();
+  });
+  it("moves on from an accented letter that was typed without its accent", () => {
+    render(<Level1Input answer="ánimo" onCorrect={vi.fn()} onSkip={vi.fn()} dataTestIdBase="guided" />);
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "a" } });
+    fireEvent.click(screen.getByTestId("guided-letter-2-hint"));
+    expect(screen.getByTestId("guided-letter-0-box")).toHaveStyle({ borderColor: "transparent" });
+    expect(screen.getByTestId("guided-letter-1-box")).not.toHaveStyle({ borderColor: "transparent" });
+  });
+  it("accepts typed punctuation that is part of the answer", () => {
+    vi.useFakeTimers(); const onCorrect = vi.fn();
+    render(<Level1Input answer="¿qué?" onCorrect={onCorrect} onSkip={vi.fn()} />);
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "¿qué?" } });
+    act(() => vi.advanceTimersByTime(AUTO_COMPLETE_DELAY_MS)); expect(onCorrect).toHaveBeenCalledExactlyOnceWith("¿qué?");
   });
   it("ignores punctuation-only input and accepts pasted Spanish letters across word boundaries", () => {
     vi.useFakeTimers(); const onCorrect = vi.fn();

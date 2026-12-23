@@ -48,7 +48,10 @@ export function DuelAnswerGrid({
 }: DuelAnswerGridProps) {
   const { ref: sabotageAreaRef, bounds: sabotageBounds } =
     useMeasuredAnimationBounds<HTMLDivElement>();
-  const { reverseAnimatedAnswers } = useReverseAnswers({ activeSabotage, answers });
+  const { reverseAnimatedAnswers } = useReverseAnswers({
+    activeSabotage,
+    answers: answers.map(stripIrr),
+  });
   const { bouncingOptions } = useBounceOptions({
     activeSabotage,
     optionCount: answers.length,
