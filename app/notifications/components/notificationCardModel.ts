@@ -9,8 +9,8 @@ export type EnrichedNotification =
   FunctionReturnType<typeof api.notifications.getNotifications>[number];
 
 /**
- * Toast/router-wrapped handlers shared by the notification cards. Each card
- * pulls only the ones it needs; the wrappers are built once in NotificationsTab.
+ * Handlers shared by the notification cards, built once per list by
+ * useNotificationCardActions. Each card uses only the ones it needs.
  */
 export interface NotificationCardActions {
   acceptFriendRequest: (notificationId: Id<"notifications">) => void;

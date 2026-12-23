@@ -1,9 +1,6 @@
 // Notification Panel Constants
 
-export {
-    NOTIFICATION_TYPES,
-    type NotificationType,
-} from "@/lib/notifications/definitions";
+export { NOTIFICATION_TYPES } from "@/lib/notifications/definitions";
 
 export const PANEL_TABS = {
     FRIENDS: "friends",

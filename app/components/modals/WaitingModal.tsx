@@ -3,6 +3,7 @@
 import { ModalShell } from "./ModalShell";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { outlineButtonClassName } from "./modalButtonStyles";
+import { Spinner } from "@/app/components/Spinner";
 
 interface WaitingModalProps {
   isCancelling: boolean;
@@ -16,10 +17,7 @@ export function WaitingModal({ isCancelling, onCancel }: WaitingModalProps) {
       <p className="mb-4 text-sm text-center" style={{ color: colors.text.muted }}>
         Your duel invite has been sent. Waiting for the other player to accept.
       </p>
-      <div
-        className="animate-spin rounded-full h-10 w-10 border-b-2 mx-auto mb-5"
-        style={{ borderColor: colors.cta.light }}
-      />
+      <Spinner color={colors.cta.light} className="h-10 w-10 mx-auto mb-5" />
       <button
         onClick={onCancel}
         disabled={isCancelling}

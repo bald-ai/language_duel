@@ -102,7 +102,7 @@ export function NotificationPanel({
                 {/* Content area */}
                 <div className="flex-1 overflow-y-auto overscroll-contain">
                     {activeTab === PANEL_TABS.FRIENDS && (
-                        <FriendsTab onClose={onClose} />
+                        <FriendsTab />
                     )}
                     {activeTab === PANEL_TABS.NOTIFICATIONS && (
                         <NotificationsTab onClose={onClose} />

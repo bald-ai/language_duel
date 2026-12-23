@@ -97,21 +97,15 @@ function weeklyGoalContent(
     </ActionButton>
   );
 
-  if (event === "partner_locked") {
+  const reviewMessages: Partial<Record<WeeklyGoalNotificationEvent, string>> = {
+    partner_locked: `${userName} locked their weekly goal. Your turn.`,
+    goal_unlocked: `${userName} changed the weekly goal, so your lock was removed. Review it and lock again.`,
+    goal_activated: `${userName} locked the weekly goal. It is now ready to play.`,
+  };
+  const reviewMessage = reviewMessages[event];
+  if (reviewMessage) {
     return {
-      message: `${userName} locked their weekly goal. Your turn.`,
-      actions: <NotificationActions>{viewButton}{dismissButton("Dismiss")}</NotificationActions>,
-    };
-  }
-  if (event === "goal_unlocked") {
-    return {
-      message: `${userName} changed the weekly goal, so your lock was removed. Review it and lock again.`,
-      actions: <NotificationActions>{viewButton}{dismissButton("Dismiss")}</NotificationActions>,
-    };
-  }
-  if (event === "goal_activated") {
-    return {
-      message: `${userName} locked the weekly goal. It is now ready to play.`,
+      message: reviewMessage,
       actions: <NotificationActions>{viewButton}{dismissButton("Dismiss")}</NotificationActions>,
     };
   }

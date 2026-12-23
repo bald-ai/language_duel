@@ -10,10 +10,6 @@ export function useNotificationPanel() {
     const [isOpen, setIsOpen] = useState(false);
     const [activeTab, setActiveTab] = useState<PanelTab>(PANEL_TABS.FRIENDS);
 
-    const toggle = useCallback(() => {
-        setIsOpen(prev => !prev);
-    }, []);
-
     const close = useCallback(() => {
         setIsOpen(false);
     }, []);
@@ -53,7 +49,6 @@ export function useNotificationPanel() {
     return {
         isOpen,
         activeTab,
-        toggle,
         close,
         open,
         switchTab,

@@ -2,6 +2,7 @@
 
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { ConfirmModal } from "@/app/components/modals/ConfirmModal";
+import { Spinner } from "@/app/components/Spinner";
 
 interface RegenerateConfirmModalProps {
   isOpen: boolean;
@@ -58,10 +59,7 @@ export function RegenerateConfirmModal({
 
       {isRegenerating && (
         <div className="mb-4 text-center">
-          <div
-            className="animate-spin rounded-full h-8 w-8 border-b-2 mx-auto mb-2"
-            style={{ borderColor: colors.cta.light }}
-          />
+          <Spinner color={colors.cta.light} className="h-8 w-8 mx-auto mb-2" />
           <p className="text-sm" style={{ color: colors.text.muted }}>
             Generating new answers...
           </p>

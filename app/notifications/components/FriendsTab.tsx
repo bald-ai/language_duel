@@ -4,15 +4,13 @@ import { useQuery, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
-import { formatVisibleUser, getVisibleUserInitials } from "@/lib/userDisplay";
+import { formatVisibleUser } from "@/lib/userDisplay";
 import { toast } from "sonner";
 import { FriendListItem } from "./FriendListItem";
 import { AddFriendSection } from "./AddFriendSection";
 import { FriendDuelLauncher } from "./FriendDuelLauncher";
-
-interface FriendsTabProps {
-    onClose: () => void;
-}
+import { UserAvatar } from "./UserAvatar";
+import { Spinner } from "@/app/components/Spinner";
 
 /**
  * FriendsTab - Display friends list with online status and actions
@@ -23,7 +21,7 @@ interface FriendsTabProps {
  * - Pending outgoing requests section
  * - Right-click/long-press context menu for actions
  */
-export function FriendsTab({ onClose: _onClose }: FriendsTabProps) {
+export function FriendsTab() {
   const colors = useAppearanceColors();
     const friends = useQuery(api.friends.getFriends);
     const allGoals = useQuery(api.weeklyGoals.getVisibleGoals);
@@ -74,10 +72,7 @@ export function FriendsTab({ onClose: _onClose }: FriendsTabProps) {
 
                         {isLoading ? (
                             <div className="flex items-center justify-center py-8">
-                                <div
-                                    className="w-6 h-6 border-2 border-t-transparent rounded-full animate-spin"
-                                    style={{ borderColor: colors.primary.DEFAULT }}
-                                />
+                                <Spinner color={colors.primary.DEFAULT} className="w-6 h-6" />
                             </div>
                         ) : friends && friends.length > 0 ? (
                             <div className="space-y-1">
@@ -118,13 +113,11 @@ export function FriendsTab({ onClose: _onClose }: FriendsTabProps) {
                                         className="flex items-center gap-3 p-2 rounded-lg"
                                         style={{ backgroundColor: `${colors.background.DEFAULT}60` }}
                                     >
-                                        {/* Avatar placeholder */}
-                                        <div
-                                            className="w-8 h-8 rounded-full flex items-center justify-center text-white text-sm font-medium"
-                                            style={{ backgroundColor: colors.neutral.DEFAULT }}
-                                        >
-                                            {getVisibleUserInitials(request)}
-                                        </div>
+                                        <UserAvatar
+                                            user={request}
+                                            size="small"
+                                            backgroundColor={colors.neutral.DEFAULT}
+                                        />
 
                                         <div className="flex-1 min-w-0">
                                             <p

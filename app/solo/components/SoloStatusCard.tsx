@@ -3,6 +3,7 @@
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 
 import { cssVarColors as cssColors, fadeColor } from "@/app/components/themeCssVars";
+import { Spinner } from "@/app/components/Spinner";
 type SoloStatusCardProps = {
   message: string;
   variant: "error" | "loading";
@@ -38,10 +39,7 @@ export function SoloStatusCard({
     >
       {variant === "loading" ? (
         <>
-          <div
-            className="animate-spin rounded-full h-8 w-8 border-b-2 mx-auto"
-            style={{ borderColor: colors.cta.light }}
-          />
+          <Spinner color={colors.cta.light} className="h-8 w-8 mx-auto" />
           <p className="mt-4 text-sm" style={{ color: colors.text.muted }}>
             {message}
           </p>

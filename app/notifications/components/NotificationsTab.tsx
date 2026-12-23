@@ -1,131 +1,26 @@
 "use client";
-import { useRouter } from "next/navigation";
+
+import { useQuery } from "convex/react";
+import { api } from "@/convex/_generated/api";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
-import { getErrorMessage } from "@/lib/errors";
-import { useNotifications } from "../hooks/useNotifications";
+import { Spinner } from "@/app/components/Spinner";
+import { useNotificationCardActions } from "../hooks/useNotificationCardActions";
 import { NotificationItem } from "./NotificationItem";
-import { toast } from "sonner";
-import type { Id } from "@/convex/_generated/dataModel";
-import { themeCountLabel, type NotificationCardActions } from "./notificationCardModel";
 
 interface NotificationsTabProps {
     onClose: () => void;
 }
 
-/**
- * NotificationsTab - Display all notification types with actions
- *
- * Wraps the raw notification mutations with toast/routing side-effects, bundles
- * them into one action bag, and renders each notification through the per-type
- * dispatch in NotificationItem.
- */
+/** Lists every notification with its actions. */
 export function NotificationsTab({ onClose }: NotificationsTabProps) {
-  const colors = useAppearanceColors();
-    const router = useRouter();
-    const { notifications, isLoading, actions } = useNotifications();
+    const colors = useAppearanceColors();
+    const notifications = useQuery(api.notifications.getNotifications);
+    const actions = useNotificationCardActions(onClose);
 
-    const handleAcceptFriendRequest = async (notificationId: Id<"notifications">) => {
-        try {
-            await actions.acceptFriendRequest(notificationId);
-            toast.success("Friend request accepted!");
-        } catch (error) {
-            toast.error(getErrorMessage(error, "Failed to accept friend request"));
-        }
-    };
-
-    const handleRejectFriendRequest = async (notificationId: Id<"notifications">) => {
-        try {
-            await actions.rejectFriendRequest(notificationId);
-            toast.success("Friend request rejected");
-        } catch (error) {
-            toast.error(getErrorMessage(error, "Failed to reject friend request"));
-        }
-    };
-
-    const handleAcceptChallenge = async (notificationId: Id<"notifications">) => {
-        try {
-            const result = await actions.acceptChallenge(notificationId);
-            toast.success("Challenge accepted!");
-            onClose();
-            if (result?.duelId) {
-                router.push(`/duel/${result.duelId}`);
-            }
-        } catch (error) {
-            toast.error(getErrorMessage(error, "Failed to accept challenge"));
-        }
-    };
-
-    const handleDeclineChallenge = async (notificationId: Id<"notifications">) => {
-        try {
-            await actions.declineChallenge(notificationId);
-            toast.success("Challenge declined");
-        } catch (error) {
-            toast.error(getErrorMessage(error, "Failed to decline challenge"));
-        }
-    };
-
-    const handleViewWeeklyGoal = () => {
-        onClose();
-        router.push("/goals");
-    };
-
-    const handleDismissWeeklyGoal = async (notificationId: Id<"notifications">) => {
-        try {
-            await actions.dismissWeeklyGoalInvitation(notificationId);
-        } catch (error) {
-            toast.error(getErrorMessage(error, "Failed to dismiss notification"));
-        }
-    };
-
-    const handleArchiveCompletedGoalThemes = async (notificationId: Id<"notifications">) => {
-        try {
-            const result = await actions.archiveCompletedGoalThemes(notificationId);
-            if (result.archivedCount === 0) {
-                toast.success("Themes already archived");
-            } else {
-                toast.success(`Archived ${themeCountLabel(result.archivedCount)}`);
-            }
-        } catch (error) {
-            toast.error(getErrorMessage(error, "Failed to archive themes"));
-        }
-    };
-
-    const handleDeclineWeeklyGoalInvitation = async (notificationId: Id<"notifications">) => {
-        try {
-            await actions.declineWeeklyGoalInvitation(notificationId);
-            toast.success("Weekly goal invitation declined");
-        } catch (error) {
-            toast.error(getErrorMessage(error, "Failed to decline weekly goal invitation"));
-        }
-    };
-
-    const handleDismissNotification = async (notificationId: Id<"notifications">) => {
-        try {
-            await actions.dismissNotification(notificationId);
-        } catch (error) {
-            toast.error(getErrorMessage(error, "Failed to dismiss notification"));
-        }
-    };
-
-    const cardActions: NotificationCardActions = {
-        acceptFriendRequest: handleAcceptFriendRequest,
-        rejectFriendRequest: handleRejectFriendRequest,
-        acceptChallenge: handleAcceptChallenge,
-        declineChallenge: handleDeclineChallenge,
-        viewWeeklyGoal: handleViewWeeklyGoal,
-        declineWeeklyGoal: handleDeclineWeeklyGoalInvitation,
-        dismissWeeklyGoal: handleDismissWeeklyGoal,
-        archiveCompletedGoalThemes: handleArchiveCompletedGoalThemes,
-        dismiss: handleDismissNotification,
-    };
-
-    if (isLoading) {
+    if (!notifications) {
         return (
             <div className="flex items-center justify-center py-12">
-                <div
-                    className="w-6 h-6 border-2 border-t-transparent rounded-full animate-spin"
-                    style={{ borderColor: colors.primary.DEFAULT }}
-                />
+                <Spinner color={colors.primary.DEFAULT} className="w-6 h-6" />
             </div>
         );
     }
@@ -150,7 +45,7 @@ export function NotificationsTab({ onClose }: NotificationsTabProps) {
                 <NotificationItem
                     key={notification._id}
                     notification={notification}
-                    actions={cardActions}
+                    actions={actions}
                 />
             ))}
         </div>
@@ -158,7 +53,7 @@ export function NotificationsTab({ onClose }: NotificationsTabProps) {
 }
 
 function BellOffIcon() {
-  const colors = useAppearanceColors();
+    const colors = useAppearanceColors();
     return (
         <svg
             className="w-12 h-12"

@@ -11,8 +11,10 @@ import {
   useAuth
 } from "@clerk/nextjs";
 import Image from "next/image";
-import { useNotifications, useNotificationPanel } from "@/app/notifications/hooks";
-import { NotificationPanel } from "@/app/notifications/components";
+import { useQuery } from "convex/react";
+import { api } from "@/convex/_generated/api";
+import { useNotificationPanel } from "@/app/notifications/hooks/useNotificationPanel";
+import { NotificationPanel } from "@/app/notifications/components/NotificationPanel";
 import { PANEL_TABS } from "@/app/notifications/constants";
 import { usePresence } from "@/hooks/usePresence";
 
@@ -119,7 +121,7 @@ export function LeftNavButtons() {
   }, [isSignedIn, router]);
 
   // Notification system
-  const { notificationCount } = useNotifications();
+  const notificationCount = useQuery(api.notifications.getNotificationCount) ?? 0;
   const panel = useNotificationPanel();
   const notificationTriggerRef = useRef<HTMLButtonElement>(null);
 

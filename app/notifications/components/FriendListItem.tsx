@@ -1,17 +1,11 @@
 "use client";
 
-import {
-  useState,
-  useRef,
-  useEffect,
-  type RefObject,
-  type ReactNode,
-} from "react";
+import { useState, useRef, useEffect, type MouseEvent as ReactMouseEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import Image from "next/image";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
-import { formatVisibleUser, getVisibleUserInitials } from "@/lib/userDisplay";
+import { formatVisibleUser } from "@/lib/userDisplay";
 import type { FriendWithDetails } from "@/convex/friends";
+import { UserAvatar } from "./UserAvatar";
 
 interface FriendListItemProps {
   friend: FriendWithDetails;
@@ -42,10 +36,10 @@ export function FriendListItem({
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const contextMenuRef = useRef<HTMLDivElement>(null);
   const confirmDialogRef = useRef<HTMLDivElement>(null);
-  const longPressTimer = useRef<NodeJS.Timeout | null>(null);
+  const longPressTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   // Handle right-click (desktop)
-  const handleContextMenu = (e: React.MouseEvent) => {
+  const handleContextMenu = (e: ReactMouseEvent) => {
     e.preventDefault();
     setMenuPosition({ x: e.clientX, y: e.clientY });
     setShowMenu(true);
@@ -63,12 +57,8 @@ export function FriendListItem({
   };
 
   // Handle long-press end (mobile)
-  const handleTouchEnd = () => {
-    if (longPressTimer.current) {
-      clearTimeout(longPressTimer.current);
-      longPressTimer.current = null;
-    }
-  };
+  const handleTouchEnd = () => clearTimeout(longPressTimer.current);
+  useEffect(() => () => clearTimeout(longPressTimer.current), []);
 
   // Close menu on click outside
   useEffect(() => {
@@ -100,7 +90,7 @@ export function FriendListItem({
   }, [showMenu, showConfirmRemove]);
 
   // Handle menu button click - calculates position from button
-  const handleMenuClick = (e: React.MouseEvent) => {
+  const handleMenuClick = (e: ReactMouseEvent) => {
     e.stopPropagation();
     if (menuButtonRef.current) {
       const rect = menuButtonRef.current.getBoundingClientRect();
@@ -109,13 +99,13 @@ export function FriendListItem({
     setShowMenu(true);
   };
 
-  const handleRemoveClick = (e: React.MouseEvent) => {
+  const handleRemoveClick = (e: ReactMouseEvent) => {
     e.stopPropagation();
     setShowMenu(false);
     setShowConfirmRemove(true);
   };
 
-  const handleConfirmRemove = (e: React.MouseEvent) => {
+  const handleConfirmRemove = (e: ReactMouseEvent) => {
     e.stopPropagation();
     setShowConfirmRemove(false);
     onRemoveFriend();
@@ -129,10 +119,7 @@ export function FriendListItem({
       data-modal-portal="true"
       className="fixed z-[100] py-1 rounded-lg shadow-xl min-w-[160px] animate-scale-in"
       style={{
-        left: Math.min(
-          menuPosition.x,
-          (typeof window !== "undefined" ? window.innerWidth : 0) - 180,
-        ),
+        left: Math.min(menuPosition.x, window.innerWidth - 180),
         top: menuPosition.y,
         backgroundColor: colors.background.elevated,
         border: `1px solid ${colors.neutral.light}30`,
@@ -140,14 +127,9 @@ export function FriendListItem({
       onClick={(e) => e.stopPropagation()}
     >
       <button
-        className="w-full px-4 py-2.5 text-left text-sm hover:bg-opacity-50 transition-colors flex items-center gap-2"
+        className="w-full px-4 py-2.5 text-left text-sm transition-colors flex items-center gap-2"
         style={{ color: colors.status.danger.DEFAULT }}
-        onMouseEnter={(e) =>
-          (e.currentTarget.style.backgroundColor = `${colors.status.danger.DEFAULT}10`)
-        }
-        onMouseLeave={(e) =>
-          (e.currentTarget.style.backgroundColor = "transparent")
-        }
+        {...hoverTint(`${colors.status.danger.DEFAULT}10`)}
         onClick={handleRemoveClick}
         data-testid={`notifications-friend-${friend.friendId}-remove`}
       >
@@ -216,7 +198,7 @@ export function FriendListItem({
     <>
       <div
         ref={itemRef}
-        className="flex items-center gap-3 p-2 rounded-lg transition-colors hover:bg-opacity-60"
+        className="flex items-center gap-3 p-2 rounded-lg transition-colors"
         style={{
           backgroundColor: showMenu
             ? `${colors.primary.DEFAULT}10`
@@ -248,15 +230,10 @@ export function FriendListItem({
           {/* More options button */}
           <button
             ref={menuButtonRef}
-            className="p-1.5 rounded-lg transition-colors hover:bg-opacity-50"
+            className="p-1.5 rounded-lg transition-colors"
             style={{ color: colors.text.muted }}
             onClick={handleMenuClick}
-            onMouseEnter={(e) =>
-              (e.currentTarget.style.backgroundColor = `${colors.primary.DEFAULT}10`)
-            }
-            onMouseLeave={(e) =>
-              (e.currentTarget.style.backgroundColor = "transparent")
-            }
+            {...hoverTint(`${colors.primary.DEFAULT}10`)}
             title="More options"
             data-testid={`notifications-friend-${friend.friendId}-menu`}
           >
@@ -278,8 +255,8 @@ export function FriendListItem({
       </div>
 
       {/* Overlays */}
-      <FriendOverlay>{contextMenu}</FriendOverlay>
-      <FriendOverlay>{confirmRemoveDialog}</FriendOverlay>
+      {contextMenu && createPortal(contextMenu, document.body)}
+      {confirmRemoveDialog && createPortal(confirmRemoveDialog, document.body)}
     </>
   );
 }
@@ -338,37 +315,27 @@ function containsTarget(
   return refs.some((ref) => ref.current?.contains(target) ?? false);
 }
 
-function FriendOverlay({ children }: { children: ReactNode }) {
-  if (!children) return null;
-  return typeof document !== "undefined"
-    ? createPortal(children, document.body)
-    : children;
+function hoverTint(color: string) {
+  return {
+    onMouseEnter: (event: ReactMouseEvent<HTMLElement>) => {
+      event.currentTarget.style.backgroundColor = color;
+    },
+    onMouseLeave: (event: ReactMouseEvent<HTMLElement>) => {
+      event.currentTarget.style.backgroundColor = "transparent";
+    },
+  };
 }
 
 function FriendAvatar({ friend }: Pick<FriendListItemProps, "friend">) {
   const colors = useAppearanceColors();
   return (
     <div className="relative">
-      <div
-        className="w-10 h-10 rounded-full flex items-center justify-center text-white text-sm font-medium"
-        style={{
-          backgroundColor: friend.isOnline
-            ? colors.cta.DEFAULT
-            : colors.neutral.DEFAULT,
-        }}
-      >
-        {friend.imageUrl ? (
-          <Image
-            src={friend.imageUrl}
-            alt=""
-            width={40}
-            height={40}
-            className="w-full h-full rounded-full object-cover"
-          />
-        ) : (
-          getVisibleUserInitials(friend)
-        )}
-      </div>
+      <UserAvatar
+        user={friend}
+        imageUrl={friend.imageUrl}
+        size="medium"
+        backgroundColor={friend.isOnline ? colors.cta.DEFAULT : colors.neutral.DEFAULT}
+      />
 
       {/* Online indicator */}
       {friend.isOnline && (
@@ -405,18 +372,13 @@ function FriendQuickDuel({
   if (!friend.isOnline) return null;
   return (
     <button
-      className="p-1.5 rounded-lg transition-colors hover:bg-opacity-50"
+      className="p-1.5 rounded-lg transition-colors"
       style={{ color: colors.cta.DEFAULT }}
       onClick={(e) => {
         e.stopPropagation();
         onQuickDuel();
       }}
-      onMouseEnter={(e) =>
-        (e.currentTarget.style.backgroundColor = `${colors.cta.DEFAULT}15`)
-      }
-      onMouseLeave={(e) =>
-        (e.currentTarget.style.backgroundColor = "transparent")
-      }
+      {...hoverTint(`${colors.cta.DEFAULT}15`)}
       title="Start Duel"
       data-testid={`notifications-friend-${friend.friendId}-quick-duel`}
     >

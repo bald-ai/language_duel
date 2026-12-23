@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
-import { dismissNotification, markNotificationRead } from "@/convex/notifications";
+import { dismissNotification } from "@/convex/notifications";
 import { createAuthCtx, createIndexedQuery, patchRow } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<Doc<"users">, "_id" | "_creationTime" | "clerkId" | "email">;
@@ -30,13 +30,6 @@ class InMemoryDb {
 }
 
 const dismissHandler = (dismissNotification as unknown as {
-  _handler: (
-    ctx: unknown,
-    args: { notificationId: Id<"notifications"> }
-  ) => Promise<void>;
-})._handler;
-
-const markReadHandler = (markNotificationRead as unknown as {
   _handler: (
     ctx: unknown,
     args: { notificationId: Id<"notifications"> }
@@ -83,18 +76,5 @@ describe("notifications authorization", () => {
         notificationId: "notification_1" as Id<"notifications">,
       })
     ).rejects.toThrow("Not authorized to dismiss this notification");
-  });
-
-  it("markNotificationRead rejects wrong users", async () => {
-    const db = new InMemoryDb();
-    db.users.push(userDoc({ _id: "user_1" as Id<"users">, clerkId: "clerk_1" }));
-    db.users.push(userDoc({ _id: "user_3" as Id<"users">, clerkId: "clerk_3" }));
-    db.notifications.push(notificationDoc());
-
-    await expect(
-      markReadHandler(createCtx(db, "clerk_3"), {
-        notificationId: "notification_1" as Id<"notifications">,
-      })
-    ).rejects.toThrow("Not authorized to modify this notification");
   });
 });

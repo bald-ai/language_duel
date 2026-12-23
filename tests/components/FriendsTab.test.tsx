@@ -9,7 +9,7 @@ vi.mock("@/app/notifications/components/AddFriendSection", () => ({ AddFriendSec
 vi.mock("@/app/notifications/components/FriendDuelLauncher", () => ({ FriendDuelLauncher: ({ children }: { children: (open: (id: string) => void) => React.ReactNode }) => children(state.challenge) }));
 const friend = { friendshipId: "friendship", friendId: "friend", name: "Alice Example", createdAt: 1, isOnline: true };
 beforeEach(() => { vi.resetAllMocks(); state.rows = { "friends:getFriends": [friend], "weeklyGoals:getVisibleGoals": [], "friends:getSentRequests": [] }; state.remove.mockResolvedValue({ closedGoalCount: 0 }); });
-const mount = () => render(<FriendsTab onClose={vi.fn()} />);
+const mount = () => render(<FriendsTab />);
 async function removeFriend() {
   fireEvent.click(screen.getByTestId("notifications-friend-friend-menu"));
   fireEvent.click(screen.getByTestId("notifications-friend-friend-remove"));

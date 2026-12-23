@@ -84,6 +84,13 @@ describe("friend row actions", () => {
     expect(screen.queryByText("Remove Friend")).not.toBeInTheDocument();
     fireEvent.touchEnd(row);
   });
+  it("drops a pending long press when the row unmounts", () => {
+    vi.useFakeTimers();
+    const f = mount();
+    fireEvent.touchStart(screen.getByTestId("notifications-friend-friend"));
+    f.unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
   it("removes outside-click listeners when the row unmounts", () => {
     const stop = vi.spyOn(document, "removeEventListener");
     const f = mount(); fireEvent.click(menu()); f.unmount();

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { FormError } from "@/app/components/FormError";
 import { ModalShell } from "@/app/components/modals/ModalShell";
+import { Spinner } from "@/app/components/Spinner";
 import {
   getThemeActionButtonStyle,
   getThemeOutlineButtonStyle,
@@ -51,10 +52,7 @@ export function GenerationModal({
 
       {isBusy && (
         <div className="mb-4 text-center">
-          <div
-            className="animate-spin rounded-full h-8 w-8 border-b-2 mx-auto mb-2"
-            style={{ borderColor: colors.cta.light }}
-          />
+          <Spinner color={colors.cta.light} className="h-8 w-8 mx-auto mb-2" />
           <p className="text-sm" style={{ color: colors.text.muted }}>
             {busyMessage}
           </p>

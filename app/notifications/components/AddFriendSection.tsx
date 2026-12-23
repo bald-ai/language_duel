@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { useQuery, useMutation } from "convex/react";
-import Image from "next/image";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
-import { formatVisibleUser, getVisibleUserInitials } from "@/lib/userDisplay";
+import { formatVisibleUser } from "@/lib/userDisplay";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/errors";
+import { Spinner } from "@/app/components/Spinner";
+import { UserAvatar } from "./UserAvatar";
 
 /**
  * AddFriendSection - Search and add friends
@@ -72,10 +73,7 @@ export function AddFriendSection() {
                 <div className="mt-2 max-h-[200px] overflow-y-auto">
                     {searchResults === undefined ? (
                         <div className="flex justify-center py-4">
-                            <div
-                                className="w-5 h-5 border-2 border-t-transparent rounded-full animate-spin"
-                                style={{ borderColor: colors.primary.DEFAULT }}
-                            />
+                            <Spinner color={colors.primary.DEFAULT} className="w-5 h-5" />
                         </div>
                     ) : searchResults.length === 0 ? (
                         <p
@@ -92,23 +90,12 @@ export function AddFriendSection() {
                                     className="flex items-center gap-3 p-2 rounded-lg"
                                     style={{ backgroundColor: `${colors.background.DEFAULT}60` }}
                                 >
-                                    {/* Avatar */}
-                                    <div
-                                        className="w-8 h-8 rounded-full flex items-center justify-center text-white text-sm font-medium"
-                                        style={{ backgroundColor: colors.neutral.DEFAULT }}
-                                    >
-                                        {user.imageUrl ? (
-                                            <Image
-                                                src={user.imageUrl}
-                                                alt=""
-                                                width={32}
-                                                height={32}
-                                                className="w-full h-full rounded-full object-cover"
-                                            />
-                                        ) : (
-                                            getVisibleUserInitials(user)
-                                        )}
-                                    </div>
+                                    <UserAvatar
+                                        user={user}
+                                        imageUrl={user.imageUrl}
+                                        size="small"
+                                        backgroundColor={colors.neutral.DEFAULT}
+                                    />
 
                                     {/* Name */}
                                     <div className="flex-1 min-w-0">

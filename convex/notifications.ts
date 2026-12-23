@@ -97,31 +97,6 @@ export const dismissNotification = mutation({
     },
 });
 
-/**
- * Mark notification as read without dismissing
- */
-export const markNotificationRead = mutation({
-    args: {
-        notificationId: v.id("notifications"),
-    },
-    handler: async (ctx, args) => {
-        const { user } = await getAuthenticatedUser(ctx);
-
-        const notification = await ctx.db.get(args.notificationId);
-        if (!notification) {
-            throw new ConvexError({ code: "NOT_FOUND", message: "Notification not found" });
-        }
-
-        if (notification.toUserId !== user._id) {
-            throw new ConvexError({ code: "NOT_AUTHORIZED", message: "Not authorized to modify this notification" });
-        }
-
-        await ctx.db.patch(args.notificationId, {
-            status: "read",
-        });
-    },
-});
-
 export const cleanupDismissedNotifications = internalMutation({
     args: {},
     handler: async (ctx) => {

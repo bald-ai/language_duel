@@ -2,6 +2,7 @@
 
 import { ModalShell } from "./ModalShell";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
+import { Spinner } from "@/app/components/Spinner";
 
 export function JoiningModal() {
   const colors = useAppearanceColors();
@@ -10,10 +11,7 @@ export function JoiningModal() {
       <p className="mb-4 text-sm text-center" style={{ color: colors.text.muted }}>
         Preparing the duel. Please wait.
       </p>
-      <div
-        className="animate-spin rounded-full h-12 w-12 border-b-2 mx-auto"
-        style={{ borderColor: colors.status.success.light }}
-      />
+      <Spinner color={colors.status.success.light} className="h-12 w-12 mx-auto" />
     </ModalShell>
   );
 }

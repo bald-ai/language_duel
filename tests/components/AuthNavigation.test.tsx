@@ -13,11 +13,8 @@ vi.mock("@clerk/nextjs", () => ({
   SignUpButton: ({ children }: { children: ReactNode }) => children,
   UserButton: () => <span>User account</span>,
 }));
-vi.mock("@/app/notifications/hooks", async () => {
-  const { useNotificationPanel } = await import("@/app/notifications/hooks/useNotificationPanel");
-  return { useNotificationPanel, useNotifications: () => ({ notificationCount: state.count }) };
-});
-vi.mock("@/app/notifications/components", () => ({
+vi.mock("convex/react", () => ({ useQuery: () => state.count }));
+vi.mock("@/app/notifications/components/NotificationPanel", () => ({
   NotificationPanel: ({ isOpen, activeTab, onClose, onTabChange }: { isOpen: boolean; activeTab: string; onClose: () => void; onTabChange: (tab: "friends") => void }) => isOpen ? <div data-testid="panel"><span>{activeTab}</span><button onClick={onClose}>Close panel</button><button onClick={() => onTabChange("friends")}>Show friends</button></div> : null,
 }));
 vi.mock("@/hooks/usePresence", () => ({ usePresence: () => state.presence() }));
