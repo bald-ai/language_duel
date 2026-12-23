@@ -5,16 +5,15 @@ import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 
 interface CountdownControlsProps {
   countdown: number;
-  countdownPausedBy: string | undefined;
-  countdownUnpauseRequestedBy: string | undefined;
+  countdownPausedBy?: string;
+  countdownUnpauseRequestedBy?: string;
   userRole: "challenger" | "opponent";
   onPause: () => void;
   onRequestUnpause: () => void;
   onConfirmUnpause: () => void;
-  // Optional skip functionality (for duel)
   countdownSkipRequestedBy?: string[];
-  onSkip?: () => void;
-  dataTestIdBase?: string;
+  onSkip: () => void;
+  dataTestIdBase: string;
   // Lead-in for the countdown line; defaults to "Next question". The final
   // (per-player) reveal passes "Results" so it reads "Results in 3...".
   countdownLabel?: string;
@@ -134,21 +133,19 @@ function RunningCountdown({
           onClick={onPause}
           className={baseButtonClass}
           style={primaryButtonStyle}
-          data-testid={dataTestIdBase ? `${dataTestIdBase}-pause` : undefined}
+          data-testid={`${dataTestIdBase}-pause`}
         >
           ⏸ Pause
         </button>
-        {onSkip && (
-          <CountdownSkipButton
-            secondaryButtonStyle={secondaryButtonStyle}
-            successButtonStyle={successButtonStyle}
-            mutedButtonStyle={mutedButtonStyle}
-            onSkip={onSkip}
-            dataTestIdBase={dataTestIdBase}
-            iHaveSkipped={iHaveSkipped}
-            opponentHasSkipped={opponentHasSkipped}
-          />
-        )}
+        <CountdownSkipButton
+          secondaryButtonStyle={secondaryButtonStyle}
+          successButtonStyle={successButtonStyle}
+          mutedButtonStyle={mutedButtonStyle}
+          onSkip={onSkip}
+          dataTestIdBase={dataTestIdBase}
+          iHaveSkipped={iHaveSkipped}
+          opponentHasSkipped={opponentHasSkipped}
+        />
       </div>
       <CountdownSkipStatus
         colors={colors}
@@ -184,7 +181,7 @@ function CountdownSkipButton({
             ? successButtonStyle
             : secondaryButtonStyle
       }
-      data-testid={dataTestIdBase ? `${dataTestIdBase}-skip` : undefined}
+      data-testid={`${dataTestIdBase}-skip`}
     >
       ⏭ Skip
     </button>
@@ -209,7 +206,7 @@ function CountdownSkipStatus({
         <div className="text-sm" style={{ color: colors.text.muted }}>
           Waiting for opponent to skip...
         </div>
-      )}{" "}
+      )}
     </>
   );
 }
@@ -250,9 +247,7 @@ function PausedCountdown({
             disabled
             className={`${baseButtonClass} cursor-not-allowed`}
             style={mutedButtonStyle}
-            data-testid={
-              dataTestIdBase ? `${dataTestIdBase}-unpause-requested` : undefined
-            }
+            data-testid={`${dataTestIdBase}-unpause-requested`}
           >
             ▶ Unpause Requested
           </button>
@@ -282,9 +277,7 @@ function PausedCountdown({
             onClick={onConfirmUnpause}
             className={`${baseButtonClass} animate-pulse`}
             style={successButtonStyle}
-            data-testid={
-              dataTestIdBase ? `${dataTestIdBase}-confirm-unpause` : undefined
-            }
+            data-testid={`${dataTestIdBase}-confirm-unpause`}
           >
             ✓ Confirm Unpause
           </button>
@@ -306,7 +299,7 @@ function PausedCountdown({
         onClick={onRequestUnpause}
         className={baseButtonClass}
         style={secondaryButtonStyle}
-        data-testid={dataTestIdBase ? `${dataTestIdBase}-unpause` : undefined}
+        data-testid={`${dataTestIdBase}-unpause`}
       >
         ▶ Unpause
       </button>

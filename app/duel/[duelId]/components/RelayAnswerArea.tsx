@@ -13,7 +13,7 @@ import {
   computeOptionState,
   type OptionContext,
 } from "./AnswerOptionButton";
-import { relayFooterButtonClass, buildRelayStyles } from "./relayStyles";
+import { getConfirmButtonStyle, relayFooterButtonClass } from "./duelViewStyles";
 
 interface RelayAnswerAreaProps {
   served: RelayServedQuestion | null;
@@ -114,7 +114,6 @@ function getRelayOptionContext({
   correctAnswer: string | null;
 }): OptionContext {
   return {
-    answer: "",
     selectedAnswer: showFeedback
       ? (lastResult?.chosen ?? null)
       : selectedAnswer,
@@ -169,14 +168,10 @@ function RelayWordOptions({
       {served && served.kind === "word" && (
         <div className="grid grid-cols-2 gap-2 sm:gap-3 w-full max-w-md">
           {served.options.map((option: string, index: number) => {
-            const state = computeOptionState(option, {
-              ...optionContext,
-              answer: option,
-            });
+            const state = computeOptionState(option, optionContext);
             return (
               <AnswerOptionButton
                 key={`${option}-${index}`}
-                answer={option}
                 displayText={option}
                 state={state}
                 onClick={() => {
@@ -249,13 +244,12 @@ function RelayWordActions({
   | "isLastItem"
   | "colors"
 > & { selectedAnswer: string | null }) {
-  const styles = buildRelayStyles(colors);
   return (
     <>
       {amAnswerer && !showFeedback && (
         <button
           className={relayFooterButtonClass}
-          style={selectedAnswer ? styles.ctaEnabled : styles.ctaDisabled}
+          style={getConfirmButtonStyle(colors, !selectedAnswer)}
           disabled={!selectedAnswer}
           onClick={() => selectedAnswer && onAnswer(selectedAnswer)}
           data-testid="relay-confirm"
@@ -266,7 +260,7 @@ function RelayWordActions({
       {amAnswerer && showFeedback && (
         <button
           className={relayFooterButtonClass}
-          style={styles.ctaEnabled}
+          style={getConfirmButtonStyle(colors, false)}
           onClick={onAdvance}
           data-testid="relay-continue"
         >

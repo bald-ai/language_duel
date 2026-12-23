@@ -5,27 +5,12 @@ import {
   SABOTAGE_WIND_UP_MS,
 } from "@/lib/sabotage/constants";
 
-export type { SabotagePhase };
-export type DuelQuestionPhase = "idle" | "answering" | "transition";
-
-const PERSISTENT_UNTIL_QUESTION_END = new Set<SabotageEffect>([
-  "bounce",
-  "trampoline",
-  "reverse",
-]);
-
-export function isPersistentSabotageEffect(effect: SabotageEffect | null): boolean {
-  return effect !== null && PERSISTENT_UNTIL_QUESTION_END.has(effect);
+/** Sticky notes fade by themselves; every other effect lasts until the question ends. */
+export function isPersistentSabotageEffect(effect: SabotageEffect): boolean {
+  return effect !== "sticky";
 }
 
-export function shouldClearSabotageOnLock(effect: SabotageEffect | null): boolean {
-  return effect !== null && !isPersistentSabotageEffect(effect);
-}
-
-export function shouldClearSabotageForQuestionPhase(phase: DuelQuestionPhase): boolean {
-  return phase === "transition";
-}
-
+/** When each phase starts after the effect hits. A null phase ends the effect. */
 export function getSabotagePhaseSchedule(effect: SabotageEffect): Array<{
   delayMs: number;
   phase: SabotagePhase | null;

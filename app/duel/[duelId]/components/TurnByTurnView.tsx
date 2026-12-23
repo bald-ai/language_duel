@@ -1,46 +1,37 @@
 "use client";
 
-import { useCallback, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
-
 import { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
-import { Scoreboard } from "@/app/game/components/duel/Scoreboard";
-import { formatVisibleUser } from "@/lib/userDisplay";
-import { getErrorMessage } from "@/lib/errors";
-import { otherRole } from "@/lib/duelRole";
 import { TBT_BOARD_ROLE } from "@/lib/duel/tbtEngine";
-import { useTbtQuestionClock } from "../hooks/useTbtQuestionClock";
-import { buildDuelViewStyles } from "./duelViewStyles";
-import { SentenceBuildBoard } from "./SentenceBuildBoard";
+import { otherRole, type DuelRole } from "@/lib/duelRole";
+import { formatVisibleUser } from "@/lib/userDisplay";
+import { reportDuelError } from "../hooks/duelErrors";
 import {
   isSentenceQuestion,
   type ViewerSafeDuelQuestion,
   type ViewerSafeSentenceQuestion,
 } from "../hooks/duelSessionTypes";
-import type { DuelPlayerSummary } from "../hooks/useDuelSessionViewModel";
+import type { DuelPlayerSummary } from "../hooks/duelViewModelHelpers";
+import { useExitDuel } from "../hooks/useExitDuel";
+import { useTbtQuestionClock } from "../hooks/useTbtQuestionClock";
+import { DuelShell } from "./DuelShell";
+import { SentenceBuildBoard } from "./SentenceBuildBoard";
 
 interface TurnByTurnViewProps {
   duel: Doc<"duels">;
-  viewerRole: "challenger" | "opponent";
+  viewerRole: DuelRole;
   challenger: DuelPlayerSummary | null;
   opponent: DuelPlayerSummary | null;
 }
 
 /**
- * PvE turn-by-turn (TbT) board. Both players share ONE sentence board and
- * alternate turns placing the next tile; finishing a sentence banks a shared
- * point for both. Cooperative — no winner. The board, validation and progress
- * reuse the existing sentence machinery (`SentenceBuildBoard`,
- * `api.tbtDuel.tbtTap`, the shared `sentenceProgress` row); this view only adds
- * the turn indicator, the shared-score readout, and the shared sentence clock.
- *
- * The between-sentence reveal (the shared 5s countdown + pause/skip) is NOT
- * here — it's the same `CrossKindTransitionView` every other sentence duel
- * uses, wired up one level up in `DuelSession`'s `TbtSession`.
+ * Tag Team: both players share one sentence board and take turns placing the
+ * next tile. A finished sentence scores for both, so there is no winner. The
+ * reveal between sentences is `CrossKindTransitionView`, routed by `DuelSession`.
  */
 export function TurnByTurnView({
   duel,
@@ -49,84 +40,37 @@ export function TurnByTurnView({
   opponent,
 }: TurnByTurnViewProps) {
   const colors = useAppearanceColors();
-  const styles = buildDuelViewStyles(colors);
   const router = useRouter();
   const tap = useMutation(api.tbtDuel.tbtTap);
-  const stopDuel = useMutation(api.duels.stopDuel);
+  const exitDuel = useExitDuel(duel._id);
 
   const isCompleted = duel.status === "completed";
-  const questionIndex = duel.currentItemIndex;
-  const question = duel.duelQuestions[questionIndex] as
-    | ViewerSafeDuelQuestion
-    | undefined;
+  const question = duel.duelQuestions[duel.currentItemIndex] as ViewerSafeDuelQuestion | undefined;
 
-  const currentTurn = duel.tbtTurn;
-
-  // Both scores move in lockstep (a finished sentence is +1 to each), so either
-  // one is "sentences the pair built together".
+  // Both scores move together, so either one is "sentences the pair built".
   const built = duel.challengerScore;
 
   const participants = { challenger, opponent };
   const myName = formatVisibleUser(participants[viewerRole], "You");
-  const partnerName = formatVisibleUser(
-    participants[otherRole(viewerRole)],
-    "Your partner",
-  );
+  const partnerName = formatVisibleUser(participants[otherRole(viewerRole)], "Your partner");
   const secondsLeft = useTbtQuestionClock(duel);
 
-  const handleTap = useCallback(
-    (tileIndex: number) => {
-      tap({ duelId: duel._id, tileIndex }).catch((error) =>
-        toast.error(getErrorMessage(error, "Could not place tile")),
-      );
-    },
-    [tap, duel._id],
-  );
+  const handleTap = (tileIndex: number) => {
+    tap({ duelId: duel._id, tileIndex }).catch(reportDuelError("Could not place tile"));
+  };
 
-  const handleExit = useCallback(() => {
-    void stopDuel({ duelId: duel._id })
-      .then(() => router.push("/"))
-      .catch((error) =>
-        toast.error(getErrorMessage(error, "Could not exit duel")),
-      );
-  }, [duel._id, router, stopDuel]);
-
-  // Shared chrome — scoreboard + Exit, matching `SentenceRoundView`. Both score
-  // slots show the same shared total (cooperative — no winner).
   const renderShell = (body: ReactNode) => (
-    <main
-      className="min-h-dvh md:flex md:items-center md:justify-center md:p-6 lg:p-8"
-      style={{ color: colors.text.DEFAULT }}
+    <DuelShell
+      myName={myName}
+      theirName={partnerName}
+      myScore={built}
+      theirScore={built}
+      livesRemaining={duel.livesRemaining}
+      onExit={isCompleted ? undefined : exitDuel}
+      dataTestIdExit="tbt-exit"
     >
-      <div
-        className="w-full md:max-w-md lg:max-w-lg md:rounded-2xl md:border md:shadow-2xl flex flex-col min-h-dvh md:min-h-0 md:h-[85vh] md:max-h-[800px] backdrop-blur-xl"
-        style={styles.gameContainer}
-      >
-        <header
-          className="flex-shrink-0 flex items-center justify-between p-3 md:p-4 pt-[max(0.75rem,var(--sat))] md:pt-4 border-b"
-          style={styles.subtleBorder}
-        >
-          <Scoreboard
-            myName={myName}
-            theirName={partnerName}
-            myScore={built}
-            theirScore={built}
-            livesRemaining={duel.livesRemaining}
-          />
-          {!isCompleted && (
-            <button
-              onClick={handleExit}
-              className="font-bold py-2 px-5 rounded-lg text-base flex-shrink-0 transition hover:brightness-110"
-              style={styles.exitButton}
-              data-testid="tbt-exit"
-            >
-              Exit Duel
-            </button>
-          )}
-        </header>
-        {body}
-      </div>
-    </main>
+      {body}
+    </DuelShell>
   );
 
   if (isCompleted) {
@@ -171,7 +115,7 @@ export function TurnByTurnView({
     );
   }
 
-  if (!currentTurn) {
+  if (!duel.tbtTurn) {
     return renderShell(
       <div
         className="flex-1 flex items-center justify-center px-4 text-center"
@@ -217,16 +161,13 @@ function TbtSentenceBoard({
 
   // The sentence question carries no theme label — it lives on the matching
   // session item. Read its typed display label.
-  const sessionItem = duel.sessionItems[
-    duel.itemOrder[questionIndex]
-  ];
+  const sessionItem = duel.sessionItems[duel.itemOrder[questionIndex]];
   if (!sessionItem) throw new Error("Turn-by-turn round is missing its session item");
-  const themeName = sessionItem.themeName;
 
   return (
     <SentenceBuildBoard
       roundLabel={`Sentence ${questionIndex + 1} of ${total}`}
-      themeName={themeName}
+      themeName={sessionItem.themeName}
       englishPrompt={question.englishPrompt}
       tilePool={question.tilePool}
       tileMeanings={question.tileMeanings}
@@ -234,13 +175,9 @@ function TbtSentenceBoard({
       correctnessMask={correctnessMask}
       lastWrongTileIndex={duel.tbtLastWrongTileIndex ?? null}
       secondsLeft={secondsLeft}
-      showTimer
       locked={!myTurn}
       showActions={false}
-      confirmDisabled
       onTileClick={onTap}
-      onConfirm={() => {}}
-      onReset={() => {}}
       belowActions={
         <TbtTurnBanner
           myTurn={myTurn}
@@ -285,8 +222,7 @@ function TbtTurnBanner({
         {myTurn ? "Your turn — place the next tile" : `${partnerName}'s turn…`}
       </div>
       <div style={{ fontSize: 13, color: colors.text.muted }}>
-        Built together: {built}
-        {total ? ` of ${total}` : ""}
+        Built together: {built} of {total}
       </div>
     </div>
   );

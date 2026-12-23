@@ -1,13 +1,12 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Id } from "@/convex/_generated/dataModel";
 import { useDuelQuestionTimer } from "@/app/duel/[duelId]/hooks/useDuelQuestionTimer";
 import { useDuelCountdown } from "@/app/duel/[duelId]/hooks/useDuelCountdown";
 
 beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(100000); });
 afterEach(() => { vi.useRealTimers(); });
 function timerArgs(changes: Partial<Parameters<typeof useDuelQuestionTimer>[0]> = {}): Parameters<typeof useDuelQuestionTimer>[0] {
-  return { phase: "answering", duelStatus: "active", duelId: "duel_1" as Id<"duels">,
+  return { phase: "answering", duelStatus: "active",
     questionStartTime: 100000, currentItemIndex: 0, questionIndex: 0, myAnswered: false,
     hasTimedOutRef: { current: false }, onTimeout: vi.fn().mockResolvedValue(undefined), ...changes };
 }
@@ -44,7 +43,7 @@ describe("duel question timer recovery", () => {
     expect(result.current).toBe(11);
   });
   it.each([
-    { phase: "idle" as const }, { phase: "transition" as const }, { duelStatus: "completed" }, { questionStartTime: undefined },
+    { phase: "transition" as const }, { duelStatus: "completed" }, { questionStartTime: undefined },
   ])("stops and clears the timer at a disabled boundary %j", changes => {
     const props = timerArgs();
     const { result, rerender } = renderHook(useDuelQuestionTimer, { initialProps: props });

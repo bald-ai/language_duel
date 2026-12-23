@@ -1,52 +1,27 @@
 "use client";
 
-import { memo } from "react";
-import { MAX_SABOTAGES, SABOTAGE_OPTIONS, type SabotageEffect } from "@/app/game/sabotage";
+import { SABOTAGE_OPTIONS } from "@/app/game/sabotage/options";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
+import { MAX_SABOTAGES } from "@/lib/sabotage/constants";
+import type { SabotageEffect } from "@/lib/sabotage/types";
 
 interface SabotageSystemUIProps {
-  status: string;
-  phase: string;
-  isRoundOver: boolean;
   sabotagesRemaining: number;
-  isLocked: boolean;
-  hasAnswered: boolean;
-  hasSentSabotageThisQuestion: boolean;
-  opponentHasAnswered: boolean;
+  /** Blocked for this question, whatever is left of the budget. */
+  disabled: boolean;
   onSendSabotage: (effect: SabotageEffect) => void;
-  dataTestIdBase?: string;
+  dataTestIdBase: string;
 }
 
-/**
- * The sabotage controls shown in the duel footer (PvP only): one button per
- * sabotage effect, with a remaining-uses counter. Renders nothing once the
- * round is over or the duel is no longer in the answering phase.
- */
-export const SabotageSystemUI = memo(function SabotageSystemUI({
-  status,
-  phase,
-  isRoundOver,
+/** PvP only: one button per sabotage effect, with the remaining uses. */
+export function SabotageSystemUI({
   sabotagesRemaining,
-  isLocked,
-  hasAnswered,
-  hasSentSabotageThisQuestion,
-  opponentHasAnswered,
+  disabled,
   onSendSabotage,
   dataTestIdBase,
 }: SabotageSystemUIProps) {
   const colors = useAppearanceColors();
-  if (status !== "active" || phase !== "answering" || isRoundOver) {
-    return null;
-  }
-
-  // Loop-invariant: the same gate applies to every sabotage button, so compute
-  // it once. Sabotage can't be sent once the opponent has answered, and only
-  // one sabotage per question per player is allowed.
-  const disabled =
-    sabotagesRemaining <= 0 ||
-    (!hasAnswered && isLocked) ||
-    hasSentSabotageThisQuestion ||
-    opponentHasAnswered;
+  const buttonsDisabled = disabled || sabotagesRemaining <= 0;
 
   const containerStyle = {
     borderColor: colors.primary.dark,
@@ -70,7 +45,7 @@ export const SabotageSystemUI = memo(function SabotageSystemUI({
         style={{ color: colors.text.DEFAULT }}
       >
         Sabotage{" "}
-        <span className="tabular-nums" style={{ color: colors.text.DEFAULT }}>
+        <span className="tabular-nums">
           {sabotagesRemaining}/{MAX_SABOTAGES}
         </span>
       </div>
@@ -83,15 +58,15 @@ export const SabotageSystemUI = memo(function SabotageSystemUI({
           <button
             key={option.effect}
             onClick={() => onSendSabotage(option.effect)}
-            disabled={disabled}
+            disabled={buttonsDisabled}
             className={`h-11 w-11 rounded-xl border-2 flex items-center justify-center text-xl transition-all ${
-              disabled
+              buttonsDisabled
                 ? "cursor-not-allowed opacity-60"
                 : "hover:brightness-110 active:scale-95"
             }`}
-            style={disabled ? disabledButtonStyle : enabledButtonStyle}
+            style={buttonsDisabled ? disabledButtonStyle : enabledButtonStyle}
             title={option.label}
-            data-testid={dataTestIdBase ? `${dataTestIdBase}-${option.effect}` : undefined}
+            data-testid={`${dataTestIdBase}-${option.effect}`}
           >
             {option.emoji}
           </button>
@@ -99,4 +74,4 @@ export const SabotageSystemUI = memo(function SabotageSystemUI({
       </div>
     </div>
   );
-});
+}

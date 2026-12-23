@@ -16,6 +16,7 @@ function props(
     eliminatedOptionsCount: 0,
     onRequestHint: vi.fn(),
     onAcceptHint: vi.fn(),
+    dataTestIdBase: "hint",
     ...overrides,
   };
 }
@@ -25,46 +26,16 @@ describe("cooperative hint presentation", () => {
     expect(container.textContent).toBe("");
     expect(screen.queryByRole("button")).toBeNull();
   });
-  it("requests a hint with its default caption and callback", () => {
+  it("requests a hint, then offers the other player the accept action", () => {
     const p = props({ canRequestHint: true });
-    render(<HintSystemUI {...p} />);
-    fireEvent.click(screen.getByRole("button", { name: "💡 Request Hint" }));
+    const view = render(<HintSystemUI {...p} />);
+    fireEvent.click(screen.getByTestId("hint-request"));
     expect(p.onRequestHint).toHaveBeenCalledOnce();
     expect(p.onAcceptHint).not.toHaveBeenCalled();
-  });
-  it("connects custom action captions and stable selectors", () => {
-    const p = props({
-      canRequestHint: true,
-      dataTestIdBase: "hint",
-      requestHintText: "Ask partner",
-      acceptHintText: "Help partner",
-    });
-    const view = render(<HintSystemUI {...p} />);
-    expect(screen.getByTestId("hint-request").textContent).toBe("Ask partner");
-    view.rerender(
-      <HintSystemUI
-        {...p}
-        canRequestHint={false}
-        canAcceptHint
-        theyRequestedHint
-        hasAnswered
-      />,
-    );
-    fireEvent.click(screen.getByTestId("hint-accept"));
-    expect(screen.getByTestId("hint-accept").textContent).toBe("Help partner");
-    expect(p.onAcceptHint).toHaveBeenCalledOnce();
+
+    view.rerender(<HintSystemUI {...p} canRequestHint={false} canAcceptHint theyRequestedHint hasAnswered />);
     expect(screen.queryByTestId("hint-request")).toBeNull();
-  });
-  it("uses the default acceptance caption when no custom label is supplied", () => {
-    const p = props({
-      canAcceptHint: true,
-      theyRequestedHint: true,
-      hasAnswered: true,
-    });
-    render(<HintSystemUI {...p} />);
-    fireEvent.click(
-      screen.getByRole("button", { name: "✓ Accept Hint Request" }),
-    );
+    fireEvent.click(screen.getByTestId("hint-accept"));
     expect(p.onAcceptHint).toHaveBeenCalledOnce();
   });
   it("replaces the request-waiting message with actual elimination progress after acceptance", () => {

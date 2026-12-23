@@ -1,7 +1,5 @@
 "use client";
 
-import { requireRelayState } from "@/lib/duel/relayState";
-
 import {
   useCallback,
   useState,
@@ -10,23 +8,22 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation } from "convex/react";
-import { toast } from "sonner";
 import { api } from "@/convex/_generated/api";
+import { requireRelayState } from "@/lib/duel/relayState";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
-import { Scoreboard } from "@/app/game/components/duel/Scoreboard";
 import { FinalResultsPanel } from "@/app/game/components/duel/FinalResultsPanel";
-import { formatVisibleUser } from "@/lib/userDisplay";
-import { getErrorMessage } from "@/lib/errors";
-import type { DuelPlayerSummary } from "../hooks/useDuelSessionViewModel";
+import { forRole, otherRole, type DuelRole } from "@/lib/duelRole";
+import { reportDuelError } from "../hooks/duelErrors";
+import { deriveScoreNames, type DuelPlayerSummary } from "../hooks/duelViewModelHelpers";
 import type { RelaySafeDuel } from "../hooks/relaySessionTypes";
-
-import { RelaySentenceAnswer } from "./RelaySentenceAnswer";
-import { buildRelayStyles } from "./relayStyles";
+import { useExitDuel } from "../hooks/useExitDuel";
+import { DuelShell } from "./DuelShell";
 import { RelayAnswerArea } from "./RelayAnswerArea";
+import { RelaySentenceAnswer } from "./RelaySentenceAnswer";
 
 interface RelayDuelViewProps {
   duel: RelaySafeDuel;
-  viewerRole: "challenger" | "opponent";
+  viewerRole: DuelRole;
   challenger: DuelPlayerSummary | null;
   opponent: DuelPlayerSummary | null;
 }
@@ -46,22 +43,15 @@ export function RelayDuelView({
   const answer = useMutation(api.relayDuel.relayAnswer);
   const advance = useMutation(api.relayDuel.relayAdvance);
   const timeout = useMutation(api.relayDuel.relayTimeout);
-  const stopDuel = useMutation(api.duels.stopDuel);
+  const exitDuel = useExitDuel(duel._id);
 
   const finished = duel.status === "completed";
-
-  const isChallenger = viewerRole === "challenger";
-  const myScore = isChallenger ? duel.challengerScore : duel.opponentScore;
-  const theirScore = isChallenger ? duel.opponentScore : duel.challengerScore;
-  const myName = formatVisibleUser(isChallenger ? challenger : opponent, "You");
-  const theirName = formatVisibleUser(
-    isChallenger ? opponent : challenger,
-    "Opponent",
-  );
+  const { myScore, theirScore } = forRole(duel, viewerRole);
+  const { myName, theirName } = deriveScoreNames(viewerRole, challenger, opponent);
 
   const handleTimeout = useCallback(() => {
     // The server scheduler is the backstop; ignore client-side races here.
-    void timeout({ duelId: duel._id }).catch(() => {});
+    timeout({ duelId: duel._id }).catch(() => {});
   }, [timeout, duel._id]);
 
   const handlePick = async (position: number, hardUpgrade: boolean) => {
@@ -69,89 +59,52 @@ export function RelayDuelView({
       await pick({ duelId: duel._id, position, hardUpgrade });
       return true;
     } catch (error) {
-      toast.error(getErrorMessage(error, "Could not hand over the round"));
+      reportDuelError("Could not hand over the round")(error);
       return false;
     }
   };
 
   const handleAnswer = (value: string) => {
-    void answer({ duelId: duel._id, value }).catch((error) =>
-      toast.error(getErrorMessage(error, "Could not submit answer")),
-    );
+    answer({ duelId: duel._id, value }).catch(reportDuelError("Could not submit answer"));
   };
 
   const handleAdvance = () => {
-    void advance({ duelId: duel._id }).catch((error) =>
-      toast.error(getErrorMessage(error, "Could not continue")),
-    );
+    advance({ duelId: duel._id }).catch(reportDuelError("Could not continue"));
   };
-
-  const handleExit = () => {
-    void stopDuel({ duelId: duel._id })
-      .then(() => router.push("/"))
-      .catch((error) =>
-        toast.error(getErrorMessage(error, "Could not exit duel")),
-      );
-  };
-
-  const styles = buildRelayStyles(colors);
 
   return (
-    <main
-      className="min-h-dvh md:flex md:items-center md:justify-center md:p-6 lg:p-8"
-      style={{ color: colors.text.DEFAULT }}
+    <DuelShell
+      myName={myName}
+      theirName={theirName}
+      myScore={myScore}
+      theirScore={theirScore}
+      onExit={finished ? undefined : exitDuel}
+      dataTestIdExit="relay-exit"
     >
-      <div
-        className="w-full md:max-w-md lg:max-w-lg md:rounded-2xl md:border md:shadow-2xl flex flex-col min-h-dvh md:min-h-0 md:h-[85vh] md:max-h-[800px] backdrop-blur-xl"
-        style={styles.container}
-      >
-        <header
-          className="flex-shrink-0 flex items-center justify-between p-3 md:p-4 border-b"
-          style={styles.subtleBorder}
-        >
-          <Scoreboard
+      <div className="flex-1 flex flex-col items-center justify-center px-4 py-4 overflow-y-auto">
+        {finished ? (
+          <FinalResultsPanel
             myName={myName}
             theirName={theirName}
             myScore={myScore}
             theirScore={theirScore}
+            onBackToHome={() => router.push("/")}
+            dataTestIdBack="relay-back-home"
           />
-          {!finished && (
-            <button
-              onClick={handleExit}
-              className="font-bold py-2 px-5 rounded-lg text-base flex-shrink-0 transition hover:brightness-110"
-              style={styles.exitButton}
-              data-testid="relay-exit"
-            >
-              Exit Duel
-            </button>
-          )}
-        </header>
-
-        <div className="flex-1 flex flex-col items-center justify-center px-4 py-4 overflow-y-auto">
-          {finished ? (
-            <FinalResultsPanel
-              myName={myName}
-              theirName={theirName}
-              myScore={myScore}
-              theirScore={theirScore}
-              onBackToHome={() => router.push("/")}
-              dataTestIdBack="relay-back-home"
-            />
-          ) : (
-            <RelayActiveRound
-              duel={duel}
-              viewerRole={viewerRole}
-              theirName={theirName}
-              colors={colors}
-              onPick={handlePick}
-              onAnswer={handleAnswer}
-              onAdvance={handleAdvance}
-              onTimeout={handleTimeout}
-            />
-          )}
-        </div>
+        ) : (
+          <RelayActiveRound
+            duel={duel}
+            viewerRole={viewerRole}
+            theirName={theirName}
+            colors={colors}
+            onPick={handlePick}
+            onAnswer={handleAnswer}
+            onAdvance={handleAdvance}
+            onTimeout={handleTimeout}
+          />
+        )}
       </div>
-    </main>
+    </DuelShell>
   );
 }
 
@@ -331,7 +284,7 @@ function RelayActiveRound(props: RelayActiveRoundProps) {
   const state = requireRelayState(duel);
   const phase = state.relayPhase;
   const picker = state.relayPicker;
-  const answerer = picker === "challenger" ? "opponent" : "challenger";
+  const answerer = otherRole(picker);
   if (phase === "pick")
     return <RelayPickingRound {...props} amPicker={viewerRole === picker} />;
   return (
@@ -392,7 +345,7 @@ function RelayAssignedRound({
   amAnswerer,
   showFeedback,
 }: RelayActiveRoundProps & {
-  answerer: "challenger" | "opponent";
+  answerer: DuelRole;
   amAnswerer: boolean;
   showFeedback: boolean;
 }) {

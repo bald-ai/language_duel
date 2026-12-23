@@ -22,6 +22,11 @@ export type ViewerSafeDuelQuestion = RawDuelQuestion & {
 export type ViewerSafeWordQuestion = Extract<ViewerSafeDuelQuestion, { kind: "word" }>;
 export type ViewerSafeSentenceQuestion = Extract<ViewerSafeDuelQuestion, { kind: "sentence" }>;
 
+/** A sentence question on the board; the answer key only arrives with the reveal. */
+export type SentenceBoardQuestion = Omit<ViewerSafeSentenceQuestion, "spanishSentence"> & {
+  spanishSentence?: string;
+};
+
 export type ViewerSafeWordSessionItem = Extract<RawSessionItem, { kind: "word" }>;
 export type ViewerSafeSentenceSessionItem = Extract<RawSessionItem, { kind: "sentence" }>;
 

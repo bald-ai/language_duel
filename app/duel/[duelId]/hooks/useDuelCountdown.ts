@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { DuelPhase } from "@/lib/duel/phase";
 
 interface UseDuelCountdownArgs {
-  phase: "idle" | "answering" | "transition";
+  phase: DuelPhase;
   duelStatus: string;
   countdownPausedBy?: string;
   countdownSkipRequestedBy: string[];

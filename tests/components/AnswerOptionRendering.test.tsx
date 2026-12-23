@@ -4,7 +4,7 @@ import { AnswerOptionButton, computeOptionState, type OptionContext } from "@/ap
 import { NONE_OF_ABOVE } from "@/lib/answerShuffle";
 import { cssVarColors as colors } from "@/app/components/themeCssVars";
 function context(overrides: Partial<OptionContext> = {}): OptionContext {
-  return { answer: "gato", selectedAnswer: null, correctAnswer: "gato", hasNoneOption: false, isShowingFeedback: false, eliminatedOptions: [], canEliminate: false, opponentAnswer: null, showOpponentPick: false, ...overrides };
+  return { selectedAnswer: null, correctAnswer: "gato", hasNoneOption: false, isShowingFeedback: false, eliminatedOptions: [], canEliminate: false, opponentAnswer: null, showOpponentPick: false, ...overrides };
 }
 describe("answer option states and rendering", () => {
   it.each([
@@ -19,7 +19,7 @@ describe("answer option states and rendering", () => {
   ] as const)("applies visual precedence to %s with %j", (answer, changes, disabled, borderColor) => {
     const state = computeOptionState(answer, context({ ...changes, eliminatedOptions: "eliminatedOptions" in changes ? [...changes.eliminatedOptions] : [] }));
     const onClick = vi.fn();
-    render(<AnswerOptionButton answer={answer} displayText={answer} state={state} onClick={onClick} dataTestId="answer" style={{ left: 23, borderColor: "pink" }} />);
+    render(<AnswerOptionButton displayText={answer} state={state} onClick={onClick} dataTestId="answer" style={{ left: 23, borderColor: "pink" }} />);
     const button = screen.getByTestId("answer") as HTMLButtonElement;
     expect(button.disabled).toBe(disabled); expect(state.style.borderColor).toBe(borderColor);
     expect(button.style.borderColor).toBe(borderColor); expect(button.style.left).toBe("23px");
@@ -43,7 +43,7 @@ describe("answer option states and rendering", () => {
   });
   it("reveals the None answer progressively, hides the cursor at completion, and shows revealed correctness", () => {
     const state = computeOptionState(NONE_OF_ABOVE, context({ hasNoneOption: true, isShowingFeedback: true }));
-    const props = { answer: NONE_OF_ABOVE, displayText: NONE_OF_ABOVE, state, onClick: vi.fn(), hasNoneOption: true, isShowingFeedback: true, showTypeReveal: true };
+    const props = { displayText: NONE_OF_ABOVE, state, onClick: vi.fn(), hasNoneOption: true, isShowingFeedback: true, showTypeReveal: true };
     const { rerender } = render(<AnswerOptionButton {...props} typedText="ga" />);
     expect(screen.getByRole("button").textContent).toBe("ga|✓");
     rerender(<AnswerOptionButton {...props} typedText="gato" revealComplete />);
@@ -55,11 +55,11 @@ describe("answer option states and rendering", () => {
   });
   it("marks the opponent's revealed pick and truncates transformed flying labels", () => {
     const state = computeOptionState("perro", context({ opponentAnswer: "perro", showOpponentPick: true, canEliminate: true }));
-    const { rerender } = render(<AnswerOptionButton answer="perro" displayText="orrep" state={state} onClick={vi.fn()} isFlying />);
+    const { rerender } = render(<AnswerOptionButton displayText="orrep" state={state} onClick={vi.fn()} isFlying />);
     expect(screen.getByRole("button").textContent).toBe("orrep✕👤");
     expect(screen.getByText("orrep")).toHaveClass("truncate");
     expect(screen.getByRole("button")).toHaveClass("transition-colors");
-    rerender(<AnswerOptionButton answer="perro" displayText="perro" state={computeOptionState("perro", context({ opponentAnswer: "perro", showOpponentPick: false }))} onClick={vi.fn()} />);
+    rerender(<AnswerOptionButton displayText="perro" state={computeOptionState("perro", context({ opponentAnswer: "perro", showOpponentPick: false }))} onClick={vi.fn()} />);
     expect(screen.getByRole("button").textContent).toBe("perro");
   });
 });

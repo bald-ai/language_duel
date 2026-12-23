@@ -6,7 +6,6 @@ import { BOUNCE_FLY_SCALE, BUTTON_WIDTH, TRAMPOLINE_FLY_SCALE, TRAMPOLINE_SHAKE_
 
 function optionContext(overrides: Partial<OptionContext> = {}): OptionContext {
   return {
-    answer: "",
     selectedAnswer: null,
     correctAnswer: null,
     hasNoneOption: null,

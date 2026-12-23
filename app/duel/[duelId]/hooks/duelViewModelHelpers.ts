@@ -7,10 +7,13 @@ import {
   requireWordSessionItem,
   type ViewerSafeDuelQuestion,
 } from "./duelSessionTypes";
-import type { DuelPlayerSummary } from "./useDuelSessionViewModel";
+import type { DuelRole } from "@/lib/duelRole";
 import type { FrozenData } from "../components/DuelView";
 
-type DuelRole = "challenger" | "opponent";
+export type DuelPlayerSummary = Pick<
+  Doc<"users">,
+  "_id" | "name" | "nickname" | "discriminator" | "imageUrl"
+>;
 
 export type DuelHintFlags = {
   canRequestHint: boolean;
@@ -71,10 +74,11 @@ export function deriveHintFlags(args: {
 
 /** Resolve the viewer's and opponent's display names for the scoreboard. */
 export function deriveScoreNames(
-  isChallenger: boolean,
+  viewerRole: DuelRole,
   challenger: DuelPlayerSummary | null,
   opponent: DuelPlayerSummary | null
 ): { myName: string; theirName: string } {
+  const isChallenger = viewerRole === "challenger";
   return {
     myName: formatVisibleUser(isChallenger ? challenger : opponent, "You"),
     theirName: formatVisibleUser(isChallenger ? opponent : challenger, "Opponent"),

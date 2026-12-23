@@ -11,7 +11,7 @@ vi.mock("@/hooks/useTTS", () => ({ useTTS: () => ({ isPlaying: state.playing, pl
 const names = ["gameplay:answerSentenceRound", "gameplay:tapSentenceTile", "gameplay:removeLastSentenceTile", "gameplay:clearSentenceBoard", "gameplay:confirmSentenceRound", "sabotage:sendSabotage", "hintPool:fireSentenceHint"];
 const mutation = (name: string) => state.mutations.get(name)!;
 const sessionItem = { kind: "sentence" as const, englishPrompt: "I want coffee", tilePool: ["Quiero", "cafe", "pan"], themeId: "theme_1" as Id<"themes">, themeName: "Cafe", spanishSentence: "Quiero cafe", wordMeanings: ["I want", "coffee"], freeWordPositions: [], distractors: ["pan"], ttsStorageId: "audio_1" as Id<"_storage"> };
-const question = { kind: "sentence" as const, englishPrompt: "I want coffee", tilePool: sessionItem.tilePool, answerRevealedToViewer: false };
+const question = { kind: "sentence" as const, englishPrompt: "I want coffee", tilePool: sessionItem.tilePool, tileMeanings: [], answerRevealedToViewer: false };
 function progress(placedTileIndices: number[], completed = false): NonNullable<Doc<"duels">["sentenceProgress"]> {
   return [{ questionIndex: 0, role: "challenger", placedTileIndices, completed, mistakes: 0, finalized: false, failedConfirms: 0 }];
 }

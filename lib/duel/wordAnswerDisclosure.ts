@@ -1,3 +1,5 @@
+export type DuelPhase = "answering" | "transition";
+
 /** The server must publish answer details before feedback or audio can reveal them. */
 type WordAnswerDisclosure = {
   correctAnswer: string | null;
@@ -27,7 +29,7 @@ export function isWordAnswerFeedbackVisible(
 export function canPlayWordAnswerAudio(
   answers: WordAnswerDisclosure,
   hasFrozenRound: boolean,
-  phase: "idle" | "answering" | "transition",
+  phase: DuelPhase,
 ): boolean {
   return (
     hasPublishedAnswer(answers) &&

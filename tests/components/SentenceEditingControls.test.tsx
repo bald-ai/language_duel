@@ -2,7 +2,6 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { SentenceRoundEditor } from "@/app/themes/components/SentenceRoundEditor";
 import { DeleteConfirmModal } from "@/app/themes/components/DeleteConfirmModal";
-import { SentenceHintPoolUI } from "@/app/duel/[duelId]/components/SentenceHintPoolUI";
 import { SENTENCE_DISTRACTOR_MAX_LENGTH, SENTENCE_ENGLISH_PROMPT_MAX_LENGTH, SENTENCE_SPANISH_TOKEN_MAX_LENGTH } from "@/lib/themes/sentenceConstants";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }) }));
@@ -55,32 +54,5 @@ describe("deletion confirmation", () => {
     expect(screen.getByTestId("theme-delete-confirm")).toHaveTextContent("Deleting...");
     fireEvent.click(screen.getByTestId("theme-delete-confirm")); fireEvent.click(screen.getByTestId("theme-delete-cancel"));
     expect(confirm).not.toHaveBeenCalled(); expect(cancel).not.toHaveBeenCalled();
-  });
-});
-
-describe("cooperative sentence hints", () => {
-  it("shows the pool balance and fires the selected hint type", () => {
-    const fire = vi.fn();
-    render(<SentenceHintPoolUI usedHints={[]} usedCount={0} totalCount={3} currentQuestionHintFired={false} onFireHint={fire} />);
-    expect(screen.getByText("0/3")).toBeInTheDocument();
-    fireEvent.click(screen.getByTitle("Freeze (+30s)"));
-    fireEvent.click(screen.getByTitle("Remove distractors"));
-    fireEvent.click(screen.getByTitle("Reveal 2 tiles"));
-    expect(fire.mock.calls).toEqual([["freeze_time"], ["remove_distractor"], ["reveal_tiles"]]);
-  });
-  it("disables an already used hint while leaving the others available", () => {
-    const fire = vi.fn();
-    render(<SentenceHintPoolUI usedHints={["freeze_time"]} usedCount={1} totalCount={3} currentQuestionHintFired={false} onFireHint={fire} />);
-    expect((screen.getByTitle("Freeze (+30s)") as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByTitle("Reveal 2 tiles") as HTMLButtonElement).disabled).toBe(false);
-    fireEvent.click(screen.getByTitle("Freeze (+30s)")); expect(fire).not.toHaveBeenCalled();
-  });
-  it.each(["question", "pool"])("blocks all hints when the %s allowance is spent", reason => {
-    const fire = vi.fn();
-    render(<SentenceHintPoolUI usedHints={[]} usedCount={reason === "pool" ? 3 : 0} totalCount={3} currentQuestionHintFired={reason === "question"} onFireHint={fire} />);
-    for (const button of screen.getAllByRole("button")) {
-      expect((button as HTMLButtonElement).disabled).toBe(true); fireEvent.click(button);
-    }
-    expect(fire).not.toHaveBeenCalled();
   });
 });

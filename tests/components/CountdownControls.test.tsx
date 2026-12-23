@@ -39,6 +39,7 @@ describe("CountdownControls", () => {
         onPause={vi.fn()}
         onRequestUnpause={vi.fn()}
         onConfirmUnpause={vi.fn()}
+        onSkip={vi.fn()}
         dataTestIdBase="duel-countdown"
       />
     );
@@ -57,6 +58,7 @@ describe("CountdownControls", () => {
         onPause={vi.fn()}
         onRequestUnpause={vi.fn()}
         onConfirmUnpause={onConfirmUnpause}
+        onSkip={vi.fn()}
         dataTestIdBase="duel-countdown"
       />
     );
@@ -76,6 +78,7 @@ describe("CountdownControls", () => {
         onPause={vi.fn()}
         onRequestUnpause={onRequestUnpause}
         onConfirmUnpause={vi.fn()}
+        onSkip={vi.fn()}
         dataTestIdBase="duel-countdown"
       />
     );
@@ -120,22 +123,6 @@ describe("CountdownControls", () => {
     expect(screen.getByText(/waiting for opponent to skip/i)).toBeInTheDocument();
   });
 
-  it("does not render skip button when onSkip is undefined", () => {
-    render(
-      <CountdownControls
-        countdown={3}
-        countdownPausedBy={undefined}
-        countdownUnpauseRequestedBy={undefined}
-        userRole="challenger"
-        onPause={vi.fn()}
-        onRequestUnpause={vi.fn()}
-        onConfirmUnpause={vi.fn()}
-        dataTestIdBase="duel-countdown"
-      />
-    );
-
-    expect(screen.queryByTestId("duel-countdown-skip")).not.toBeInTheDocument();
-  });
   it("uses opponent perspective for skip requests and disables repeated skips", () => {
     const skip = vi.fn();
     const props = { countdown: 2, countdownPausedBy: undefined, countdownUnpauseRequestedBy: undefined, userRole: "opponent" as const, onPause: vi.fn(), onRequestUnpause: vi.fn(), onConfirmUnpause: vi.fn(), onSkip: skip, dataTestIdBase: "countdown", countdownLabel: "Results" };
@@ -149,15 +136,13 @@ describe("CountdownControls", () => {
     expect(screen.queryByText("Opponent wants to skip!")).toBeNull();
     expect(screen.queryByText("Waiting for opponent to skip...")).toBeNull();
   });
-  it.each([undefined, "opponent", "challenger"])("renders paused controls without optional test IDs for request=%s", request => {
+  it.each([undefined, "opponent", "challenger"])("offers the right resume control for request=%s", request => {
     const resume = vi.fn(); const confirm = vi.fn();
-    render(<CountdownControls countdown={3} countdownPausedBy="challenger" countdownUnpauseRequestedBy={request} userRole="opponent" onPause={vi.fn()} onRequestUnpause={resume} onConfirmUnpause={confirm} />);
+    render(<CountdownControls countdown={3} countdownPausedBy="challenger" countdownUnpauseRequestedBy={request} userRole="opponent" onPause={vi.fn()} onRequestUnpause={resume} onConfirmUnpause={confirm} onSkip={vi.fn()} dataTestIdBase="countdown" />);
     const button = screen.getByRole("button");
-    expect(button).not.toHaveAttribute("data-testid");
     fireEvent.click(button);
     expect(resume).toHaveBeenCalledTimes(request === undefined ? 1 : 0);
     expect(confirm).toHaveBeenCalledTimes(request === "challenger" ? 1 : 0);
     expect((button as HTMLButtonElement).disabled).toBe(request === "opponent");
   });
-
 });

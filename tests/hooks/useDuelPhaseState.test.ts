@@ -17,13 +17,14 @@ function duel(): Doc<"duels"> {
       correctOption: answer, difficulty: "easy", points: 1 })),
   };
 }
+const startedAt = 1_000_000;
 afterEach(() => vi.useRealTimers());
 
 describe("duel answer phase transitions", () => {
   it("freezes the submitted question until countdown completes, then clears answer locks", () => {
     vi.useFakeTimers();
     const initial = duel();
-    const { result, rerender } = renderHook(props => useDuelPhaseState(props), {
+    const { result, rerender } = renderHook(props => useDuelPhaseState({ ...props, startedAt }), {
       initialProps: { duel: initial, index: 0, theirLastAnswer: "casa" },
     });
     expect(result.current.phase).toBe("answering");
@@ -50,7 +51,7 @@ describe("duel answer phase transitions", () => {
   it("keeps the reveal countdown running while the screen re-renders", () => {
     vi.useFakeTimers();
     const initial = duel();
-    const { result, rerender } = renderHook(props => useDuelPhaseState(props), {
+    const { result, rerender } = renderHook(props => useDuelPhaseState({ ...props, startedAt }), {
       initialProps: { duel: initial, index: 0, theirLastAnswer: "casa" },
     });
     result.current.lockedAnswerRef.current = "gato";
@@ -65,7 +66,7 @@ describe("duel answer phase transitions", () => {
 
   it("freezes a timed-out question even without an answer", () => {
     const initial = duel();
-    const { result, rerender } = renderHook(props => useDuelPhaseState(props), {
+    const { result, rerender } = renderHook(props => useDuelPhaseState({ ...props, startedAt }), {
       initialProps: { duel: initial, index: 0, theirLastAnswer: null as string | null },
     });
     result.current.hasTimedOutRef.current = true;
@@ -75,9 +76,9 @@ describe("duel answer phase transitions", () => {
   });
 
   it("clears an unsubmitted choice when the server advances and reports elapsed duel time", () => {
-    vi.useFakeTimers();
+    vi.useFakeTimers({ now: startedAt });
     const initial = duel();
-    const { result, rerender } = renderHook(props => useDuelPhaseState(props), {
+    const { result, rerender } = renderHook(props => useDuelPhaseState({ ...props, startedAt }), {
       initialProps: { duel: initial, index: 0, theirLastAnswer: null },
     });
     act(() => result.current.setSelectedAnswer("gato"));

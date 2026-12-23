@@ -80,10 +80,10 @@ interface SentenceBuildBoardProps {
   locked: boolean;
   /** Whether to render the Confirm / Reset action row. */
   showActions: boolean;
-  confirmDisabled: boolean;
+  confirmDisabled?: boolean;
   onTileClick: (tileIndex: number) => void;
-  onConfirm: () => void;
-  onReset: () => void;
+  onConfirm?: () => void;
+  onReset?: () => void;
   /** Reveal / "not quite" / completion content rendered beneath the actions. */
   belowActions?: ReactNode;
   /** Whether to show the countdown. Defaults to true; relay hides it in the

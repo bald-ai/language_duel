@@ -1,13 +1,17 @@
 "use client";
 
-import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import type { Doc } from "@/convex/_generated/dataModel";
 import { NONE_OF_ABOVE } from "@/lib/answerShuffle";
-import { forRole } from "@/lib/duelRole";
+import { forRole, type DuelRole } from "@/lib/duelRole";
 import { MAX_SABOTAGES } from "@/lib/sabotage/constants";
+import { useTTS } from "@/hooks/useTTS";
 import type { DuelViewProps, FrozenData } from "../components/DuelView";
-import { deriveHintFlags, deriveScoreNames } from "./duelViewModelHelpers";
+import {
+  deriveHintFlags,
+  deriveScoreNames,
+  type DuelPlayerSummary,
+} from "./duelViewModelHelpers";
 import {
   isWordQuestion,
   requireWordQuestion,
@@ -17,15 +21,11 @@ import {
   type ViewerSafeWordSessionItem,
 } from "./duelSessionTypes";
 import { useDuelActions } from "./useDuelActions";
+import { useDuelCountdownActions } from "./useDuelCountdownActions";
 import { useDuelPhaseState } from "./useDuelPhaseState";
 import { useDuelQuestionTimer } from "./useDuelQuestionTimer";
-import { useHintPool } from "./useHintPool";
+import { useExitDuel } from "./useExitDuel";
 import { useSabotageEffect } from "./useSabotageEffect";
-
-export type DuelPlayerSummary = Pick<
-  Doc<"users">,
-  "_id" | "name" | "nickname" | "discriminator" | "imageUrl"
->;
 
 /**
  * Placeholder used only when a completed duel's last position is a sentence —
@@ -41,11 +41,12 @@ const COMPLETED_PLACEHOLDER_WORD_QUESTION: ViewerSafeWordQuestion = {
   points: 0,
 };
 
-export interface DuelSessionViewModelArgs {
+interface DuelSessionViewModelArgs {
   duel: Doc<"duels">;
   challenger: DuelPlayerSummary | null;
   opponent: DuelPlayerSummary | null;
-  viewerRole: "challenger" | "opponent";
+  viewerRole: DuelRole;
+  startedAt: number;
 }
 
 /**
@@ -60,6 +61,7 @@ export function useDuelSessionViewModel({
   challenger,
   opponent,
   viewerRole,
+  startedAt,
 }: DuelSessionViewModelArgs): DuelViewProps {
   const router = useRouter();
 
@@ -79,11 +81,6 @@ export function useDuelSessionViewModel({
     theirRole,
   } = roleView;
 
-  const phaseState = useDuelPhaseState({
-    duel,
-    index,
-    theirLastAnswer: theirLastAnswer ?? null,
-  });
   const {
     phase,
     frozenData,
@@ -98,7 +95,7 @@ export function useDuelSessionViewModel({
     lockedAnswerRef,
     setSelectedAnswer,
     setIsLocked,
-  } = phaseState;
+  } = useDuelPhaseState({ duel, index, theirLastAnswer, startedAt });
 
   const { activeSabotage, sabotagePhase } = useSabotageEffect({
     mySabotage,
@@ -106,21 +103,14 @@ export function useDuelSessionViewModel({
     isLocked,
   });
 
-  const actions = useDuelActions({
-    duel,
-    setIsLocked,
-    lockedAnswerRef,
-  });
-  const hintPool = useHintPool({
-    duelId: duel._id,
-    usedHints: duel.hintPoolUsed,
-    currentQuestionHintFired: duel.currentQuestionHintFired,
-  });
+  const actions = useDuelActions({ duelId: duel._id, setIsLocked, lockedAnswerRef });
+  const countdownActions = useDuelCountdownActions(duel);
+  const exitDuel = useExitDuel(duel._id);
+  const { isPlaying: isPlayingAudio, playTTS } = useTTS();
 
   const questionTimer = useDuelQuestionTimer({
     phase,
     duelStatus: duel.status,
-    duelId: duel._id,
     questionStartTime: duel.questionStartTime,
     questionTimerPausedAt: duel.questionTimerPausedAt,
     currentItemIndex: duel.currentItemIndex,
@@ -130,15 +120,7 @@ export function useDuelSessionViewModel({
     onTimeout: actions.submitTimeoutAnswer,
   });
 
-  useEffect(() => {
-    if (duel.status === "stopped") {
-      router.push("/");
-    }
-  }, [duel.status, router]);
-
   const isRoundOver = !currentSessionWord;
-
-  const isChallenger = viewerRole === "challenger";
   const isPve = duel.duelMode === "pve";
 
   const eliminatedOptions = duel.eliminatedOptions || [];
@@ -173,11 +155,7 @@ export function useDuelSessionViewModel({
     myRole: viewerRole,
     theirRole,
   });
-  const { myName, theirName } = deriveScoreNames(
-    isChallenger,
-    challenger,
-    opponent,
-  );
+  const { myName, theirName } = deriveScoreNames(viewerRole, challenger, opponent);
 
   const handleConfirmAnswer = () => {
     if (!selectedAnswer) return;
@@ -191,15 +169,19 @@ export function useDuelSessionViewModel({
   ) => {
     if (phase !== "answering") return;
     if (canEliminateThis) {
-      void actions.eliminateOption(ans);
+      actions.eliminateOption(ans);
     } else if (!hasAnswered && !isLocked && !isEliminated) {
       setSelectedAnswer(ans, index);
     }
   };
 
   const handlePlayAudio = () => {
-    const activeWord = items[itemOrder[displayedIndex]];
-    actions.playWordAudio(activeWord);
+    const item = items[itemOrder[displayedIndex]];
+    if (item?.kind !== "word" || !item.answer) return;
+    void playTTS(`duel-answer-${item.answer}`, item.answer, {
+      storageId: item.ttsStorageId,
+      themeId: item.themeId,
+    });
   };
 
   return {
@@ -246,10 +228,8 @@ export function useDuelSessionViewModel({
       ...hints,
       eliminatedOptionsCount: eliminatedOptions.length,
       pool: {
-        usedHints: hintPool.usedHints,
-        usedCount: hintPool.usedCount,
-        totalCount: hintPool.totalCount,
-        currentQuestionHintFired: hintPool.currentQuestionHintFired,
+        usedHints: duel.hintPoolUsed,
+        currentQuestionHintFired: duel.currentQuestionHintFired,
       },
     },
     sabotage: {
@@ -268,21 +248,18 @@ export function useDuelSessionViewModel({
       livesTotal: duel.livesTotal,
     },
     actions: {
-      onPauseCountdown: actions.pauseCountdown,
-      onRequestUnpause: actions.requestUnpauseForControls,
-      onConfirmUnpause: actions.confirmUnpauseCountdown,
-      onSkipCountdown: actions.skipCountdown,
+      ...countdownActions,
       onPlayAudio: handlePlayAudio,
       onOptionClick: handleOptionClick,
       onConfirmAnswer: handleConfirmAnswer,
-      onRequestHint: () => void actions.requestHint(),
-      onAcceptHint: () => void actions.acceptHint(),
-      onFireHint: (hintType) => void hintPool.fireHint(hintType),
-      onSendSabotage: (effect) => void actions.sendSabotage(effect),
-      onExit: () => void actions.stopDuelAndGoHome(),
-      onBackToHome: actions.goHome,
+      onRequestHint: actions.requestHint,
+      onAcceptHint: actions.acceptHint,
+      onFireHint: actions.fireHint,
+      onSendSabotage: actions.sendSabotage,
+      onExit: exitDuel,
+      onBackToHome: () => router.push("/"),
     },
-    audio: { isPlaying: actions.isPlayingAudio },
+    audio: { isPlaying: isPlayingAudio },
   };
 }
 

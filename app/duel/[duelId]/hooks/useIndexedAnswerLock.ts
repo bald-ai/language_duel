@@ -6,7 +6,7 @@ import { useCallback, useRef, useState, type RefObject } from "react";
  * readers return the empty value (null / false) for any other index, so a stale
  * selection is discarded the moment the server advances to the next question.
  */
-export function useIndexedAnswerLock(currentIndexRef: RefObject<number | null>) {
+export function useIndexedAnswerLock(currentIndexRef: RefObject<number>) {
   const [selectedAnswerRaw, setSelectedAnswerRaw] = useState<string | null>(null);
   const selectedAnswerIndexRef = useRef<number | null>(null);
   const [isLockedRaw, setIsLockedRaw] = useState(false);

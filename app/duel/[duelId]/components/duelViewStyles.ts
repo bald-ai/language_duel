@@ -3,10 +3,6 @@ import type { ThemeColors } from "@/lib/appearance";
 import type { DifficultyPillData } from "./DuelView";
 
 /**
- * Static, appearance-keyed style objects for the duel view. Presentation config
- * lifted out of DuelView so the component file is orchestration, not styling.
- */
-/**
  * Vertical "eclipse" gradient for the duel card: nearly-solid at the top
  * (scoreboard / header) and bottom (action footer) so the chrome and buttons
  * read clearly, fading to see-through across the middle so the theme artwork
@@ -44,6 +40,9 @@ export function buildDuelViewStyles(colors: ThemeColors) {
     } as CSSProperties,
   };
 }
+
+export const relayFooterButtonClass =
+  "mt-5 w-full max-w-md rounded-xl px-6 sm:px-10 py-2.5 sm:py-3 font-bold text-base sm:text-lg shadow-2xl disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-95 border-b-4 hover:brightness-110";
 
 export function getConfirmButtonStyle(colors: ThemeColors, disabled: boolean): CSSProperties {
   return disabled

@@ -1,6 +1,5 @@
 "use client";
 
-import { memo } from "react";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { PVP_HINT_ELIMINATION_PICKS } from "@/lib/hintPool/constants";
 
@@ -15,16 +14,13 @@ interface HintSystemUIProps {
   eliminatedOptionsCount: number;
   onRequestHint: () => void;
   onAcceptHint: () => void;
-  // Optional custom button text (for duel)
-  requestHintText?: string;
-  acceptHintText?: string;
-  dataTestIdBase?: string;
+  dataTestIdBase: string;
 }
 
 /**
  * Hint system UI with request, accept, and provider states.
  */
-export const HintSystemUI = memo(function HintSystemUI({
+export function HintSystemUI({
   canRequestHint,
   iRequestedHint,
   theyRequestedHint,
@@ -35,8 +31,6 @@ export const HintSystemUI = memo(function HintSystemUI({
   eliminatedOptionsCount,
   onRequestHint,
   onAcceptHint,
-  requestHintText = "💡 Request Hint",
-  acceptHintText = "✓ Accept Hint Request",
   dataTestIdBase,
 }: HintSystemUIProps) {
   const colors = useAppearanceColors();
@@ -50,7 +44,7 @@ export const HintSystemUI = memo(function HintSystemUI({
           dataTestIdBase={dataTestIdBase}
           action="request"
         >
-          {requestHintText}
+          Begging for help!
         </HintAction>
       )}
 
@@ -67,7 +61,7 @@ export const HintSystemUI = memo(function HintSystemUI({
           dataTestIdBase={dataTestIdBase}
           action="accept"
         >
-          {acceptHintText}
+          Bafoon is begging
         </HintAction>
       )}
 
@@ -87,7 +81,7 @@ export const HintSystemUI = memo(function HintSystemUI({
       )}
     </div>
   );
-});
+}
 
 function HintAction({
   onClick,
@@ -96,7 +90,7 @@ function HintAction({
   children,
 }: {
   onClick: () => void;
-  dataTestIdBase?: string;
+  dataTestIdBase: string;
   action: "request" | "accept";
   children: React.ReactNode;
 }) {
@@ -114,7 +108,7 @@ function HintAction({
       onClick={onClick}
       className={`${hintButtonClass} ${action === "accept" ? "animate-bounce" : ""}`}
       style={hintButtonStyle}
-      data-testid={dataTestIdBase ? `${dataTestIdBase}-${action}` : undefined}
+      data-testid={`${dataTestIdBase}-${action}`}
     >
       {children}
     </button>

@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { MutableRefObject } from "react";
-import type { Id } from "@/convex/_generated/dataModel";
+import type { DuelPhase } from "@/lib/duel/phase";
 import {
   QUESTION_TIMER_SECONDS,
   TIMER_UPDATE_INTERVAL_MS,
@@ -10,9 +10,8 @@ import {
 import { clampTimerSeconds, getEffectiveQuestionStartTime } from "@/lib/duelTiming";
 
 interface UseDuelQuestionTimerArgs {
-  phase: "idle" | "answering" | "transition";
+  phase: DuelPhase;
   duelStatus: string;
-  duelId: Id<"duels">;
   questionStartTime?: number;
   questionTimerPausedAt?: number;
   currentItemIndex?: number;
@@ -22,10 +21,10 @@ interface UseDuelQuestionTimerArgs {
   onTimeout: (questionIndex: number) => Promise<void>;
 }
 
+/** Whole seconds left on a word question, or null while no question is being answered. */
 export function useDuelQuestionTimer({
   phase,
   duelStatus,
-  duelId,
   questionStartTime,
   questionTimerPausedAt,
   currentItemIndex,
@@ -34,18 +33,12 @@ export function useDuelQuestionTimer({
   hasTimedOutRef,
   onTimeout,
 }: UseDuelQuestionTimerArgs) {
-  const [questionTimer, setQuestionTimer] = useState<number | null>(null);
-  const timerIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
 
   useEffect(() => {
-    if (timerIntervalRef.current) {
-      clearInterval(timerIntervalRef.current);
-      timerIntervalRef.current = null;
-    }
-
     if (phase !== "answering" || duelStatus !== "active" || !questionStartTime) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- timer state is synchronized to duel phase/status boundaries.
-      setQuestionTimer(null);
+      setSecondsLeft(null);
       return;
     }
 
@@ -60,7 +53,8 @@ export function useDuelQuestionTimer({
         QUESTION_TIMER_SECONDS - elapsed,
         QUESTION_TIMER_SECONDS
       );
-      setQuestionTimer(remaining);
+      // Whole seconds: that is all the screen shows, so ticks in between render nothing.
+      setSecondsLeft(Math.ceil(remaining));
 
       if (remaining <= 0 && !hasTimedOutRef.current) {
         hasTimedOutRef.current = true;
@@ -72,18 +66,11 @@ export function useDuelQuestionTimer({
     };
 
     updateTimer();
-    timerIntervalRef.current = setInterval(updateTimer, TIMER_UPDATE_INTERVAL_MS);
-
-    return () => {
-      if (timerIntervalRef.current) {
-        clearInterval(timerIntervalRef.current);
-        timerIntervalRef.current = null;
-      }
-    };
+    const interval = setInterval(updateTimer, TIMER_UPDATE_INTERVAL_MS);
+    return () => clearInterval(interval);
   }, [
     phase,
     duelStatus,
-    duelId,
     questionStartTime,
     questionTimerPausedAt,
     currentItemIndex,
@@ -93,5 +80,5 @@ export function useDuelQuestionTimer({
     onTimeout,
   ]);
 
-  return questionTimer;
+  return secondsLeft;
 }

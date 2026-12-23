@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isExpectedDuelRaceError } from "@/app/duel/[duelId]/hooks/useDuelRaceErrors";
+import { isExpectedDuelRaceError } from "@/app/duel/[duelId]/hooks/duelErrors";
 
 describe("isExpectedDuelRaceError", () => {
   it("recognizes coded race errors", () => {

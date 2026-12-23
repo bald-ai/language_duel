@@ -1,6 +1,7 @@
 "use client";
 
 import type { ThemeColors } from "@/lib/appearance";
+import type { DuelPhase } from "@/lib/duel/phase";
 import type { HintReveal } from "@/lib/hintPool/types";
 import type { DifficultyPillData } from "./DuelView";
 import { buildDuelViewStyles, getDifficultyPillStyle } from "./duelViewStyles";
@@ -12,7 +13,7 @@ interface DuelRoundHeaderProps {
   sourceThemeName?: string | null;
   difficulty: DifficultyPillData;
   hintReveal?: HintReveal;
-  phase: "idle" | "answering" | "transition";
+  phase: DuelPhase;
   colors: ThemeColors;
 }
 
@@ -41,7 +42,7 @@ export function DuelRoundHeader({
             className="inline-block px-3 py-1 rounded-full border text-sm font-medium"
             style={getDifficultyPillStyle(colors, difficulty.level)}
           >
-            {difficulty.level.toUpperCase()} (+{difficulty.points === 1 ? "1" : difficulty.points} pts)
+            {difficulty.level.toUpperCase()} (+{difficulty.points} pts)
           </span>
         </div>
       </div>

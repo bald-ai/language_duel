@@ -141,9 +141,7 @@ describe("Tag Team view and shared clock", () => {
       lastWrongTileIndex: 3,
       secondsLeft: TBT_QUESTION_TIMEOUT_SECONDS,
       locked: false,
-      showTimer: true,
       showActions: false,
-      confirmDisabled: true,
     });
     expect(state.scores).toHaveBeenCalledWith({
       myName: "Alice",

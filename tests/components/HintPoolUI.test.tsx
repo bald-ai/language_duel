@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { HintPoolUI } from "@/app/duel/[duelId]/components/HintPoolUI";
+import { HintPoolUI, SENTENCE_HINT_BUTTONS, WORD_HINT_BUTTONS } from "@/app/duel/[duelId]/components/HintPoolUI";
 import type { HintType } from "@/lib/hintPool/types";
 
 describe("HintPoolUI", () => {
@@ -9,9 +9,8 @@ describe("HintPoolUI", () => {
     const onFireHint = vi.fn();
     render(
       <HintPoolUI
+        buttons={WORD_HINT_BUTTONS}
         usedHints={[]}
-        usedCount={0}
-        totalCount={4}
         currentQuestionHintFired={false}
         onFireHint={onFireHint}
       />
@@ -25,9 +24,8 @@ describe("HintPoolUI", () => {
   it("labels the time hint with its full effective bonus", () => {
     render(
       <HintPoolUI
+        buttons={WORD_HINT_BUTTONS}
         usedHints={[]}
-        usedCount={0}
-        totalCount={4}
         currentQuestionHintFired={false}
         onFireHint={vi.fn()}
       />
@@ -40,9 +38,8 @@ describe("HintPoolUI", () => {
     const onFireHint = vi.fn();
     render(
       <HintPoolUI
+        buttons={WORD_HINT_BUTTONS}
         usedHints={["fifty_fifty"]}
-        usedCount={1}
-        totalCount={4}
         currentQuestionHintFired
         onFireHint={onFireHint}
       />
@@ -66,16 +63,14 @@ describe("HintPoolUI", () => {
       return (
         <>
           <HintPoolUI
+            buttons={WORD_HINT_BUTTONS}
             usedHints={usedHints}
-            usedCount={usedHints.length}
-            totalCount={4}
             currentQuestionHintFired={currentQuestionHintFired}
             onFireHint={fireHint}
           />
           <HintPoolUI
+            buttons={WORD_HINT_BUTTONS}
             usedHints={usedHints}
-            usedCount={usedHints.length}
-            totalCount={4}
             currentQuestionHintFired={currentQuestionHintFired}
             onFireHint={fireHint}
           />
@@ -93,5 +88,15 @@ describe("HintPoolUI", () => {
     expect(screen.getAllByTestId("duel-hint-fifty-fifty")[1]).toBeDisabled();
     expect(screen.getAllByTestId("duel-hint-anagram")[0]).toBeDisabled();
     expect(screen.getAllByTestId("duel-hint-anagram")[1]).toBeDisabled();
+  });
+
+  it("offers the sentence hints from their own pool", () => {
+    const onFireHint = vi.fn();
+    render(<HintPoolUI buttons={SENTENCE_HINT_BUTTONS} usedHints={["freeze_time"]} currentQuestionHintFired={false} onFireHint={onFireHint} />);
+
+    expect(screen.getByText("1/3")).toBeInTheDocument();
+    for (const button of screen.getAllByRole("button")) fireEvent.click(button);
+    expect(screen.getByTitle("Freeze (+30s)")).toBeDisabled();
+    expect(onFireHint.mock.calls).toEqual([["remove_distractor"], ["reveal_tiles"]]);
   });
 });

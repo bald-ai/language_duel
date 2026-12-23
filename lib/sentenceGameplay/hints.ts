@@ -32,7 +32,6 @@ export const SENTENCE_HINT_FREEZE_EXTRA_SECONDS = 20;
 // reveal_tiles marks at most this many slots (clamped to tokenCount − 1 so a
 // short sentence is never fully solved). Decision Q9 allows any slot, incl. 1.
 export const SENTENCE_HINT_REVEAL_COUNT = 2;
-export const SENTENCE_HINT_POOL_SIZE = SENTENCE_HINT_TYPES.length; // 3
 
 /**
  * A revealed slot. Keyed by POSITION (slot), not a single tile: repeated words

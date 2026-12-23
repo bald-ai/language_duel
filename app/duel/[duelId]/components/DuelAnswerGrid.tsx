@@ -20,7 +20,6 @@ import { AnswerOptionButton, computeOptionState, type OptionContext } from "./An
 
 interface DuelAnswerGridProps {
   answers: string[];
-  /** Base option context; the per-option `answer` is filled in per button. */
   optionContext: OptionContext;
   activeSabotage: SabotageEffect | null;
   onOptionClick: (answer: string, canEliminateThis: boolean, isEliminated: boolean) => void;
@@ -62,7 +61,7 @@ export function DuelAnswerGrid({
   });
 
   const renderOption = (ans: string, i: number, flyStyle?: CSSProperties) => {
-    const state = computeOptionState(ans, { ...optionContext, answer: ans });
+    const state = computeOptionState(ans, optionContext);
     const cleanAns = stripIrr(ans);
     const displayText =
       !flyStyle && activeSabotage === "reverse"
@@ -72,7 +71,6 @@ export function DuelAnswerGrid({
     return (
       <AnswerOptionButton
         key={i}
-        answer={ans}
         displayText={displayText}
         state={state}
         onClick={() => onOptionClick(ans, state.canEliminateThis, state.isEliminated)}

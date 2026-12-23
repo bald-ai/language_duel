@@ -3,7 +3,6 @@ import { computeOptionState, type OptionContext } from "@/app/duel/[duelId]/comp
 
 function optionContext(overrides: Partial<OptionContext> = {}): OptionContext {
   return {
-    answer: "perro",
     selectedAnswer: null,
     correctAnswer: null,
     hasNoneOption: null,

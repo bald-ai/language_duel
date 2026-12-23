@@ -1,10 +1,11 @@
 "use client";
 
 import type { ThemeColors } from "@/lib/appearance";
+import type { DuelPhase } from "@/lib/duel/phase";
 import type { DuelMode } from "@/lib/duelMode";
 import { FinalResultsPanel } from "@/app/game/components/duel/FinalResultsPanel";
 import { HintSystemUI } from "@/app/game/components/duel/HintSystemUI";
-import { HintPoolUI } from "./HintPoolUI";
+import { HintPoolUI, WORD_HINT_BUTTONS } from "./HintPoolUI";
 import { SabotageSystemUI } from "./SabotageSystemUI";
 import { buildDuelViewStyles, getConfirmButtonStyle } from "./duelViewStyles";
 import type { DuelViewProps } from "./DuelView";
@@ -12,7 +13,7 @@ import type { DuelViewProps } from "./DuelView";
 interface DuelFooterProps {
   status: string;
   duelMode: DuelMode;
-  phase: "idle" | "answering" | "transition";
+  phase: DuelPhase;
   isRoundOver: boolean;
   answers: DuelViewProps["answers"];
   hints: DuelViewProps["hints"];
@@ -53,16 +54,16 @@ export function DuelFooter({
         <DuelConfirmButton answers={answers} onConfirm={actions.onConfirmAnswer} colors={colors} />
       )}
 
-      <DuelRoundTools
-        status={status}
-        duelMode={duelMode}
-        phase={phase}
-        isRoundOver={isRoundOver}
-        answers={answers}
-        hints={hints}
-        sabotage={sabotage}
-        actions={actions}
-      />
+      {isAnsweringRound && (
+        <DuelRoundTools
+          status={status}
+          duelMode={duelMode}
+          answers={answers}
+          hints={hints}
+          sabotage={sabotage}
+          actions={actions}
+        />
+      )}
 
       {/* Waiting message */}
       {answers.hasAnswered && isAnsweringRound && !hints.theyRequestedHint && (
@@ -94,57 +95,46 @@ export function DuelFooter({
 }
 
 function DuelRoundTools({
-  status, duelMode, phase, isRoundOver, answers, hints, sabotage, actions,
-}: Pick<DuelFooterProps, "status" | "duelMode" | "phase" | "isRoundOver" | "answers" | "hints" | "sabotage" | "actions">) {
-  const isPve = duelMode === "pve";
-  const isAnsweringRound = phase === "answering" && !isRoundOver;
+  status, duelMode, answers, hints, sabotage, actions,
+}: Pick<DuelFooterProps, "status" | "duelMode" | "answers" | "hints" | "sabotage" | "actions">) {
+  if (duelMode === "pve") {
+    return (
+      <HintPoolUI
+        buttons={WORD_HINT_BUTTONS}
+        usedHints={hints.pool.usedHints}
+        currentQuestionHintFired={hints.pool.currentQuestionHintFired}
+        onFireHint={actions.onFireHint}
+      />
+    );
+  }
 
   return (
     <>
-      {/* Cooperative-hint request UI (PvP only) */}
-      {!isPve && isAnsweringRound && (
-        <HintSystemUI
-          canRequestHint={hints.canRequestHint}
-          iRequestedHint={hints.iRequestedHint}
-          theyRequestedHint={hints.theyRequestedHint}
-          hintAccepted={hints.hintAccepted}
-          canAcceptHint={hints.canAcceptHint}
-          isHintProvider={hints.isHintProvider}
-          hasAnswered={answers.hasAnswered}
-          eliminatedOptionsCount={hints.eliminatedOptionsCount}
-          onRequestHint={actions.onRequestHint}
-          onAcceptHint={actions.onAcceptHint}
-          requestHintText="Begging for help!"
-          acceptHintText="Bafoon is begging"
-          dataTestIdBase="duel-hint"
-        />
-      )}
-
-      {isPve ? (
-        isAnsweringRound ? (
-          <HintPoolUI
-            usedHints={hints.pool.usedHints}
-            usedCount={hints.pool.usedCount}
-            totalCount={hints.pool.totalCount}
-            currentQuestionHintFired={hints.pool.currentQuestionHintFired}
-            onFireHint={actions.onFireHint}
-          />
-        ) : null
-      ) : (
+      <HintSystemUI
+        canRequestHint={hints.canRequestHint}
+        iRequestedHint={hints.iRequestedHint}
+        theyRequestedHint={hints.theyRequestedHint}
+        hintAccepted={hints.hintAccepted}
+        canAcceptHint={hints.canAcceptHint}
+        isHintProvider={hints.isHintProvider}
+        hasAnswered={answers.hasAnswered}
+        eliminatedOptionsCount={hints.eliminatedOptionsCount}
+        onRequestHint={actions.onRequestHint}
+        onAcceptHint={actions.onAcceptHint}
+        dataTestIdBase="duel-hint"
+      />
+      {status === "active" && (
         <SabotageSystemUI
-          status={status}
-          phase={phase}
-          isRoundOver={isRoundOver}
           sabotagesRemaining={sabotage.sabotagesRemaining}
-          isLocked={answers.isLocked}
-          hasAnswered={answers.hasAnswered}
-          hasSentSabotageThisQuestion={sabotage.hasSentSabotageThisQuestion}
-          opponentHasAnswered={answers.opponentHasAnswered}
+          disabled={
+            (answers.isLocked && !answers.hasAnswered) ||
+            answers.opponentHasAnswered ||
+            sabotage.hasSentSabotageThisQuestion
+          }
           onSendSabotage={actions.onSendSabotage}
           dataTestIdBase="duel-sabotage"
         />
       )}
-
     </>
   );
 }

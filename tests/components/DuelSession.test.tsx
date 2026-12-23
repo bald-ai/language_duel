@@ -684,6 +684,21 @@ describe("DuelSession", () => {
     expect(screen.getByTestId("cross-kind-transition-final-pause")).toBeInTheDocument();
   });
 
+  it("reports the whole play time when a duel ends on a sentence", async () => {
+    vi.useFakeTimers();
+    const round = { sessionItems: [sentenceItem()], itemOrder: [0], questionStartTime: Date.now() };
+    const session = (overrides: Partial<Doc<"duels">>, answerRevealedToViewer: boolean) => (
+      <DuelSession duel={createDuel({ ...round, ...overrides, duelQuestions: [sentenceQuestion({ answerRevealedToViewer })] })} challenger={challenger} opponent={opponent} viewerRole="challenger" />
+    );
+    const { rerender } = render(session({}, false));
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    rerender(session({ status: "completed" }, true));
+    fireEvent.click(screen.getByTestId("cross-kind-transition-final-skip"));
+
+    expect(getDuelViewProps().status).toBe("completed");
+    expect(getDuelViewProps().round.duelDuration).toBe(30);
+  });
+
   it("treats hidden safe DTO answers as unrevealed before the viewer answers", async () => {
     render(
       <DuelSession

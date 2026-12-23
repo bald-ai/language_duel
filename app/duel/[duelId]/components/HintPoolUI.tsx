@@ -1,60 +1,46 @@
 "use client";
 
-import { memo } from "react";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import type { HintType } from "@/lib/hintPool/types";
+import type { SentenceHintType } from "@/lib/sentenceGameplay/hints";
 
-const HINT_BUTTONS: Array<{
-  type: HintType;
+interface HintButton<T extends string> {
+  type: T;
+  /** Shown to the player, so time hints name their full effective bonus. */
   label: string;
   emoji: string;
   testId: string;
-}> = [
-  {
-    type: "fifty_fifty",
-    label: "50/50",
-    emoji: "✂️",
-    testId: "duel-hint-fifty-fifty",
-  },
-  {
-    // Label is the user-facing total. The code is correct as +10
-    // (HINT_PLUS_TEN_BONUS_SECONDS) plus the universal +5
-    // (HINT_UNIVERSAL_TIMER_BONUS_SECONDS) every hint grants = 15s. The
-    // "plus_ten" type/testid name the base bonus, not the displayed total.
-    type: "plus_ten_seconds",
-    label: "+15 Seconds",
-    emoji: "⏰",
-    testId: "duel-hint-plus-ten",
-  },
-  {
-    type: "anagram",
-    label: "Anagram",
-    emoji: "🔀",
-    testId: "duel-hint-anagram",
-  },
-  {
-    type: "letter_count",
-    label: "Letter Count",
-    emoji: "🔢",
-    testId: "duel-hint-letter-count",
-  },
-];
-
-interface HintPoolUIProps {
-  usedHints: HintType[];
-  usedCount: number;
-  totalCount: number;
-  currentQuestionHintFired: boolean;
-  onFireHint: (type: HintType) => void;
 }
 
-export const HintPoolUI = memo(function HintPoolUI({
+export const WORD_HINT_BUTTONS: ReadonlyArray<HintButton<HintType>> = [
+  { type: "fifty_fifty", label: "50/50", emoji: "✂️", testId: "duel-hint-fifty-fifty" },
+  // +10 from the hint itself plus the +5 every word hint grants.
+  { type: "plus_ten_seconds", label: "+15 Seconds", emoji: "⏰", testId: "duel-hint-plus-ten" },
+  { type: "anagram", label: "Anagram", emoji: "🔀", testId: "duel-hint-anagram" },
+  { type: "letter_count", label: "Letter Count", emoji: "🔢", testId: "duel-hint-letter-count" },
+];
+
+export const SENTENCE_HINT_BUTTONS: ReadonlyArray<HintButton<SentenceHintType>> = [
+  // +20 from the freeze itself plus the +10 every sentence hint grants.
+  { type: "freeze_time", label: "Freeze (+30s)", emoji: "⏱️", testId: "sentence-hint-freeze-time" },
+  { type: "remove_distractor", label: "Remove distractors", emoji: "✂️", testId: "sentence-hint-remove-distractor" },
+  { type: "reveal_tiles", label: "Reveal 2 tiles", emoji: "✨", testId: "sentence-hint-reveal-tiles" },
+];
+
+interface HintPoolUIProps<T extends string> {
+  buttons: ReadonlyArray<HintButton<T>>;
+  usedHints: T[];
+  currentQuestionHintFired: boolean;
+  onFireHint: (type: T) => void;
+}
+
+/** The PvE pool both players share: each hint once per duel, at most one per question. */
+export function HintPoolUI<T extends string>({
+  buttons,
   usedHints,
-  usedCount,
-  totalCount,
   currentQuestionHintFired,
   onFireHint,
-}: HintPoolUIProps) {
+}: HintPoolUIProps<T>) {
   const colors = useAppearanceColors();
   const containerStyle = {
     borderColor: colors.primary.dark,
@@ -78,8 +64,8 @@ export const HintPoolUI = memo(function HintPoolUI({
         style={{ color: colors.text.DEFAULT }}
       >
         Hint pool{" "}
-        <span className="tabular-nums" style={{ color: colors.text.DEFAULT }}>
-          {usedCount}/{totalCount}
+        <span className="tabular-nums">
+          {usedHints.length}/{buttons.length}
         </span>
       </div>
 
@@ -87,11 +73,8 @@ export const HintPoolUI = memo(function HintPoolUI({
         className="flex items-center justify-center gap-2 px-3 py-2 rounded-2xl border backdrop-blur-md shadow-xl"
         style={containerStyle}
       >
-        {HINT_BUTTONS.map((hint) => {
-          const disabled =
-            usedHints.includes(hint.type) ||
-            currentQuestionHintFired ||
-            usedCount >= totalCount;
+        {buttons.map((hint) => {
+          const disabled = currentQuestionHintFired || usedHints.includes(hint.type);
 
           return (
             <button
@@ -115,4 +98,4 @@ export const HintPoolUI = memo(function HintPoolUI({
       </div>
     </div>
   );
-});
+}

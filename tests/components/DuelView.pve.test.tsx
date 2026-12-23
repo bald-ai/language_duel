@@ -69,8 +69,6 @@ function baseProps(overrides: DuelViewOverrides = {}): DuelViewProps {
       eliminatedOptionsCount: 0,
       pool: {
         usedHints: [],
-        usedCount: 0,
-        totalCount: 4,
         currentQuestionHintFired: false,
       },
     },
@@ -87,10 +85,10 @@ function baseProps(overrides: DuelViewOverrides = {}): DuelViewProps {
       theirScore: 0,
     },
     actions: {
-      onPauseCountdown: vi.fn(),
+      onPause: vi.fn(),
       onRequestUnpause: vi.fn(),
       onConfirmUnpause: vi.fn(),
-      onSkipCountdown: vi.fn(),
+      onSkip: vi.fn(),
       onPlayAudio: vi.fn(),
       onOptionClick: vi.fn(),
       onConfirmAnswer: vi.fn(),
@@ -253,8 +251,8 @@ describe("DuelView answer disclosure and controls", () => {
     expect(screen.getByTestId("duel-listen")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("duel-countdown-pause"));
     fireEvent.click(screen.getByTestId("duel-countdown-skip"));
-    expect(props.actions.onPauseCountdown).toHaveBeenCalledOnce();
-    expect(props.actions.onSkipCountdown).toHaveBeenCalledOnce();
+    expect(props.actions.onPause).toHaveBeenCalledOnce();
+    expect(props.actions.onSkip).toHaveBeenCalledOnce();
     view.rerender(<DuelView {...props} countdown={{ ...props.countdown, pausedBy: "challenger" }} />);
     fireEvent.click(screen.getByTestId("duel-countdown-unpause"));
     expect(props.actions.onRequestUnpause).toHaveBeenCalledOnce();
@@ -273,12 +271,6 @@ describe("DuelView answer disclosure and controls", () => {
   it("hides the answer area when no live or frozen question remains", () => {
     render(<DuelView {...baseProps({ isRoundOver: true, answers: { hasAnswered: true } })} />);
     expect(screen.queryByTestId("duel-answer-0")).toBeNull();
-    expect(screen.queryByTestId("duel-listen")).toBeNull();
-  });
-
-  it("shows frozen feedback but waits for transition before revealing its audio", () => {
-    render(<DuelView {...baseProps({ phase: "idle", round: { frozenData: frozenRound } })} />);
-    expect((screen.getByTestId("duel-answer-0") as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByTestId("duel-listen")).toBeNull();
   });
 

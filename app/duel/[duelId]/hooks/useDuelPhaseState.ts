@@ -3,18 +3,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Doc } from "@/convex/_generated/dataModel";
 import { TRANSITION_COUNTDOWN_SECONDS } from "@/lib/duelConstants";
+import type { DuelPhase } from "@/lib/duel/wordAnswerDisclosure";
 import { useDuelCountdown } from "./useDuelCountdown";
 import { useDuelTypeReveal } from "./useDuelTypeReveal";
 import { useIndexedAnswerLock } from "./useIndexedAnswerLock";
 import { buildFrozenData } from "./duelViewModelHelpers";
 import type { FrozenData } from "../components/DuelView";
 
-export type DuelPhase = "idle" | "answering" | "transition";
-
 export type DuelPhaseStateArgs = {
   duel: Doc<"duels">;
   index: number;
   theirLastAnswer: string | null | undefined;
+  /** When the viewer opened the duel; the total play time counts from here. */
+  startedAt: number;
 };
 
 export type DuelPhaseState = {
@@ -43,14 +44,14 @@ export function useDuelPhaseState({
   duel,
   index,
   theirLastAnswer,
+  startedAt,
 }: DuelPhaseStateArgs): DuelPhaseState {
-  const [phase, setPhase] = useState<DuelPhase>("idle");
+  const [phase, setPhase] = useState<DuelPhase>("answering");
   const [frozenData, setFrozenData] = useState<FrozenData | null>(null);
   const [duelDuration, setDuelDuration] = useState(0);
 
   const hasTimedOutRef = useRef(false);
-  const duelStartTimeRef = useRef<number | null>(null);
-  const activeQuestionIndexRef = useRef<number | null>(null);
+  const activeQuestionIndexRef = useRef(duel.currentItemIndex);
   const lockedAnswerRef = useRef<string | null>(null);
 
   const {
@@ -115,17 +116,10 @@ export function useDuelPhaseState({
   }, [duel, items.length, setCountdown, setIsLocked, setSelectedAnswer, theirLastAnswer]);
 
   useEffect(() => {
-    if (!items.length) return;
-
-    if (activeQuestionIndexRef.current === null) {
-      activeQuestionIndexRef.current = currentItemIndex;
-      setPhase("answering");
-      return;
-    }
-
     if (activeQuestionIndexRef.current === currentItemIndex) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the server advancing the duel is the event we are syncing to.
     transitionToQuestion(currentItemIndex, activeQuestionIndexRef.current);
-  }, [currentItemIndex, items.length, transitionToQuestion]);
+  }, [currentItemIndex, transitionToQuestion]);
 
   useEffect(() => {
     const eliminated = duel.eliminatedOptions || [];
@@ -134,28 +128,12 @@ export function useDuelPhaseState({
     }
   }, [duel.eliminatedOptions, selectedAnswer, setSelectedAnswer]);
 
-  // Single phase-edge detector for the feature: the first transition into the
-  // "answering" phase both clears the timeout guard and stamps the duel start
-  // time used to report the total play duration when the duel completes.
-  const prevPhaseRef = useRef<DuelPhase | null>(null);
   useEffect(() => {
-    const wasNotAnswering = prevPhaseRef.current !== "answering";
-    const isNowAnswering = phase === "answering";
-    prevPhaseRef.current = phase;
-
-    if (wasNotAnswering && isNowAnswering) {
-      hasTimedOutRef.current = false;
-      if (duelStartTimeRef.current === null) {
-        duelStartTimeRef.current = Date.now();
-      }
+    if (duel.status === "completed") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the duration is read once, when the server completes the duel.
+      setDuelDuration(Math.floor((Date.now() - startedAt) / 1000));
     }
-  }, [phase]);
-
-  useEffect(() => {
-    if (duel.status === "completed" && duelStartTimeRef.current !== null) {
-      setDuelDuration(Math.floor((Date.now() - duelStartTimeRef.current) / 1000));
-    }
-  }, [duel.status]);
+  }, [duel.status, startedAt]);
 
   return {
     phase,

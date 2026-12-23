@@ -1,25 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { SabotageEffect } from "@/lib/sabotage/types";
+import type { DuelPhase } from "@/lib/duel/phase";
+import type { SabotageEffect, SabotagePhase, SabotageState } from "@/lib/sabotage/types";
 import {
   getSabotagePhaseSchedule,
-  shouldClearSabotageForQuestionPhase,
-  shouldClearSabotageOnLock,
-  type DuelQuestionPhase,
-  type SabotagePhase,
+  isPersistentSabotageEffect,
 } from "@/lib/sabotage/effectPhases";
 
-export type { SabotagePhase } from "@/lib/sabotage/effectPhases";
-
-interface SabotageData {
-  effect: SabotageEffect;
-  timestamp: number;
-}
-
 interface UseSabotageEffectParams {
-  mySabotage: SabotageData | undefined;
-  phase: DuelQuestionPhase;
+  mySabotage: SabotageState | undefined;
+  phase: DuelPhase;
   isLocked: boolean;
 }
 
@@ -85,12 +76,12 @@ export function useSabotageEffect({
   }, [clearTimers, mySabotage, scheduleTimer]);
 
   useEffect(() => {
-    if (!isLocked || !shouldClearSabotageOnLock(activeSabotage)) return;
+    if (!isLocked || !activeSabotage || isPersistentSabotageEffect(activeSabotage)) return;
     scheduleTimer(clearActiveSabotage, 0);
   }, [activeSabotage, clearActiveSabotage, isLocked, scheduleTimer]);
 
   useEffect(() => {
-    if (!shouldClearSabotageForQuestionPhase(phase)) return;
+    if (phase !== "transition") return;
     scheduleTimer(clearActiveSabotage, 0);
   }, [clearActiveSabotage, phase, scheduleTimer]);
 

@@ -10,17 +10,17 @@ import {
   TIMER_DANGER_THRESHOLD,
   TIMER_WARNING_THRESHOLD,
 } from "@/lib/duelConstants";
-import type { SabotageEffect } from "@/lib/sabotage/types";
+import type { DuelPhase } from "@/lib/duel/phase";
+import type { DuelRole } from "@/lib/duelRole";
+import type { SabotageEffect, SabotagePhase } from "@/lib/sabotage/types";
 import { SabotageRenderer } from "@/app/game/sabotage/SabotageRenderer";
 import { CountdownControls } from "@/app/game/components/duel/CountdownControls";
-import { Scoreboard } from "@/app/game/components/duel/Scoreboard";
-import { type OptionContext } from "./AnswerOptionButton";
+import type { OptionContext } from "./AnswerOptionButton";
 import { DuelAnswerGrid } from "./DuelAnswerGrid";
 import { DuelFooter } from "./DuelFooter";
 import { DuelRoundHeader } from "./DuelRoundHeader";
-import { buildDuelViewStyles } from "./duelViewStyles";
+import { DuelShell } from "./DuelShell";
 import { getListenButtonStyle } from "@/lib/sentenceGameplay/listenButton";
-import type { SabotagePhase } from "../hooks/useSabotageEffect";
 import type { BossType } from "@/lib/limitedLives";
 import type { DuelMode } from "@/lib/duelMode";
 import type { HintReveal, HintType } from "@/lib/hintPool/types";
@@ -44,7 +44,7 @@ export interface FrozenData {
 export interface DuelViewProps {
   status: string;
   duelMode: DuelMode;
-  phase: "idle" | "answering" | "transition";
+  phase: DuelPhase;
   /** True when there is no current word to play (waiting on the duel to complete). */
   isRoundOver: boolean;
   round: {
@@ -58,6 +58,7 @@ export interface DuelViewProps {
     hintReveal?: HintReveal;
   };
   timer: {
+    /** Whole seconds, or null while no question is running. */
     questionTimer: number | null;
     questionTimerPausedAt?: number | null;
   };
@@ -66,7 +67,7 @@ export interface DuelViewProps {
     pausedBy?: string;
     unpauseRequestedBy?: string;
     skipRequestedBy: string[];
-    userRole: "challenger" | "opponent";
+    userRole: DuelRole;
   };
   answers: {
     shuffledAnswers: string[];
@@ -93,8 +94,6 @@ export interface DuelViewProps {
     eliminatedOptionsCount: number;
     pool: {
       usedHints: HintType[];
-      usedCount: number;
-      totalCount: number;
       currentQuestionHintFired: boolean;
     };
   };
@@ -114,10 +113,10 @@ export interface DuelViewProps {
     livesTotal?: number;
   };
   actions: {
-    onPauseCountdown: () => void;
+    onPause: () => void;
     onRequestUnpause: () => void;
     onConfirmUnpause: () => void;
-    onSkipCountdown: () => void;
+    onSkip: () => void;
     onPlayAudio: () => void;
     onOptionClick: (
       answer: string,
@@ -153,49 +152,18 @@ export function DuelView({
   audio,
 }: DuelViewProps) {
   const colors = useAppearanceColors();
-  const styles = buildDuelViewStyles(colors);
 
   return (
-    <main
-      className="min-h-dvh md:flex md:items-center md:justify-center md:p-6 lg:p-8"
-      style={{ color: colors.text.DEFAULT }}
+    <DuelShell
+      myName={score.myName}
+      theirName={score.theirName}
+      myScore={score.myScore}
+      theirScore={score.theirScore}
+      livesRemaining={score.livesRemaining}
+      onExit={status === "completed" ? undefined : actions.onExit}
+      dataTestIdExit="duel-exit"
+      overlay={<SabotageRenderer effect={sabotage.activeSabotage} phase={sabotage.sabotagePhase} />}
     >
-      <SabotageRenderer
-        effect={sabotage.activeSabotage}
-        phase={sabotage.sabotagePhase}
-      />
-
-      {/* Game Container - full screen on mobile, centered card on desktop */}
-      <div
-        className="w-full md:max-w-md lg:max-w-lg md:rounded-2xl md:border md:shadow-2xl flex flex-col min-h-dvh md:min-h-0 md:h-[85vh] md:max-h-[800px] backdrop-blur-xl"
-        style={styles.gameContainer}
-      >
-        {/* Header: Scoreboard + Exit */}
-        <header
-          className="flex-shrink-0 flex items-center justify-between p-3 md:p-4 pt-[max(0.75rem,var(--sat))] md:pt-4 border-b"
-          style={styles.subtleBorder}
-        >
-          <Scoreboard
-            myName={score.myName}
-            theirName={score.theirName}
-            myScore={score.myScore}
-            theirScore={score.theirScore}
-            livesRemaining={score.livesRemaining}
-          />
-
-          {status !== "completed" && (
-            <button
-              onClick={actions.onExit}
-              className="font-bold py-2 px-5 rounded-lg text-base flex-shrink-0 transition hover:brightness-110"
-              style={styles.exitButton}
-              data-testid="duel-exit"
-            >
-              Exit Duel
-            </button>
-          )}
-        </header>
-
-        {/* Main game content - scrollable middle section */}
         <div className="flex-1 flex flex-col items-center justify-center px-4 py-4 overflow-y-auto">
           <DuelRoundHeader
             itemCount={round.itemCount}
@@ -252,8 +220,7 @@ export function DuelView({
           duelDuration={round.duelDuration}
           colors={colors}
         />
-      </div>
-    </main>
+    </DuelShell>
   );
 }
 
@@ -294,7 +261,6 @@ function WordDuelAnswerArea({
   );
 
   const optionContext: OptionContext = {
-    answer: "",
     selectedAnswer: answers.selectedAnswer,
     correctAnswer: answers.correctAnswer,
     hasNoneOption: answers.hasNoneOption,
@@ -377,7 +343,7 @@ function WordDuelTimer({
         className={`text-4xl font-bold tabular-nums ${timerIsDanger ? "animate-pulse" : ""}`}
         style={{ color: timerColor }}
       >
-        {Math.max(0, Math.ceil(timer.questionTimer - 1))}
+        {Math.max(0, timer.questionTimer - 1)}
       </span>
       <span className="text-xs" style={{ color: colors.text.muted }}>
         sec
@@ -411,11 +377,11 @@ function WordDuelTiming({
           countdownPausedBy={countdown.pausedBy}
           countdownUnpauseRequestedBy={countdown.unpauseRequestedBy}
           userRole={countdown.userRole}
-          onPause={actions.onPauseCountdown}
+          onPause={actions.onPause}
           onRequestUnpause={actions.onRequestUnpause}
           onConfirmUnpause={actions.onConfirmUnpause}
           countdownSkipRequestedBy={countdown.skipRequestedBy}
-          onSkip={actions.onSkipCountdown}
+          onSkip={actions.onSkip}
           dataTestIdBase="duel-countdown"
         />
       )}

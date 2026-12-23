@@ -3,12 +3,9 @@
 import { NONE_OF_ABOVE } from "@/lib/answerShuffle";
 
 import { cssVarColors as colors } from "@/app/components/themeCssVars";
-/**
- * Context needed to compute option state for an answer button.
- */
+
+/** What every option in a round shares when its state is computed. */
 export interface OptionContext {
-  /** The answer text for this option */
-  answer: string;
   /** Currently selected answer (if any), already resolved to the displayed question */
   selectedAnswer: string | null;
   /** The correct answer for this question, once the backend has revealed it */
@@ -158,8 +155,6 @@ export function computeOptionState(
  * Props for the AnswerOptionButton component.
  */
 export interface AnswerOptionButtonProps {
-  /** The original answer text */
-  answer: string;
   /** Displayed text (may be reversed for sabotage) */
   displayText: string;
   /** Computed option state */
