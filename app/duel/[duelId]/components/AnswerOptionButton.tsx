@@ -2,7 +2,7 @@
 
 import { NONE_OF_ABOVE } from "@/lib/answerShuffle";
 
-import { cssVarColors as colors } from "@/app/components/themeCssVars";
+import { cssVarColors as colors, fadeColor } from "@/app/components/themeCssVars";
 
 /** What every option in a round shares when its state is computed. */
 export interface OptionContext {
@@ -46,22 +46,22 @@ const OPTION_TONE_STYLES: Record<OptionTone, React.CSSProperties> = {
   },
   eliminable: {
     borderColor: colors.status.warning.DEFAULT,
-    backgroundColor: `${colors.status.warning.DEFAULT}26`,
+    backgroundColor: fadeColor(colors.status.warning.DEFAULT, 15),
     color: colors.status.warning.dark,
   },
   pickedCorrect: {
     borderColor: colors.status.success.DEFAULT,
-    backgroundColor: `${colors.status.success.DEFAULT}26`,
+    backgroundColor: fadeColor(colors.status.success.DEFAULT, 15),
     color: colors.status.success.dark,
   },
   pickedWrong: {
     borderColor: colors.status.danger.DEFAULT,
-    backgroundColor: `${colors.status.danger.DEFAULT}26`,
+    backgroundColor: fadeColor(colors.status.danger.DEFAULT, 15),
     color: colors.status.danger.dark,
   },
   revealedCorrect: {
     borderColor: colors.status.success.DEFAULT,
-    backgroundColor: `${colors.status.success.DEFAULT}1A`,
+    backgroundColor: fadeColor(colors.status.success.DEFAULT, 10),
     color: colors.status.success.dark,
   },
   revealedOther: {
@@ -71,7 +71,7 @@ const OPTION_TONE_STYLES: Record<OptionTone, React.CSSProperties> = {
   },
   selected: {
     borderColor: colors.secondary.DEFAULT,
-    backgroundColor: `${colors.secondary.DEFAULT}26`,
+    backgroundColor: fadeColor(colors.secondary.DEFAULT, 15),
     color: colors.secondary.dark,
   },
   idle: {

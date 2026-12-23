@@ -2,7 +2,7 @@
 
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 
-import { cssVarColors as cssColors } from "@/app/components/themeCssVars";
+import { cssVarColors as cssColors, fadeColor } from "@/app/components/themeCssVars";
 type SoloStatusCardProps = {
   message: string;
   variant: "error" | "loading";
@@ -20,7 +20,7 @@ const loadingCardStyle = {
 const errorCardStyle = {
   backgroundColor: cssColors.background.elevated,
   borderColor: cssColors.status.danger.DEFAULT,
-  boxShadow: `0 18px 45px ${cssColors.status.danger.DEFAULT}33`,
+  boxShadow: `0 18px 45px ${fadeColor(cssColors.status.danger.DEFAULT, 20)}`,
 } as const;
 
 export function SoloStatusCard({

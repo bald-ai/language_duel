@@ -35,4 +35,15 @@ describe("computeOptionState", () => {
     expect(state.canEliminateThis).toBe(true);
     expect(state.isCorrectOption).toBe(false);
   });
+
+  it.each([
+    ["selected", { selectedAnswer: "gato" }],
+    ["pickedCorrect", { selectedAnswer: "gato", correctAnswer: "gato", hasNoneOption: false, isShowingFeedback: true }],
+    ["pickedWrong", { selectedAnswer: "gato", correctAnswer: "perro", hasNoneOption: false, isShowingFeedback: true, canEliminate: false }],
+  ] as const)("tints a %s option with a color browsers accept", (tone, context) => {
+    const state = computeOptionState("gato", optionContext(context));
+
+    expect(state.tone).toBe(tone);
+    expect(state.style.backgroundColor).toMatch(/^color-mix\(in srgb, var\(--[\w-]+\) 15%, transparent\)$/);
+  });
 });
