@@ -324,7 +324,7 @@ function sentenceSnapshotDoc(id: string, themeId: string, name: string): Snapsho
     sentenceRounds: [
       {
         englishPrompt: "I eat bread",
-        spanishSentence: "Yo como pan",
+        targetSentence: "Yo como pan",
         wordMeanings: ["I", "eat", "bread"],
         freeWordPositions: [],
         distractors: ["tú", "bebes", "leche"],
@@ -738,7 +738,7 @@ describe("weekly boss flow", () => {
       {
         kind: "sentence",
         englishPrompt: "I eat bread",
-        spanishSentence: "Yo como pan",
+        targetSentence: "Yo como pan",
         themeId: "theme_sentence",
         themeName: "Sentences",
       },

@@ -13,7 +13,7 @@
 export interface SentenceQuestionSnapshot {
   kind: "sentence";
   englishPrompt: string;
-  spanishSentence: string;
+  targetSentence: string;
   tilePool: string[];
   /** English free-word hints aligned to `tilePool`; distractors and non-free words are null. */
   tileMeanings: Array<string | null>;

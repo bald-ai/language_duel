@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import type { Level0Props } from "./types";
-import { stripIrr } from "@/lib/stringUtils";
+import { formatRevealedAnswer } from "@/lib/stringUtils";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { useTwoOptionKeyboard } from "./hooks/useTwoOptionKeyboard";
 import { getLevelPrimaryActionStyle, getLevelSecondaryActionStyle } from "./levelButtonStyles";
@@ -55,7 +55,7 @@ export function Level0Input({ word, answer, onGotIt, onNotYet, dataTestIdBase }:
           Answer
         </div>
         <div className="text-2xl font-bold" style={{ color: colors.secondary.light }}>
-          {stripIrr(answer)}
+          {formatRevealedAnswer(answer)}
         </div>
       </div>
 

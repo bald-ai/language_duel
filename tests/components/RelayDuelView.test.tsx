@@ -138,7 +138,7 @@ function revealedQuestion(): ServedQuestion {
 
 function sentenceDuel(overrides: Partial<RelaySafeDuel> = {}): RelaySafeDuel {
   return relayDuel({
-    sessionItems: [{ kind: "sentence", englishPrompt: "I eat", spanishSentence: "Yo como", wordMeanings: ["I", "eat"], freeWordPositions: [], distractors: ["bebo", "leo", "duermo"], themeId: "theme_1" as Id<"themes">, themeName: "Basics" }],
+    sessionItems: [{ kind: "sentence", englishPrompt: "I eat", targetSentence: "Yo como", wordMeanings: ["I", "eat"], freeWordPositions: [], distractors: ["bebo", "leo", "duermo"], themeId: "theme_1" as Id<"themes">, themeName: "Basics" }],
     itemOrder: [0], relayPhase: "answer", relayAssignedIndex: 0,
     relayServedQuestion: { kind: "sentence", englishPrompt: "I eat", tilePool: ["Yo", "como", "bebo"], answerRevealedToViewer: false } as ServedQuestion,
     sentenceProgress: [{ questionIndex: 0, role: "opponent", placedTileIndices: [0, 1], completed: false, finalized: false, mistakes: 0, failedConfirms: 0 }],
@@ -280,7 +280,7 @@ describe("RelayDuelView", () => {
         {
           kind: "sentence",
           englishPrompt: "I eat",
-          spanishSentence: "Yo como",
+          targetSentence: "Yo como",
           wordMeanings: ["I", "eat"],
           freeWordPositions: [],
           distractors: ["bebo", "leo", "duermo"],
@@ -297,7 +297,7 @@ describe("RelayDuelView", () => {
       relayServedQuestion: {
         kind: "sentence",
         englishPrompt: "I eat",
-        spanishSentence: "Yo como",
+        targetSentence: "Yo como",
         tilePool: ["Yo", "como", "bebo"],
         tileMeanings: [null, null, null],
         answerRevealedToViewer: true,

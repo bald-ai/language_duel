@@ -4,6 +4,7 @@ import type { GoalWithUsers } from "@/convex/weeklyGoals";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { formatVisibleUser, getVisibleUserInitials } from "@/lib/userDisplay";
 import { getWeeklyGoalLockFlags } from "@/lib/weeklyGoals";
+import { LanguageBadge } from "@/app/components/LanguageBadge";
 
 function formatGoalStatus(status: "draft" | "locked" | "grace_period" | "completed"): string {
   switch (status) {
@@ -60,6 +61,7 @@ export function GoalParticipantsPanel({
             >
               {formatVisibleUser(selectedGoal.creator)}
             </p>
+            <LanguageBadge language={selectedGoal.goal.creatorLanguage} />{" "}
             {creatorLocked && (
               <span style={{ color: colors.status.success.DEFAULT }}>✓</span>
             )}
@@ -107,6 +109,9 @@ export function GoalParticipantsPanel({
             >
               {formatVisibleUser(selectedGoal.partner)}
             </p>
+            {selectedGoal.goal.partnerLanguage && (
+              <LanguageBadge language={selectedGoal.goal.partnerLanguage} />
+            )}{" "}
             {partnerLockedDisplay && (
               <span style={{ color: colors.status.success.DEFAULT }}>✓</span>
             )}

@@ -2,7 +2,12 @@
 
 import { memo, useMemo, useCallback } from "react";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
-import { stripIrr } from "@/lib/stringUtils";
+import {
+  buildLetterSlots,
+  groupSlotsByWord,
+  stripAnswerMarker,
+  upperCaseLetter,
+} from "@/lib/stringUtils";
 
 interface LetterGroupsProps {
   answer: string;
@@ -22,25 +27,8 @@ export const LetterGroups = memo(function LetterGroups({
   const colors = useAppearanceColors();
   // Memoize word groups computation to avoid recalculating on every render
   const wordGroups = useMemo(() => {
-    const letters = stripIrr(answer).split("");
-    const groups: Array<Array<{ idx: number; letter: string }>> = [];
-    let currentGroup: Array<{ idx: number; letter: string }> = [];
-
-    letters.forEach((letter, idx) => {
-      if (letter === " ") {
-        if (currentGroup.length > 0) {
-          groups.push(currentGroup);
-          currentGroup = [];
-        }
-        return;
-      }
-      currentGroup.push({ idx, letter });
-    });
-
-    if (currentGroup.length > 0) {
-      groups.push(currentGroup);
-    }
-    return groups;
+    const cleanAnswer = stripAnswerMarker(answer);
+    return groupSlotsByWord(cleanAnswer, buildLetterSlots(cleanAnswer));
   }, [answer]);
 
   // Create a stable click handler
@@ -53,8 +41,13 @@ export const LetterGroups = memo(function LetterGroups({
   return (
     <div className="flex flex-wrap justify-center gap-x-3 gap-y-2 cursor-default">
       {wordGroups.map((group, groupIdx) => (
-        <div key={groupIdx} className="inline-flex gap-1 flex-nowrap">
-          {group.map(({ idx, letter }) => {
+        <div key={groupIdx} className="inline-flex gap-1 flex-nowrap items-end">
+          {group.prefix && (
+            <span className="text-base font-bold" style={{ color: colors.text.DEFAULT }}>
+              {group.prefix}
+            </span>
+          )}
+          {group.slots.map(({ originalIndex: idx, char: letter }) => {
             const isRevealed = revealedPositions.includes(idx);
             const canReveal = !isRevealed && hintsRemaining > 0;
 
@@ -80,7 +73,7 @@ export const LetterGroups = memo(function LetterGroups({
                     className="text-base font-bold"
                     style={{ color: colors.text.DEFAULT, fontFamily: "system-ui, -apple-system, sans-serif" }}
                   >
-                    {letter.toUpperCase()}
+                    {upperCaseLetter(letter)}
                   </span>
                 )}
               </div>

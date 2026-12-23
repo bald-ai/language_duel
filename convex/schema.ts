@@ -1,7 +1,8 @@
 import { defineSchema, defineTable } from "convex/server";
-import { v, type Infer } from "convex/values";
+import { v, type Infer, type Validator, type VString } from "convex/values";
 import { TTS_PROVIDER_IDS } from "../lib/tts/providers";
 import { DUEL_MODES } from "../lib/duelMode";
+import { LEARNING_LANGUAGES, type LearningLanguage } from "../lib/languages";
 import { HINT_TYPES } from "../lib/hintPool/types";
 import { SENTENCE_HINT_TYPES } from "../lib/sentenceGameplay/hints";
 import { SABOTAGE_EFFECTS } from "../lib/sabotage/types";
@@ -14,26 +15,63 @@ import type { NotificationEmailTrigger } from "../lib/notifications/definitions"
 // Shared Validators
 // ===========================================
 
-const wordValidator = v.object({
+export const learningLanguageValidator = v.union(
+  v.literal(LEARNING_LANGUAGES[0]),
+  v.literal(LEARNING_LANGUAGES[1]),
+  v.literal(LEARNING_LANGUAGES[2])
+);
+
+/** One optional entry per learning language, e.g. `{ es: …, fr: … }`. */
+function perLanguage<TValidator extends Validator<unknown, "required", string>>(
+  validator: TValidator
+) {
+  return v.object({
+    es: v.optional(validator),
+    fr: v.optional(validator),
+    de: v.optional(validator),
+  });
+}
+
+// Drift guard: `perLanguage` must list exactly the learning languages.
+type PerLanguageKeys = keyof Infer<ReturnType<typeof perLanguage<VString>>>;
+const _perLanguageMatchesLearningLanguages: [PerLanguageKeys] extends [LearningLanguage]
+  ? [LearningLanguage] extends [PerLanguageKeys]
+    ? true
+    : never
+  : never = true;
+void _perLanguageMatchesLearningLanguages;
+
+// A theme item is one English concept. `versions` holds how each language says
+// it; both players of a duel get the same item in their own language. See
+// lib/themes/languageVersions.ts.
+const themeWordValidator = v.object({
   word: v.string(),
-  answer: v.string(),
-  wrongAnswers: v.array(v.string()),
-  ttsStorageId: v.optional(v.id("_storage")),
+  versions: perLanguage(
+    v.object({
+      answer: v.string(),
+      wrongAnswers: v.array(v.string()),
+      ttsStorageId: v.optional(v.id("_storage")),
+    })
+  ),
 });
 
-// Sentence themes store the editable source: an English prompt, the canonical
-// Spanish sentence, and 3 single-word distractors (decisions: round shape).
-// Gameplay tokenizes the Spanish sentence on whitespace at play time.
-// `ttsStorageId` holds the pre-generated audio of the canonical Spanish
-// sentence. It is copied onto sentence session items and masked from active
-// duel DTOs until the answer is revealed.
-const sentenceRoundValidator = v.object({
+// Sentence themes store the editable source: an English prompt and, per
+// language, the canonical sentence plus 3 single-word distractors (decisions:
+// round shape). Gameplay tokenizes the target sentence on whitespace at play
+// time. `ttsStorageId` holds the pre-generated audio of that sentence. It is
+// copied onto sentence session items and masked from active duel DTOs until the
+// answer is revealed.
+const themeSentenceRoundValidator = v.object({
   englishPrompt: v.string(),
-  spanishSentence: v.string(),
-  wordMeanings: v.array(v.string()),
-  freeWordPositions: v.array(v.number()),
-  distractors: v.array(v.string()),
-  ttsStorageId: v.optional(v.id("_storage")),
+  versions: perLanguage(
+    v.object({
+      targetSentence: v.string(),
+      wordMeanings: v.array(v.string()),
+      freeWordPositions: v.array(v.number()),
+      distractors: v.array(v.string()),
+      ttsStorageId: v.optional(v.id("_storage")),
+    })
+  ),
 });
 
 export const themeContentTypeValidator = v.union(
@@ -76,11 +114,12 @@ export const ttsProviderValidator = v.union(
 export const optionalWordTypeValidator = v.optional(wordTypeValidator);
 
 // Each session item carries a `kind` discriminator so mixed word+sentence
-// decks can flow through the same `sessionItems` array. The word variant
+// decks can flow through the same `sessionItems` array. An item is flat: it holds
+// one language's version. The word variant
 // preserves the historical word fields (so existing consumers can narrow once
 // and keep the same property access). The sentence variant carries the
 // editable sentence source verbatim — the gameplay tile pool is derived at
-// play time from `spanishSentence`; `ttsStorageId` is optional stored audio for
+// play time from `targetSentence`; `ttsStorageId` is optional stored audio for
 // reveal/listen surfaces.
 const sessionWordItemValidator = v.object({
   kind: v.literal("word"),
@@ -95,7 +134,7 @@ const sessionWordItemValidator = v.object({
 const sessionSentenceItemValidator = v.object({
   kind: v.literal("sentence"),
   englishPrompt: v.string(),
-  spanishSentence: v.string(),
+  targetSentence: v.string(),
   wordMeanings: v.array(v.string()),
   freeWordPositions: v.array(v.number()),
   distractors: v.array(v.string()),
@@ -108,6 +147,12 @@ const sessionItemValidator = v.union(
   sessionWordItemValidator,
   sessionSentenceItemValidator
 );
+
+// The language each player answers in, frozen when the duel starts.
+export const playerLanguagesValidator = v.object({
+  challenger: learningLanguageValidator,
+  opponent: learningLanguageValidator,
+});
 
 const playerRoleValidator = v.union(v.literal("challenger"), v.literal("opponent"));
 const difficultyLevelValidator = v.union(
@@ -248,7 +293,7 @@ const duelWordQuestionValidator = v.object({
 const duelSentenceQuestionValidator = v.object({
   kind: v.literal("sentence"),
   englishPrompt: v.string(),
-  spanishSentence: v.string(),
+  targetSentence: v.string(),
   tilePool: v.array(v.string()),
   tileMeanings: v.array(v.union(v.string(), v.null())),
 });
@@ -257,6 +302,27 @@ const duelQuestionValidator = v.union(
   duelWordQuestionValidator,
   duelSentenceQuestionValidator
 );
+
+// Everything that differs between the players of a mixed-language duel. There is
+// one deck per language in play; players learning the same language share it.
+// All decks are parallel: the same index is the same English item.
+export const duelDeckValidator = v.object({
+  sessionItems: v.array(sessionItemValidator),
+  duelQuestions: v.array(duelQuestionValidator),
+  // Relay only. Parallel to duelQuestions: the hard-upgrade variant per
+  // position. Server-only — never shipped to clients.
+  relayHardQuestions: v.optional(v.array(duelQuestionValidator)),
+});
+
+// What the hints on the current question did to one language's options or tiles.
+const duelHintEffectsValidator = v.object({
+  eliminatedOptions: v.optional(v.array(v.string())),
+  reveal: v.optional(hintRevealValidator),
+  // remove_distractor: pool tile indices greyed out + skipped for this round.
+  eliminatedTileIndices: v.optional(v.array(v.number())),
+  // reveal_tiles: the marked slots for this round.
+  revealedTiles: v.optional(v.array(sentenceTileRevealValidator)),
+});
 
 export const sabotageEffectValidator = v.union(
   v.literal(SABOTAGE_EFFECTS[0]),
@@ -342,6 +408,7 @@ const challengeInvitePayloadValidator = v.object({
   themeName: v.string(),
   duelDifficultyPreset: duelDifficultyPresetValidator,
   duelMode: duelModeValidator,
+  languages: playerLanguagesValidator,
 });
 export const notificationPayloadValidator = v.union(
   friendRequestPayloadValidator,
@@ -397,6 +464,9 @@ export default defineSchema({
     // TTS provider preference. Default lives in lib/tts/providers.
     ttsProvider: v.optional(ttsProviderValidator),
     creditsMonth: v.string(),
+    // The language this player answers in. Unset until they pick one; the
+    // default lives in lib/languages.
+    learningLanguage: v.optional(learningLanguageValidator),
     // User preferences for theme system
     selectedColorSet: v.optional(v.string()),
     selectedBackground: v.optional(v.string()),
@@ -440,7 +510,7 @@ export default defineSchema({
         description: v.string(),
         contentType: v.literal("word"),
         wordType: wordTypeValidator,
-        words: v.array(wordValidator),
+        words: v.array(themeWordValidator),
         createdAt: v.number(),
         ownerId: v.id("users"),
         visibility: v.union(v.literal("private"), v.literal("shared")),
@@ -451,7 +521,7 @@ export default defineSchema({
         name: v.string(),
         description: v.string(),
         contentType: v.literal("sentence"),
-        sentenceRounds: v.array(sentenceRoundValidator),
+        sentenceRounds: v.array(themeSentenceRoundValidator),
         createdAt: v.number(),
         ownerId: v.id("users"),
         visibility: v.union(v.literal("private"), v.literal("shared")),
@@ -496,6 +566,8 @@ export default defineSchema({
     challengerId: v.id("users"),
     opponentId: v.id("users"),
     ...sessionSourceFields,
+    // The opponent's is a suggestion until they accept with their own choice.
+    languages: playerLanguagesValidator,
     sourceType: duelSourceTypeValidator,
     status: challengeStatusValidator,
     duelDifficultyPreset: duelDifficultyPresetValidator,
@@ -519,7 +591,8 @@ export default defineSchema({
     challengerId: v.id("users"),
     opponentId: v.id("users"),
     ...sessionSourceFields,
-    sessionItems: v.array(sessionItemValidator),
+    languages: playerLanguagesValidator,
+    decks: perLanguage(duelDeckValidator),
     sourceType: duelSourceTypeValidator,
     livesTotal: v.optional(v.number()),
     livesRemaining: v.optional(v.number()),
@@ -528,7 +601,6 @@ export default defineSchema({
 
     currentItemIndex: v.number(),
     itemOrder: v.array(v.number()),
-    duelQuestions: v.array(duelQuestionValidator),
     challengerAnswered: v.boolean(),
     opponentAnswered: v.boolean(),
     challengerScore: v.number(),
@@ -547,19 +619,16 @@ export default defineSchema({
 
     hintRequestedBy: v.optional(playerRoleValidator),
     hintAccepted: v.optional(v.boolean()),
-    eliminatedOptions: v.optional(v.array(v.string())),
     hintPoolUsed: v.array(hintTypeValidator),
     currentQuestionHintFired: v.boolean(),
-    currentQuestionHintReveal: v.optional(hintRevealValidator),
+    // Effects are per language, because options and tiles are. The hint budget
+    // and the time bonus stay shared.
+    currentQuestionHintEffects: v.optional(perLanguage(duelHintEffectsValidator)),
 
     // PvE sentence hint pool (separate budget from the word `hintPoolUsed`).
     // Cumulative per duel; the per-question effect fields below are cleared on
     // advance via `getHintClearFields`.
     sentenceHintPoolUsed: v.array(sentenceHintTypeValidator),
-    // remove_distractor: pool tile indices greyed out + skipped for this round.
-    currentQuestionEliminatedTileIndices: v.optional(v.array(v.number())),
-    // reveal_tiles: the marked slots for this round (shared across both boards).
-    currentQuestionRevealedTiles: v.optional(v.array(sentenceTileRevealValidator)),
     // Single source of truth for the round's accumulated hint time bonus (s).
     currentQuestionTimerBonusSeconds: v.optional(v.number()),
 
@@ -584,20 +653,24 @@ export default defineSchema({
     relayAnswerStartedAt: v.optional(v.number()),
     relayTimeoutScheduledFunctionId: v.optional(v.id("_scheduled_functions")),
     relayLastResult: v.optional(relayLastResultValidator),
-    // Parallel to duelQuestions: the hard-upgrade variant per position.
-    // Server-only — never shipped to clients.
-    relayHardQuestions: v.optional(v.array(duelQuestionValidator)),
 
-    // PvE turn-by-turn (TbT) state. Only set when duelMode === "tbt". Both
-    // players share ONE sentence board (keyed by TBT_BOARD_ROLE) and alternate
-    // turns; `tbtTurn` is whose tap is next. Timing rides on the shared
-    // `questionStartTime` (one 90s budget per sentence), same as the
-    // word/sentence duels — there is no per-turn clock or scheduler.
+    // PvE turn-by-turn (TbT) state. Only set when duelMode === "tbt". Players
+    // alternate turns; `tbtTurn` is whose tap is next. They share ONE sentence
+    // board, or have one each when they learn different languages (see
+    // `getTbtBoardRole`). Timing rides on the shared `questionStartTime` (one
+    // budget per sentence), same as the word/sentence duels — there is no
+    // per-turn clock or scheduler.
     tbtTurn: v.optional(playerRoleValidator),
-    // The tile the previous player just tapped that was WRONG (placed nothing).
-    // Lingers as a subtle marker so the next player can see what their partner
-    // tried; cleared on any correct placement and on sentence advance.
-    tbtLastWrongTileIndex: v.optional(v.number()),
+    // The last tile tapped on each board that was WRONG (placed nothing), keyed
+    // by board role. Lingers as a subtle marker so the next player on that board
+    // can see what was tried; cleared by a correct placement on the same board
+    // and on sentence advance.
+    tbtLastWrongTiles: v.optional(
+      v.object({
+        challenger: v.optional(v.number()),
+        opponent: v.optional(v.number()),
+      })
+    ),
     // Per-(questionIndex, role) sentence-round progress. The server is the only
     // authority — see `sentenceProgressEntryValidator` above.
     sentenceProgress: v.optional(v.array(sentenceProgressEntryValidator)),
@@ -616,6 +689,7 @@ export default defineSchema({
     ...sessionSourceFields,
     // Solo practice always belongs to a weekly goal, so weeklyGoalId is required here.
     weeklyGoalId: v.id("weeklyGoals"),
+    language: learningLanguageValidator,
     sessionItems: v.array(sessionItemValidator),
     sourceType: soloPracticeSourceTypeValidator,
     status: soloPracticeStatusValidator,
@@ -634,6 +708,10 @@ export default defineSchema({
     creatorId: v.id("users"),
     mode: weeklyGoalModeValidator,
     partnerId: v.optional(v.id("users")),
+    // The language each participant practices this goal in. Editable while the
+    // goal is a draft, frozen once it is locked.
+    creatorLanguage: learningLanguageValidator,
+    partnerLanguage: v.optional(learningLanguageValidator),
     themes: v.array(
       v.object({
         themeId: v.id("themes"),
@@ -691,7 +769,7 @@ export default defineSchema({
         description: v.string(),
         contentType: v.literal("word"),
         wordType: wordTypeValidator,
-        words: v.array(wordValidator),
+        words: v.array(themeWordValidator),
         lockedAt: v.number(),
         createdAt: v.number(),
       }),
@@ -702,7 +780,7 @@ export default defineSchema({
         name: v.string(),
         description: v.string(),
         contentType: v.literal("sentence"),
-        sentenceRounds: v.array(sentenceRoundValidator),
+        sentenceRounds: v.array(themeSentenceRoundValidator),
         lockedAt: v.number(),
         createdAt: v.number(),
       })

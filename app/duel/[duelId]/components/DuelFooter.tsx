@@ -87,6 +87,7 @@ export function DuelFooter({
           bossType={score.bossType}
           livesRemaining={score.livesRemaining}
           livesTotal={score.livesTotal}
+          comparison={score.comparison}
         />
       )}
     </footer>

@@ -226,7 +226,7 @@ function sentenceItem(
   return {
     kind: "sentence" as const,
     englishPrompt: "I eat bread",
-    spanishSentence: "Yo como pan",
+    targetSentence: "Yo como pan",
     wordMeanings: ["I", "eat", "bread"],
     freeWordPositions: [],
     distractors: ["Tú", "bebes"],
@@ -251,7 +251,7 @@ function sentenceQuestion(overrides: Record<string, unknown> = {}) {
   return {
     kind: "sentence" as const,
     englishPrompt: "I eat bread",
-    spanishSentence: "Yo como pan",
+    targetSentence: "Yo como pan",
     tilePool: ["Yo", "como", "pan", "Tú", "bebes"],
     tileMeanings: [null, null, null, null, null],
     ...overrides,
@@ -555,13 +555,13 @@ describe("DuelSession", () => {
         duel={createDuel({
           sessionItems: [
             sentenceItem(),
-            sentenceItem({ englishPrompt: "You drink water", spanishSentence: "Tú bebes agua" }),
+            sentenceItem({ englishPrompt: "You drink water", targetSentence: "Tú bebes agua" }),
           ],
           duelQuestions: [
             sentenceQuestion({ answerRevealedToViewer: false }),
             sentenceQuestion({
               englishPrompt: "You drink water",
-              spanishSentence: "Tú bebes agua",
+              targetSentence: "Tú bebes agua",
               tilePool: ["Tú", "bebes", "agua"],
               answerRevealedToViewer: false,
             }),
@@ -579,13 +579,13 @@ describe("DuelSession", () => {
         duel={createDuel({
           sessionItems: [
             sentenceItem(),
-            sentenceItem({ englishPrompt: "You drink water", spanishSentence: "Tú bebes agua" }),
+            sentenceItem({ englishPrompt: "You drink water", targetSentence: "Tú bebes agua" }),
           ],
           duelQuestions: [
             sentenceQuestion({ answerRevealedToViewer: true }),
             sentenceQuestion({
               englishPrompt: "You drink water",
-              spanishSentence: "Tú bebes agua",
+              targetSentence: "Tú bebes agua",
               tilePool: ["Tú", "bebes", "agua"],
               answerRevealedToViewer: false,
             }),

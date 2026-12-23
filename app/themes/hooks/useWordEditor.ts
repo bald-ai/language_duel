@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef } from "react";
 import { generateField, regenerateForWord, type WordType, type FieldType, type GenerateFieldParams, type GenerateFieldResult } from "@/lib/themes/api";
+import type { LearningLanguage } from "@/lib/languages";
 import type { WordEntry } from "@/lib/types";
 import { EDIT_MODES, type EditMode } from "../constants";
 import {
@@ -68,6 +69,7 @@ function projectGeneratedField(
 interface WordEditorGenerationContext {
   themeName: string;
   wordType: WordType;
+  language: LearningLanguage;
   word: WordEntry;
   existingWords: string[];
   overrides?: { rejectedWords?: string[]; history?: ConversationMessage[] };
@@ -76,11 +78,12 @@ interface WordEditorGenerationContext {
 function buildFieldGenerationRequest(
   state: Pick<WordEditorState, "editingWrongIndex" | "rejectedWords" | "conversationHistory" | "customInstructions">,
   field: FieldType,
-  { themeName, wordType, word, existingWords, overrides }: WordEditorGenerationContext
+  { themeName, wordType, language, word, existingWords, overrides }: WordEditorGenerationContext
 ): GenerateFieldParams {
   const currentRejectedWords = overrides?.rejectedWords ?? state.rejectedWords;
   return {
     fieldType: field,
+    language,
     themeName,
     wordType,
     currentWord: word.word,
@@ -192,6 +195,7 @@ export function useWordEditor() {
     async (
       themeName: string,
       wordType: WordType,
+      language: LearningLanguage,
       word: WordEntry,
       existingWords: string[],
       overrides?: { rejectedWords?: string[]; history?: ConversationMessage[] }
@@ -208,7 +212,7 @@ export function useWordEditor() {
           conversationHistory: state.conversationHistory,
           customInstructions: state.customInstructions,
         }, state.editingField, {
-          themeName, wordType, word, existingWords, overrides,
+          themeName, wordType, language, word, existingWords, overrides,
         }));
 
         if (editSession !== editSessionRef.current) return false;
@@ -242,6 +246,7 @@ export function useWordEditor() {
     async (
       themeName: string,
       wordType: WordType,
+      language: LearningLanguage,
       word: WordEntry,
       existingWords: string[]
     ): Promise<boolean> => {
@@ -261,7 +266,7 @@ export function useWordEditor() {
         setState((prev) => ({ ...prev, conversationHistory: updatedHistory, userFeedback: "" }));
       }
 
-      return generate(themeName, wordType, word, existingWords, {
+      return generate(themeName, wordType, language, word, existingWords, {
         rejectedWords: updatedRejectedWords,
         history: updatedHistory,
       });
@@ -272,13 +277,15 @@ export function useWordEditor() {
   const regenerateAnswersForWord = useCallback(
     async (
       themeName: string,
-      wordType: WordType
+      wordType: WordType,
+      language: LearningLanguage
     ): Promise<{ answer: string; wrongAnswers: string[] } | null> => {
       const editSession = editSessionRef.current;
       setState((prev) => ({ ...prev, isRegenerating: true }));
 
       try {
         const result = await regenerateForWord({
+          language,
           themeName,
           wordType,
           newWord: state.pendingManualWord,

@@ -17,6 +17,7 @@ import {
   type SoloSessionState,
 } from "@/lib/soloPracticeRuntime";
 import { sentenceItemMaxLevel } from "@/lib/soloSentenceRuntime";
+import type { LearningLanguage } from "@/lib/languages";
 import type { SessionItem } from "@/lib/sessionItems";
 import { getDirectionalCopy } from "../translationDirection";
 
@@ -24,6 +25,7 @@ type SessionState = SoloSessionState;
 
 interface UseSoloSessionParams {
   items: SessionItem[] | undefined;
+  language: LearningLanguage;
   initialConfidenceByItemIndex: Record<number, SoloMasteryLevel> | null;
 }
 
@@ -49,6 +51,7 @@ interface UseSoloSessionResult {
  */
 export function useSoloSession({
   items,
+  language,
   initialConfidenceByItemIndex,
 }: UseSoloSessionParams): UseSoloSessionResult {
   const [session, setSession] = useState<SessionState>(initialSoloSessionState);
@@ -175,12 +178,13 @@ export function useSoloSession({
     setFeedbackCorrect(false);
     setShowFeedback(true);
     setFeedbackAnswer(
-      getDirectionalCopy(currentItem, session.translationDirection).feedbackAnswer
+      getDirectionalCopy(currentItem, session.translationDirection, language).feedbackAnswer
     );
 
     setSession(answerSoloQuestionIncorrect);
     scheduleAutoAdvance(SOLO_INCORRECT_ADVANCE_DELAY_MS);
   }, [
+    language,
     scheduleAutoAdvance,
     items,
     session.currentItemIndex,

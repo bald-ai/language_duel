@@ -7,6 +7,8 @@ import dynamic from "next/dynamic";
 import { useSyncUser } from "@/hooks/useSyncUser";
 import { useChallengeLobby } from "@/hooks/useChallengeLobby";
 import { useSoloDeepLink } from "@/hooks/useSoloDeepLink";
+import { LearningLanguageSetting } from "@/app/components/LearningLanguageSetting";
+import { resolveLearningLanguage } from "@/lib/languages";
 import { MenuButton } from "@/app/components/MenuButton";
 import { ThemedPage } from "@/app/components/ThemedPage";
 import { useUserPreferences } from "@/app/components/UserPreferencesProvider";
@@ -146,6 +148,11 @@ export default function Home() {
       <div className="flex-1" />
 
       <main className="relative z-10 w-full max-w-[360px] mx-auto px-6 pb-[calc(20px+env(safe-area-inset-bottom))] animate-slide-up delay-300">
+        {isSignedIn && (
+          <div className="mb-4">
+            <LearningLanguageSetting testIdPrefix="home-language" />
+          </div>
+        )}
         <nav className="w-full flex flex-col gap-2.5">
           {showExperimentalFeatures && showMockFeaturesMenu ? (
             <>
@@ -219,6 +226,7 @@ export default function Home() {
       {lobby.showSoloPracticeModal && (
         <SoloPracticeModal
           themes={lobby.themes}
+          initialLanguage={resolveLearningLanguage(lobby.viewer)}
           onContinue={lobby.handleContinueSoloPractice}
           onClose={handleCloseSoloPracticeModal}
           onNavigateToThemes={lobby.navigateToThemes}

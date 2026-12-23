@@ -1,12 +1,16 @@
 import type { Id } from "../_generated/dataModel";
-import { ConvexError } from "convex/values";
+import { ConvexError, type Infer } from "convex/values";
+import type { duelDeckValidator } from "../schema";
 import { SEED_XOR_MASK } from "../constants";
+import { requireThemesReadyForLanguages } from "./languageReadiness";
 import { createShuffledItemOrder } from "./shuffle";
+import { buildDuelQuestionSet, buildRelayQuestionSet } from "../../lib/answerShuffle";
 import {
-  buildDuelQuestionSet,
-  buildRelayQuestionSet,
-  type DuelQuestionSnapshot,
-} from "../../lib/answerShuffle";
+  buildPerLanguage,
+  type PerLanguage,
+  type PlayerLanguages,
+} from "../../lib/duel/decks";
+import type { LearningLanguage } from "../../lib/languages";
 import {
   buildInitialRelayState,
   type RelayInitialState,
@@ -16,15 +20,19 @@ import {
   type TbtInitialState,
 } from "../../lib/duel/tbtEngine";
 import {
+  buildSessionItems,
   getUniqueThemeIds,
   isSessionSentenceItem,
   type SessionItem,
+  type SessionThemeInput,
 } from "../../lib/sessionItems";
 import type { BossType } from "../../lib/limitedLives";
 import type { DuelDifficultyPreset } from "../../lib/difficultyUtils";
 import { DUEL_MODE_LABELS, type DuelMode } from "../../lib/duelMode";
 import type { HintType } from "../../lib/hintPool/types";
 import type { SentenceHintType } from "../../lib/sentenceGameplay/hints";
+
+type DuelDeck = Infer<typeof duelDeckValidator>;
 
 export type DuelSourceType = "normal" | "boss" | "spaced_repetition";
 export type SoloPracticeSourceType = "weekly_goal" | "boss" | "spaced_repetition";
@@ -90,6 +98,7 @@ export interface ChallengeInviteFields {
   bossType?: BossType;
   spacedRepetitionStep?: number;
   status: "pending";
+  languages: PlayerLanguages;
   duelDifficultyPreset: DuelDifficultyPreset;
   duelMode: DuelMode;
   createdAt: number;
@@ -102,7 +111,8 @@ export interface DuelSessionFields
   challengerId: Id<"users">;
   opponentId: Id<"users">;
   themeIds: Id<"themes">[];
-  sessionItems: SessionItem[];
+  languages: PlayerLanguages;
+  decks: PerLanguage<DuelDeck>;
   sourceType: DuelSourceType;
   weeklyGoalId?: Id<"weeklyGoals">;
   bossType?: BossType;
@@ -113,7 +123,6 @@ export interface DuelSessionFields
   createdAt: number;
   currentItemIndex: number;
   itemOrder: number[];
-  duelQuestions: DuelQuestionSnapshot[];
   challengerAnswered: boolean;
   opponentAnswered: boolean;
   challengerScore: number;
@@ -132,6 +141,7 @@ export interface DuelSessionFields
 export interface SoloPracticeSessionFields {
   userId: Id<"users">;
   themeIds: Id<"themes">[];
+  language: LearningLanguage;
   sessionItems: SessionItem[];
   sourceType: SoloPracticeSourceType;
   weeklyGoalId: Id<"weeklyGoals">;
@@ -223,6 +233,7 @@ export function buildChallengeInvite(args: {
   challengerId: Id<"users">;
   opponentId: Id<"users">;
   themeIds: Id<"themes">[];
+  languages: PlayerLanguages;
   duelDifficultyPreset?: DuelDifficultyPreset;
   duelMode: DuelMode;
   createdAt: number;
@@ -246,6 +257,7 @@ export function buildChallengeInvite(args: {
     bossType: args.bossType,
     spacedRepetitionStep: args.spacedRepetitionStep,
     status: "pending",
+    languages: args.languages,
     duelDifficultyPreset: resolveDuelDifficultyPreset(args.duelDifficultyPreset),
     duelMode: args.duelMode,
     createdAt: args.createdAt,
@@ -256,14 +268,21 @@ export function buildDuelSession(args: {
   challengeId?: Id<"challenges">;
   challengerId: Id<"users">;
   opponentId: Id<"users">;
-  sessionItems: SessionItem[];
+  themes: SessionThemeInput[];
+  languages: PlayerLanguages;
   livesTotal?: number;
   livesRemaining?: number;
   duelDifficultyPreset?: DuelDifficultyPreset;
   duelMode: DuelMode;
   createdAt: number;
 } & DuelSourceFields): DuelSessionFields {
-  const sessionItems = [...args.sessionItems];
+  // Checked before anything is built: decks are only parallel when every item
+  // exists in both players' languages.
+  requireThemesReadyForLanguages(args.themes, args.languages);
+  const itemsByLanguage = buildPerLanguage(args.languages, (language) =>
+    buildSessionItems(args.themes, language)
+  );
+  const sessionItems = itemsByLanguage[args.languages.challenger] ?? [];
   if (sessionItems.length === 0) {
     throw new ConvexError({ code: "INVALID_INPUT", message: "Duel requires at least one session item" });
   }
@@ -271,16 +290,24 @@ export function buildDuelSession(args: {
 
   const duelDifficultyPreset = resolveDuelDifficultyPreset(args.duelDifficultyPreset);
   const itemOrder = createShuffledItemOrder(sessionItems.length);
-
-  const modeState = buildDuelModeState(args.duelMode, sessionItems, itemOrder, duelDifficultyPreset);
+  assertModeSupportsItems(args.duelMode, sessionItems);
 
   return {
-    ...modeState,
+    ...buildDuelModeState(args.duelMode, sessionItems.length),
     challengeId: args.challengeId,
     challengerId: args.challengerId,
     opponentId: args.opponentId,
     themeIds: getUniqueThemeIds(sessionItems),
-    sessionItems,
+    languages: args.languages,
+    decks: buildPerLanguage(args.languages, (language) =>
+      buildDuelDeck({
+        duelMode: args.duelMode,
+        sessionItems: itemsByLanguage[language] ?? [],
+        itemOrder,
+        language,
+        preset: duelDifficultyPreset,
+      })
+    ),
     sourceType: args.sourceType,
     weeklyGoalId: args.weeklyGoalId,
     bossType: args.bossType,
@@ -309,6 +336,7 @@ export function buildDuelSession(args: {
 
 export function buildSoloPracticeSession(args: {
   userId: Id<"users">;
+  language: LearningLanguage;
   sessionItems: SessionItem[];
   startsInLearning: boolean;
   createdAt: number;
@@ -322,6 +350,7 @@ export function buildSoloPracticeSession(args: {
   return {
     userId: args.userId,
     themeIds: getUniqueThemeIds(sessionItems),
+    language: args.language,
     sessionItems,
     sourceType: args.sourceType,
     weeklyGoalId: args.weeklyGoalId,
@@ -344,17 +373,37 @@ function validateBossSource(args: BossDuelSourceFields | BossSoloSourceFields, m
   }
 }
 
-/** Build only the state owned by the chosen game mode. */
-function buildDuelModeState(duelMode: DuelMode, sessionItems: SessionItem[], itemOrder: number[], preset: DuelDifficultyPreset) {
-  if (duelMode === "relay") {
-    const duelQuestions = buildRelayQuestionSet(sessionItems, itemOrder, "medium");
-    return { ...buildInitialRelayState(sessionItems, itemOrder), duelQuestions };
-  }
-  if (duelMode === "tbt" && sessionItems.some(item => !isSessionSentenceItem(item))) {
+function assertModeSupportsItems(duelMode: DuelMode, sessionItems: SessionItem[]) {
+  if (duelMode === "tbt" && sessionItems.some((item) => !isSessionSentenceItem(item))) {
     throw new ConvexError({ code: "TBT_REQUIRES_SENTENCES", message: `${DUEL_MODE_LABELS.tbt} duels require an all-sentence deck` });
   }
+}
+
+/** Build only the state owned by the chosen game mode. */
+function buildDuelModeState(duelMode: DuelMode, itemCount: number) {
+  if (duelMode === "relay") return buildInitialRelayState(itemCount);
+  if (duelMode === "tbt") return buildInitialTbtState();
+  return {};
+}
+
+/** One language's items and questions. Every deck follows the same `itemOrder`. */
+function buildDuelDeck(args: {
+  duelMode: DuelMode;
+  sessionItems: SessionItem[];
+  itemOrder: number[];
+  language: LearningLanguage;
+  preset: DuelDifficultyPreset;
+}): DuelDeck {
+  const { duelMode, sessionItems, itemOrder, language, preset } = args;
+  if (duelMode === "relay") {
+    return {
+      sessionItems,
+      duelQuestions: buildRelayQuestionSet(sessionItems, itemOrder, language, "medium"),
+      relayHardQuestions: buildRelayQuestionSet(sessionItems, itemOrder, language, "hard"),
+    };
+  }
   return {
-    ...(duelMode === "tbt" ? buildInitialTbtState() : {}),
-    duelQuestions: buildDuelQuestionSet(sessionItems, itemOrder, preset),
+    sessionItems,
+    duelQuestions: buildDuelQuestionSet(sessionItems, itemOrder, language, preset),
   };
 }

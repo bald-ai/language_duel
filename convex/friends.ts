@@ -15,6 +15,7 @@ import {
   FRIEND_REQUEST_TTL_MS,
   RESOLVED_FRIEND_REQUEST_TTL_MS,
 } from "./constants";
+import { resolveLearningLanguage, type LearningLanguage } from "../lib/languages";
 import { isCreatedAtExpired } from "../lib/cleanupExpiry";
 import { isResolvedFriendRequestPastRetention } from "../lib/cleanupRetention";
 
@@ -29,6 +30,7 @@ export type FriendWithDetails = {
   createdAt: number;
   isOnline: boolean;
   lastSeenAt?: number;
+  learningLanguage: LearningLanguage;
 };
 
 // Sent friend request with receiver details
@@ -201,6 +203,7 @@ export const getFriends = query({
         createdAt: friendship.createdAt,
         isOnline: isUserOnline(friend.lastSeenAt),
         lastSeenAt: friend.lastSeenAt,
+        learningLanguage: resolveLearningLanguage(friend),
       }];
     });
 

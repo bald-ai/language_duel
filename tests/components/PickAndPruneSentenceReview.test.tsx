@@ -8,12 +8,12 @@ const activeRounds: PickAndPruneRound[] = [
   {
     id: "round-1",
     originalIndex: 0,
-    round: { englishPrompt: "I eat bread", spanishSentence: "Yo como pan", distractors: ["Tú", "bebes", "agua"] },
+    round: { englishPrompt: "I eat bread", targetSentence: "Yo como pan", distractors: ["Tú", "bebes", "agua"] },
   },
   {
     id: "round-2",
     originalIndex: 2,
-    round: { englishPrompt: "The cat sleeps", spanishSentence: "El gato duerme", distractors: ["perro", "corre", "salta"] },
+    round: { englishPrompt: "The cat sleeps", targetSentence: "El gato duerme", distractors: ["perro", "corre", "salta"] },
   },
 ];
 
@@ -21,7 +21,7 @@ const removedRounds: PickAndPruneRound[] = [
   {
     id: "round-3",
     originalIndex: 1,
-    round: { englishPrompt: "You drink water", spanishSentence: "Tú bebes agua", distractors: ["Yo", "como", "pan"] },
+    round: { englishPrompt: "You drink water", targetSentence: "Tú bebes agua", distractors: ["Yo", "como", "pan"] },
   },
 ];
 

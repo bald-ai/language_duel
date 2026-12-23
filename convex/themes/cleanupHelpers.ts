@@ -6,7 +6,7 @@ import {
   getSnapshotReferencedStorageIdsForTheme,
 } from "../helpers/themeTtsStorage";
 
-type RowWithOptionalTts = { ttsStorageId?: Id<"_storage"> };
+type ThemeItemList = Parameters<typeof collectTtsStorageIds>[0];
 
 /**
  * After a content edit (words or sentence rounds), delete the storage files
@@ -16,11 +16,11 @@ type RowWithOptionalTts = { ttsStorageId?: Id<"_storage"> };
 export async function cleanupThemeTtsAfterContentUpdate(
   ctx: MutationCtx,
   themeId: Id<"themes">,
-  previousRows: RowWithOptionalTts[],
-  nextRows: RowWithOptionalTts[]
+  previousItems: ThemeItemList,
+  nextItems: ThemeItemList
 ) {
-  const previousStorageIds = collectTtsStorageIds(previousRows);
-  const nextStorageIds = collectTtsStorageIds(nextRows);
+  const previousStorageIds = collectTtsStorageIds(previousItems);
+  const nextStorageIds = collectTtsStorageIds(nextItems);
 
   const staleStorageIds = [...previousStorageIds].filter((id) => !nextStorageIds.has(id));
   if (staleStorageIds.length === 0) {

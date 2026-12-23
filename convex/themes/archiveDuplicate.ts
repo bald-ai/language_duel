@@ -1,12 +1,14 @@
 import { THEME_NAME_MAX_LENGTH } from "../../lib/themes/constants";
+import { LEARNING_LANGUAGES } from "../../lib/languages";
+import type {
+  LanguageVersions,
+  ThemeSentenceRound,
+  ThemeWord,
+} from "../../lib/themes/languageVersions";
 import {
   normalizeThemeDescription,
   normalizeThemeName,
-  normalizeThemeWords,
 } from "../../lib/themes/serverValidation";
-import { normalizeSentenceRounds } from "../../lib/themes/sentenceValidation";
-import type { NormalizedSentenceRoundInput } from "../../lib/themes/sentenceValidation";
-import type { ThemeWordWithTts } from "./ttsPipeline";
 
 const DUPLICATE_THEME_SUFFIX = "(DUPLICATE)";
 
@@ -26,42 +28,42 @@ export function buildDuplicateThemeName(originalName: string): string {
   return `${normalizedBaseName.slice(0, maxBaseLength)}${DUPLICATE_THEME_SUFFIX}`;
 }
 
-export function buildDuplicateWordThemePayload(theme: {
-  name: string;
-  description: string;
-  words: ThemeWordWithTts[];
-}) {
-  // Word duplicates drop the source TTS storage IDs — duplicates are a new
-  // theme and should re-record (or skip) their own audio.
-  const duplicatedWords = theme.words.map((word) => ({
-    word: word.word,
-    answer: word.answer,
-    wrongAnswers: [...word.wrongAnswers],
-  }));
-
+export function buildDuplicateThemeText(theme: { name: string; description: string }) {
   return {
     name: normalizeThemeName(buildDuplicateThemeName(theme.name)),
     description: normalizeThemeDescription(theme.description),
-    words: normalizeThemeWords(duplicatedWords),
   };
 }
 
-export function buildDuplicateSentenceThemePayload(theme: {
-  name: string;
-  description: string;
-  sentenceRounds: NormalizedSentenceRoundInput[];
-}) {
-  const duplicatedRounds = theme.sentenceRounds.map((round) => ({
-    englishPrompt: round.englishPrompt,
-    spanishSentence: round.spanishSentence,
-    wordMeanings: [...round.wordMeanings],
-    freeWordPositions: [...round.freeWordPositions],
-    distractors: [...round.distractors],
-  }));
+/**
+ * A duplicate keeps every language but none of the recordings. The audio files
+ * belong to the source theme, so the copy records its own.
+ */
+function withoutRecordings<TVersion extends { ttsStorageId?: unknown }>(
+  versions: LanguageVersions<TVersion>
+): LanguageVersions<TVersion> {
+  const copies: LanguageVersions<TVersion> = {};
+  for (const language of LEARNING_LANGUAGES) {
+    const version = versions[language];
+    if (!version) continue;
+    const { ttsStorageId: _ttsStorageId, ...copy } = version;
+    copies[language] = copy as TVersion;
+  }
+  return copies;
+}
 
-  return {
-    name: normalizeThemeName(buildDuplicateThemeName(theme.name)),
-    description: normalizeThemeDescription(theme.description),
-    sentenceRounds: normalizeSentenceRounds(duplicatedRounds),
-  };
+export function buildDuplicateWords(words: readonly ThemeWord[]): ThemeWord[] {
+  return words.map((item) => ({
+    word: item.word,
+    versions: withoutRecordings(item.versions),
+  }));
+}
+
+export function buildDuplicateSentenceRounds(
+  sentenceRounds: readonly ThemeSentenceRound[]
+): ThemeSentenceRound[] {
+  return sentenceRounds.map((item) => ({
+    englishPrompt: item.englishPrompt,
+    versions: withoutRecordings(item.versions),
+  }));
 }

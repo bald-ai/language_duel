@@ -1,6 +1,5 @@
 import type { QueryCtx, MutationCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
-import { ConvexError } from "convex/values";
 import {
   summarizeThemeNames,
   type SessionItem,
@@ -13,6 +12,14 @@ export function summarizeSessionItems(sessionItems: SessionItem[]): string {
   return summarizeThemeNames(
     Array.from(new Set(sessionItems.map((item) => item.themeName)))
   );
+}
+
+/** The part of a theme a session needs: its identity and its items. */
+export function toSessionThemeInput(theme: Doc<"themes">): SessionThemeInput {
+  const identity = { _id: theme._id, name: theme.name };
+  return theme.contentType === "word"
+    ? { ...identity, contentType: theme.contentType, words: theme.words }
+    : { ...identity, contentType: theme.contentType, sentenceRounds: theme.sentenceRounds };
 }
 
 export async function loadThemesByIds(
@@ -28,37 +35,5 @@ export async function loadThemesByIds(
   });
 
   const themes = await Promise.all(orderedIds.map((themeId) => ctx.db.get(themeId)));
-  return themes.flatMap<SessionThemeInput>((theme) => {
-    if (!theme) return [];
-    if (theme.contentType === "word") {
-      return [
-        {
-          _id: theme._id,
-          name: theme.name,
-          contentType: theme.contentType,
-          words: theme.words,
-          sentenceRounds: undefined,
-        },
-      ];
-    }
-    return [
-      {
-        _id: theme._id,
-        name: theme.name,
-        contentType: theme.contentType,
-        words: undefined,
-        sentenceRounds: theme.sentenceRounds,
-      },
-    ];
-  });
+  return themes.flatMap((theme) => (theme ? [toSessionThemeInput(theme)] : []));
 }
-
-export function getSessionItems(
-  session: Pick<Doc<"duels"> | Doc<"soloPracticeSessions">, "sessionItems">
-): SessionItem[] {
-  if (!session.sessionItems || session.sessionItems.length === 0) {
-    throw new ConvexError({ code: "INTERNAL_ERROR", message: "Session is missing content" });
-  }
-  return session.sessionItems;
-}
-

@@ -3,7 +3,7 @@
  * word-theme constants so the two content types can drift independently.
  */
 
-/** Spanish sentence: 2-8 space-separated tokens (decision: sentence shape). */
+/** Target sentence: 2-8 space-separated tokens (decision: sentence shape). */
 export const SENTENCE_MIN_TOKENS = 2;
 export const SENTENCE_MAX_TOKENS = 8;
 
@@ -13,7 +13,7 @@ export const SENTENCE_DISTRACTOR_COUNT = 3;
 /**
  * Stand-in shown for a word meaning that hasn't been generated yet (manual
  * drafts, edited sentences, or a failed generation). Async refresh replaces it
- * with the real in-context meaning. A fixed sentinel — not the Spanish token —
+ * with the real in-context meaning. A fixed sentinel — not the target word —
  * so "is this still a placeholder?" stays reliable even when a word's real
  * meaning is spelled the same in both languages (e.g. "no", cognates).
  */
@@ -53,15 +53,16 @@ export const SENTENCE_MAX_ROUND_COUNT = SENTENCE_MAX_GENERATION_ROUND_COUNT * 2;
 
 /** Input length limits. */
 export const SENTENCE_ENGLISH_PROMPT_MAX_LENGTH = 200;
-export const SENTENCE_SPANISH_TOKEN_MAX_LENGTH = 32;
-export const SENTENCE_DISTRACTOR_MAX_LENGTH = SENTENCE_SPANISH_TOKEN_MAX_LENGTH;
+export const SENTENCE_TARGET_TOKEN_MAX_LENGTH = 32;
+export const SENTENCE_DISTRACTOR_MAX_LENGTH = SENTENCE_TARGET_TOKEN_MAX_LENGTH;
 
 /**
- * Punctuation Spanish sentences may NOT contain in v1 (decision: round shape).
+ * Punctuation target sentences may NOT contain (decision: round shape).
  * Periods, exclamation, and question marks are allowed because they attach to a
- * word token without breaking whitespace splitting.
+ * word token without breaking whitespace splitting. So does the apostrophe:
+ * French "j'ai" is one tile.
  */
-export const SENTENCE_FORBIDDEN_PUNCTUATION = [",", ";", '"', "'", "(", ")", "/"] as const;
+export const SENTENCE_FORBIDDEN_PUNCTUATION = [",", ";", '"', "(", ")", "/"] as const;
 
 /**
  * Single sentence-round timer for the unified build-and-confirm board, used by

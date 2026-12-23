@@ -16,6 +16,7 @@ import { ConvexError, v } from "convex/values";
 import { getDuelParticipant, type PlayerRole } from "./helpers/auth";
 import { assertDuelMode } from "./rules/duelModeGuards";
 import { requireRelayValue, requireRelayState } from "../lib/duel/relayState";
+import { getPlayerDeck } from "../lib/duel/decks";
 import { RELAY_QUESTION_POINTS } from "../lib/duelConstants";
 import {
   buildRelayAdvancePatch,
@@ -439,7 +440,7 @@ function validateRelayHardUpgrade(
   // 🔥 hard-upgrade is disabled on sentence positions in v1 (decision #3):
   // keeping sentences at a fixed pool is what makes the served board equal the
   // validated board (plan R1). The toggle is also hidden client-side.
-  const pickedItem = duel.sessionItems[duel.itemOrder[position]];
+  const pickedItem = getPlayerDeck(duel, playerRole).sessionItems[duel.itemOrder[position]];
   const isSentence = pickedItem?.kind === "sentence";
   if (isSentence) {
     throw new ConvexError({

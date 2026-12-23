@@ -5,9 +5,12 @@ import { toast } from "sonner";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { getErrorMessage } from "@/lib/errors";
+import type { LearningLanguage } from "@/lib/languages";
 
 type ThemeTtsGenerationParams = {
   themeId: Id<"themes"> | null;
+  /** Audio is made for one language at a time. */
+  language: LearningLanguage;
   canGenerate: boolean;
   hasUnsavedChanges: boolean;
   itemLabel: "words" | "sentences";
@@ -16,14 +19,14 @@ type ThemeTtsGenerationParams = {
 
 /** A pending response belongs to the selection and edit state that started it. */
 export function useThemeTtsGeneration({
-  themeId, canGenerate, hasUnsavedChanges, itemLabel, applyRefreshedTheme,
+  themeId, language, canGenerate, hasUnsavedChanges, itemLabel, applyRefreshedTheme,
 }: ThemeTtsGenerationParams) {
   const convex = useConvex();
   const generateThemeTTS = useAction(api.themes.generateThemeTTS);
   const [isGeneratingTTS, setIsGeneratingTTS] = useState(false);
   const pendingRef = useRef(false);
   const contextRef = useRef(0);
-  useEffect(() => () => { contextRef.current += 1; }, [themeId, hasUnsavedChanges, canGenerate]);
+  useEffect(() => () => { contextRef.current += 1; }, [themeId, language, hasUnsavedChanges, canGenerate]);
 
   const generate = useCallback(async () => {
     if (!canGenerate || pendingRef.current) return;
@@ -39,7 +42,7 @@ export function useThemeTtsGeneration({
     pendingRef.current = true;
     setIsGeneratingTTS(true);
     try {
-      const result = await generateThemeTTS({ themeId });
+      const result = await generateThemeTTS({ themeId, language });
       if (contextRef.current !== context) return;
       const refreshed = await convex.query(api.themes.getTheme, { themeId });
       if (contextRef.current !== context) return;
@@ -59,7 +62,7 @@ export function useThemeTtsGeneration({
       pendingRef.current = false;
       setIsGeneratingTTS(false);
     }
-  }, [applyRefreshedTheme, canGenerate, convex, generateThemeTTS, hasUnsavedChanges, itemLabel, themeId]);
+  }, [applyRefreshedTheme, canGenerate, convex, generateThemeTTS, hasUnsavedChanges, itemLabel, language, themeId]);
 
   return { isGeneratingTTS, generate };
 }

@@ -128,6 +128,7 @@ export async function generateTheme(params: GenerateThemeParams): Promise<Genera
   const result = await callGenerateApi(
     {
       type: "theme",
+      language: params.language,
       themeName: params.themeName,
       themePrompt: params.themePrompt || undefined,
       wordCount: params.wordCount,
@@ -181,6 +182,7 @@ export async function regenerateForWord(params: RegenerateForWordParams): Promis
   const result = await callGenerateApi(
     {
       type: "regenerate-for-word",
+      language: params.language,
       themeName: params.themeName,
       wordType: params.wordType,
       newWord: params.newWord,
@@ -205,6 +207,7 @@ export async function addWord(params: AddWordParams): Promise<AddWordResult> {
   const result = await callGenerateApi(
     {
       type: "add-word",
+      language: params.language,
       themeName: params.themeName,
       wordType: params.wordType,
       newWord: params.newWord,
@@ -233,6 +236,7 @@ export async function generateMoreWords(params: GenerateMoreWordsParams): Promis
   const result = await callGenerateApi(
     {
       type: "generate-more-words",
+      language: params.language,
       themeName: params.themeName,
       wordType: params.wordType,
       count: params.count,
@@ -257,7 +261,7 @@ function isNumberArray(value: unknown): value is number[] {
 function isSentenceRoundInput(value: unknown): value is SentenceRoundInput {
   if (!isRecord(value)) return false;
   if (typeof value.englishPrompt !== "string") return false;
-  if (typeof value.spanishSentence !== "string") return false;
+  if (typeof value.targetSentence !== "string") return false;
   if (!isStringArray(value.wordMeanings)) return false;
   if (value.freeWordPositions !== undefined && !isNumberArray(value.freeWordPositions)) return false;
   return isStringArray(value.distractors);
@@ -284,6 +288,7 @@ export async function generateSentenceTheme(
   const result = await callGenerateApi(
     {
       type: "sentence-theme",
+      language: params.language,
       themeName: params.themeName,
       themePrompt: params.themePrompt || undefined,
       roundCount: params.roundCount,
@@ -313,10 +318,11 @@ export async function addSentenceRound(
   const result = await callGenerateApi(
     {
       type: "add-sentence-round",
+      language: params.language,
       themeName: params.themeName,
       englishPrompt: params.englishPrompt,
       existingEnglishPrompts: params.existingEnglishPrompts,
-      existingSpanishSentences: params.existingSpanishSentences,
+      existingTargetSentences: params.existingTargetSentences,
     },
     isSentenceRoundInput,
     "Failed to generate sentence"
@@ -343,9 +349,10 @@ export async function generateMoreSentenceRounds(
   const result = await callGenerateApi(
     {
       type: "generate-more-sentence-rounds",
+      language: params.language,
       themeName: params.themeName,
       roundCount: params.roundCount,
-      existingSpanishSentences: params.existingSpanishSentences,
+      existingTargetSentences: params.existingTargetSentences,
     },
     isSentenceRoundInputArray,
     "Failed to generate sentence rounds"
@@ -353,4 +360,40 @@ export async function generateMoreSentenceRounds(
 
   if (!result.success) return result;
   return { success: true, data: result.data };
+}
+
+// ============================================================================
+// Add Language API
+// ============================================================================
+
+export type AddLanguageWordsParams = Omit<
+  Extract<GenerateRequest, { type: "add-language-words" }>,
+  "type"
+>;
+
+export async function addLanguageWords(
+  params: AddLanguageWordsParams
+): Promise<GenerateThemeResult> {
+  const result = await callGenerateApi(
+    { type: "add-language-words", ...params },
+    isWordEntryArray,
+    "Failed to add the language"
+  );
+  return result.success ? { success: true, data: result.data } : result;
+}
+
+export type AddLanguageSentenceRoundsParams = Omit<
+  Extract<GenerateRequest, { type: "add-language-sentence-rounds" }>,
+  "type"
+>;
+
+export async function addLanguageSentenceRounds(
+  params: AddLanguageSentenceRoundsParams
+): Promise<GenerateSentenceThemeResult> {
+  const result = await callGenerateApi(
+    { type: "add-language-sentence-rounds", ...params },
+    isSentenceRoundInputArray,
+    "Failed to add the language"
+  );
+  return result.success ? { success: true, data: result.data } : result;
 }

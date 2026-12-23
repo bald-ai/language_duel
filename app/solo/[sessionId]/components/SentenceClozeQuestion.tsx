@@ -19,6 +19,7 @@ import { getListenButtonStyle } from "@/lib/sentenceGameplay/listenButton";
 import { useSentenceClozeKeyboard } from "../hooks/useSentenceClozeKeyboard";
 import { Level0Input } from "@/app/game/levels";
 import { SpeakerIcon } from "@/app/components/icons";
+import type { LearningLanguage } from "@/lib/languages";
 import type { SessionSentenceItem } from "@/lib/sessionItems";
 import type { SoloSessionState } from "@/lib/soloPracticeRuntime";
 
@@ -51,6 +52,7 @@ const levelBadgeStyles: Record<0 | 1 | 2 | 3, { color: string; borderColor: stri
 interface SentenceClozeQuestionProps {
   session: SoloSessionState;
   currentSentence: SessionSentenceItem;
+  language: LearningLanguage;
   hasMultipleThemes: boolean;
   onCorrect: () => void;
   onIncorrect: () => void;
@@ -62,6 +64,7 @@ interface SentenceClozeQuestionProps {
 export function SentenceClozeQuestion({
   session,
   currentSentence,
+  language,
   hasMultipleThemes,
   onCorrect,
   onIncorrect,
@@ -71,8 +74,8 @@ export function SentenceClozeQuestion({
 }: SentenceClozeQuestionProps) {
   const colors = useAppearanceColors();
   const cloze = useMemo(
-    () => buildSoloSentenceCloze(currentSentence, session.questionLevel),
-    [currentSentence, session.questionLevel]
+    () => buildSoloSentenceCloze(currentSentence, session.questionLevel, language),
+    [currentSentence, language, session.questionLevel]
   );
   const [filledBlanks, setFilledBlanks] = useState<SoloSentencePlacement[]>([]);
   const [wrongChipId, setWrongChipId] = useState<string | null>(null);
@@ -101,7 +104,7 @@ export function SentenceClozeQuestion({
       if (isLocked || usedChipIds.has(chip.id) || nextBlankPosition === null) return;
 
       const placement = evaluateSoloSentencePlacement({
-        spanishSentence: currentSentence.spanishSentence,
+        targetSentence: currentSentence.targetSentence,
         cloze, filledBlanks, blankPosition: nextBlankPosition, chip,
       });
       if (!placement.correct) {
@@ -130,7 +133,7 @@ export function SentenceClozeQuestion({
       nextBlankPosition,
       cloze,
       filledBlanks,
-      currentSentence.spanishSentence,
+      currentSentence.targetSentence,
       onIncorrect,
       onCorrect,
     ]
@@ -292,7 +295,7 @@ function SentenceRecognition({ currentSentence, onCorrect, onIncorrect, isTTSPla
     <>
       <Level0Input
         word={currentSentence.englishPrompt}
-        answer={currentSentence.spanishSentence}
+        answer={currentSentence.targetSentence}
         onGotIt={handleRecognitionGotIt}
         onNotYet={handleRecognitionNotYet}
         dataTestIdBase="solo-practice-sentence-level0"

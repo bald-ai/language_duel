@@ -9,6 +9,8 @@ import {
 } from "../constants";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { ModalShell } from "@/app/components/modals/ModalShell";
+import { LanguagePicker } from "@/app/components/LanguagePicker";
+import type { LearningLanguage } from "@/lib/languages";
 import { WordTypeCarousel } from "./WordTypeCarousel";
 import { themeActionButtonClassName, themeOutlineButtonClassName, getThemeActionButtonStyle, getThemeOutlineButtonStyle } from "./themeStyles";
 
@@ -17,11 +19,13 @@ interface GenerateThemeModalProps {
   themeName: string;
   themePrompt: string;
   wordType: WordType;
+  language: LearningLanguage;
   isGenerating: boolean;
   error?: string | null;
   onThemeNameChange: (name: string) => void;
   onThemePromptChange: (prompt: string) => void;
   onWordTypeChange: (wordType: WordType) => void;
+  onLanguageChange: (language: LearningLanguage) => void;
   onGenerate: () => void;
   onClose: () => void;
 }
@@ -31,11 +35,13 @@ export function GenerateThemeModal({
   themeName,
   themePrompt,
   wordType,
+  language,
   isGenerating,
   error,
   onThemeNameChange,
   onThemePromptChange,
   onWordTypeChange,
+  onLanguageChange,
   onGenerate,
   onClose,
 }: GenerateThemeModalProps) {
@@ -47,6 +53,13 @@ export function GenerateThemeModal({
       <WordTypeCarousel value={wordType} onChange={onWordTypeChange} disabled={isGenerating} />
 
       <div className="mb-6 space-y-4">
+        <LanguagePicker
+          label="Answers in"
+          value={language}
+          onChange={onLanguageChange}
+          disabled={isGenerating}
+          testIdPrefix="theme-generate-language"
+        />
         <div>
           <input
             type="text"

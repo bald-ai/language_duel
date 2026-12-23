@@ -19,10 +19,10 @@ describe("generation input boundaries", () => {
       data: { type: "sentence-theme", roundCount, themeName: "Animals" } });
   });
   it.each([null, 1.5, Infinity, NaN, 0, 11])("rejects invalid generate-more sentence counts %s", roundCount => {
-    expect(parseGenerateRequest({ ...theme, type: "generate-more-sentence-rounds", roundCount, existingSpanishSentences: [] })).toMatchObject({ ok: false });
+    expect(parseGenerateRequest({ ...theme, type: "generate-more-sentence-rounds", roundCount, existingTargetSentences: [] })).toMatchObject({ ok: false });
   });
   it.each([1, 10])("accepts generate-more sentence count %s at the boundary", roundCount => {
-    expect(parseGenerateRequest({ ...theme, type: "generate-more-sentence-rounds", roundCount, existingSpanishSentences: [] })).toMatchObject({ ok: true, data: { roundCount } });
+    expect(parseGenerateRequest({ ...theme, type: "generate-more-sentence-rounds", roundCount, existingTargetSentences: [] })).toMatchObject({ ok: true, data: { roundCount } });
   });
   it.each([null, 1.5, Infinity, NaN, 0, 21])("rejects invalid word counts %s", wordCount => {
     expect(parseGenerateRequest({ ...theme, wordCount })).toMatchObject({ ok: false });

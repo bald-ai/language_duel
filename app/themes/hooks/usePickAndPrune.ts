@@ -1,5 +1,6 @@
 import { moveReviewItem, sortReviewItems } from "../lib/pickAndPruneItems";
 import { useCallback, useMemo, useReducer } from "react";
+import type { LearningLanguage } from "@/lib/languages";
 import type { WordEntry } from "@/lib/types";
 import type { WordType } from "../constants";
 import { createSaveRequestId } from "../lib/saveRequestId";
@@ -14,6 +15,7 @@ export type PickAndPruneDraft = {
   kind: "new-theme";
   name: string;
   description: string;
+  language: LearningLanguage;
   wordType: WordType;
   visibility: "private" | "shared";
   friendsCanEdit: boolean;
@@ -104,6 +106,7 @@ export function usePickAndPrune() {
             kind: "new-theme",
             name: params.name,
             description: params.description,
+            language: params.language,
             wordType: params.wordType,
             visibility: params.visibility,
             friendsCanEdit: params.friendsCanEdit,

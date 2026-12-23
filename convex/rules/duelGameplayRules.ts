@@ -42,7 +42,7 @@ export function buildAnswerPatch(params: {
   questionIndex: number;
 }): Partial<Doc<"duels">> {
   const { duel, playerRole, isChallenger, selectedAnswer, questionIndex } = params;
-  const currentQuestion = requireWordDuelQuestion(duel, questionIndex);
+  const currentQuestion = requireWordDuelQuestion(duel, playerRole, questionIndex);
   const isCorrect = selectedAnswer === currentQuestion.correctOption;
   const roleView = forRole(duel, playerRole);
 
@@ -147,7 +147,7 @@ export function buildFinalCompletionPatch(
 ): Partial<Doc<"duels">> {
   // Clamp the post-completion index to the last real position. Callers pass
   // `nextItemIndex` one past the end (the would-be next round); leaving it that
-  // way puts `currentItemIndex` out of `duelQuestions`/`itemOrder` and the
+  // way puts `currentItemIndex` out of `itemOrder` and the
   // client narrowing on the completed-state final-results screen then crashes
   // when the last position is a sentence (no word question to narrow to).
   const lastRealIndex = Math.max(0, nextItemIndex - 1);

@@ -125,7 +125,7 @@ describe("/api/generate request validation", () => {
       themeName: "Animals",
       englishPrompt: " The cat sleeps ",
       existingEnglishPrompts: ["The dog runs"],
-      existingSpanishSentences: ["El perro corre"],
+      existingTargetSentences: ["El perro corre"],
     });
 
     expect(result.ok).toBe(true);

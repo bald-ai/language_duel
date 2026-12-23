@@ -3,41 +3,105 @@
  */
 
 /**
- * Strips the (Irr) marker from verbs
+ * Notes a stored answer can end with. `(Irr)` flags an irregular verb. `(m)` /
+ * `(f)` give the gender of a French noun whose article is elided: "l'eau" alone
+ * hides whether the noun is masculine or feminine.
  */
-export const stripIrr = (str: string): string => {
-  return str
-    .replace(/\(irr\)$/i, "") // Strip (Irr) marker (case-insensitive)
-    .trim();
+const ANSWER_MARKER_PATTERN = /\s*\((irr|m|f)\)$/i;
+
+export type AnswerMarker = "irr" | "m" | "f";
+
+export const getAnswerMarker = (answer: string): AnswerMarker | null => {
+  const match = answer.trim().match(ANSWER_MARKER_PATTERN);
+  return match ? (match[1].toLowerCase() as AnswerMarker) : null;
+};
+
+/** The answer as it is spoken, typed and compared: without its marker. */
+export const stripAnswerMarker = (answer: string): string =>
+  answer.trim().replace(ANSWER_MARKER_PATTERN, "").trim();
+
+/**
+ * The answer as it is shown once revealed. The gender of an elided noun stays
+ * ("l'eau (f)"); it must never show on an open question, where it would give
+ * the correct option away.
+ */
+export const formatRevealedAnswer = (answer: string): string => {
+  const marker = getAnswerMarker(answer);
+  const cleanAnswer = stripAnswerMarker(answer);
+  return marker === "m" || marker === "f" ? `${cleanAnswer} (${marker})` : cleanAnswer;
+};
+
+const APOSTROPHES = /[’‘ʼ`´]/g;
+
+/** Curly apostrophes from keyboards and generated text become the plain one. */
+export const normalizeApostrophes = (value: string): string => value.replace(APOSTROPHES, "'");
+
+/**
+ * Characters the learner fills in. Spaces, apostrophes and hyphens are shown for
+ * free, so "l'eau" is typed as l-e-a-u.
+ */
+export const isAnswerLetter = (char: string): boolean => /[\p{L}\p{N}]/u.test(char);
+
+/** Uppercase for one letter tile. "ß" has no one-letter capital, so it stays. */
+export const upperCaseLetter = (letter: string): string => {
+  const upper = letter.toUpperCase();
+  return upper.length === letter.length ? upper : letter;
 };
 
 /**
- * Indices of the non-space characters in an answer (after stripping the (Irr)
- * marker). These are the positions a learner can reveal one letter at a time;
- * spaces are skipped because they are shown for free.
+ * Indices of the letters in an answer (without its marker). These are the
+ * positions a learner can reveal one letter at a time.
  */
 export const revealablePositions = (answer: string): number[] =>
-  stripIrr(answer)
+  stripAnswerMarker(answer)
     .split("")
-    .map((char, idx) => (char !== " " ? idx : -1))
+    .map((char, idx) => (isAnswerLetter(char) ? idx : -1))
     .filter((idx) => idx !== -1);
+
+/** Letters that keyboards without them spell with two: Straße/Strasse, œuf/oeuf. */
+const LETTER_EXPANSIONS: Record<string, string> = { ß: "ss", œ: "oe", æ: "ae" };
 
 /**
  * Shared normalization for answer-style comparisons.
- * Removes accents, lowercases, trims, and collapses internal whitespace.
+ * Removes accents, lowercases, trims, collapses internal whitespace, spells out
+ * ligatures and ignores the answer marker.
  */
-export const normalizeForComparison = (
-  str: string,
-  options?: { stripIrregularMarker?: boolean }
-): string => {
-  const baseValue = options?.stripIrregularMarker === false ? str : stripIrr(str);
-
-  return baseValue
+export const normalizeForComparison = (str: string): string =>
+  normalizeApostrophes(stripAnswerMarker(str))
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
+    .replace(/[ßœæ]/g, (letter) => LETTER_EXPANSIONS[letter])
     .trim()
     .replace(/\s+/g, " ");
+
+/**
+ * Whether a typed letter fills one letter slot. Accents are optional, and the
+ * first half of a two-letter spelling is enough ("s" fills the ß slot).
+ */
+export const matchesLetterSlot = (typed: string, expected: string): boolean => {
+  const typedLetter = normalizeForComparison(typed);
+  if (typedLetter === "") return false;
+  const expectedLetter = normalizeForComparison(expected);
+  return typedLetter === expectedLetter || typedLetter === expectedLetter[0];
+};
+
+const UMLAUT_SPELLINGS: Record<string, string> = { ä: "ae", ö: "oe", ü: "ue" };
+
+/** German keyboards aside, "schoen" is the standard way to type "schön". */
+const spellOutUmlauts = (value: string): string =>
+  value
+    .normalize("NFC")
+    .toLowerCase()
+    .replace(/[äöü]/g, (letter) => UMLAUT_SPELLINGS[letter]);
+
+/** Whether a fully typed answer is accepted for the stored one. */
+export const matchesTypedAnswer = (typed: string, answer: string): boolean => {
+  const normalizedTyped = normalizeForComparison(typed);
+  return (
+    normalizedTyped === normalizeForComparison(answer) ||
+    normalizedTyped === normalizeForComparison(spellOutUmlauts(answer))
+  );
 };
 
 export interface LetterSlot {
@@ -46,36 +110,45 @@ export interface LetterSlot {
 }
 
 /**
- * Build typeable letter slots from a cleaned answer, skipping spaces and
- * keeping each kept letter's original index within the answer.
+ * Build typeable letter slots from a cleaned answer, skipping the characters
+ * shown for free and keeping each kept letter's original index in the answer.
  */
 export const buildLetterSlots = (cleanAnswer: string): LetterSlot[] => {
   const slots: LetterSlot[] = [];
   cleanAnswer.split("").forEach((char, idx) => {
-    if (char !== " ") {
+    if (isAnswerLetter(char)) {
       slots.push({ char: char.toLowerCase(), originalIndex: idx });
     }
   });
   return slots;
 };
 
+export interface LetterSlotWord {
+  /** Free characters printed before the word, e.g. the apostrophe of "l'eau". */
+  prefix: string;
+  slots: LetterSlot[];
+}
+
 /**
  * Bucket letter slots into per-word groups. A word boundary is a gap of more
- * than one in the slots' original indices (i.e. one or more skipped spaces).
+ * than one in the slots' original indices (i.e. one or more free characters);
+ * an apostrophe or hyphen in that gap is kept as the next word's prefix.
  * Pure so the grouping is unit-testable without React.
  */
-export const groupSlotsByWord = (slots: LetterSlot[]): LetterSlot[][] => {
-  const words: LetterSlot[][] = [];
-  let current: LetterSlot[] = [];
-  let lastOriginalIndex = -1;
+export const groupSlotsByWord = (cleanAnswer: string, slots: LetterSlot[]): LetterSlotWord[] => {
+  const words: LetterSlotWord[] = [];
+  let nextIndex = 0;
   slots.forEach((slot) => {
-    if (lastOriginalIndex !== -1 && slot.originalIndex - lastOriginalIndex > 1 && current.length > 0) {
-      words.push(current);
-      current = [];
+    const current = words[words.length - 1];
+    if (current && slot.originalIndex === nextIndex) {
+      current.slots.push(slot);
+    } else {
+      words.push({
+        prefix: cleanAnswer.slice(nextIndex, slot.originalIndex).trim(),
+        slots: [slot],
+      });
     }
-    current.push(slot);
-    lastOriginalIndex = slot.originalIndex;
+    nextIndex = slot.originalIndex + 1;
   });
-  if (current.length > 0) words.push(current);
   return words;
 };

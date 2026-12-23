@@ -1,3 +1,4 @@
+import type { EditedRow } from "@/lib/themes/languageVersions";
 import type { SentenceRoundInput } from "@/lib/themes/sentenceTypes";
 import {
   buildPlaceholderSentenceWordMeanings,
@@ -10,19 +11,19 @@ import {
  * editor stops offering stale audio before the save-time reconcile runs.
  */
 function clearTtsIfChanged(
-  round: SentenceRoundInput,
+  round: EditedRow<SentenceRoundInput>,
   changed: boolean,
-): SentenceRoundInput {
+): EditedRow<SentenceRoundInput> {
   if (!changed || round.ttsStorageId === undefined) return round;
   const { ttsStorageId: _dropTtsStorageId, ...rest } = round;
   return rest;
 }
 
 function updateEnglishPrompt(
-  round: SentenceRoundInput,
+  round: EditedRow<SentenceRoundInput>,
   nextValue: string,
-): SentenceRoundInput {
-  // English or Spanish edits invalidate the audio (word-parity): drop
+): EditedRow<SentenceRoundInput> {
+  // English or target-sentence edits invalidate the audio (word-parity): drop
   // the id immediately so a stale play button isn't shown before save.
   const changed = round.englishPrompt !== nextValue;
   return clearTtsIfChanged(
@@ -31,10 +32,10 @@ function updateEnglishPrompt(
           ...round,
           englishPrompt: nextValue,
           wordMeanings: buildPlaceholderSentenceWordMeanings(
-            round.spanishSentence,
+            round.targetSentence,
           ),
           freeWordPositions: normalizeSentenceFreeWordPositions(
-            round.spanishSentence,
+            round.targetSentence,
             round.freeWordPositions,
           ),
         }
@@ -42,17 +43,17 @@ function updateEnglishPrompt(
     changed,
   );
 }
-function updateSpanishSentence(
-  round: SentenceRoundInput,
+function updateTargetSentence(
+  round: EditedRow<SentenceRoundInput>,
   nextValue: string,
-): SentenceRoundInput {
-  const changed = round.spanishSentence !== nextValue;
-  const wordsChanged = sentenceTokensChanged(round.spanishSentence, nextValue);
+): EditedRow<SentenceRoundInput> {
+  const changed = round.targetSentence !== nextValue;
+  const wordsChanged = sentenceTokensChanged(round.targetSentence, nextValue);
   return clearTtsIfChanged(
     changed
       ? {
           ...round,
-          spanishSentence: nextValue,
+          targetSentence: nextValue,
           wordMeanings: buildPlaceholderSentenceWordMeanings(nextValue),
           freeWordPositions: wordsChanged
             ? []
@@ -61,22 +62,22 @@ function updateSpanishSentence(
                 round.freeWordPositions,
               ),
         }
-      : { ...round, spanishSentence: nextValue },
+      : { ...round, targetSentence: nextValue },
     changed,
   );
 }
 
 /** Update an authored field and invalidate derived content only when its source changes. */
 export function updateSentenceRoundField(
-  round: SentenceRoundInput,
+  round: EditedRow<SentenceRoundInput>,
   edit: {
-    field: "english" | "spanish" | "distractor";
+    field: "english" | "target" | "distractor";
     distractorIndex?: number;
   },
   nextValue: string,
-): SentenceRoundInput {
+): EditedRow<SentenceRoundInput> {
   if (edit.field === "english") return updateEnglishPrompt(round, nextValue);
-  if (edit.field === "spanish") return updateSpanishSentence(round, nextValue);
+  if (edit.field === "target") return updateTargetSentence(round, nextValue);
   // Distractor-only edits keep the audio.
   const distractors = [...round.distractors];
   distractors[edit.distractorIndex ?? 0] = nextValue;

@@ -8,7 +8,7 @@ import { cssVarColors } from "@/app/components/themeCssVars";
 function props() {
   return {
     session: { ...initializeSoloSession({ items: [{ kind: "sentence", maxLevel: 1 }], initialConfidenceByItemIndex: null, random: () => 0 }), questionLevel: 1 as const },
-    currentSentence: { kind: "sentence" as const, englishPrompt: "I eat", spanishSentence: "Yo como", wordMeanings: ["I", "eat"], freeWordPositions: [1], distractors: ["bebo"], themeId: "theme" as Id<"themes">, themeName: "Basics", ttsStorageId: "audio" as Id<"_storage"> },
+    currentSentence: { kind: "sentence" as const, englishPrompt: "I eat", targetSentence: "Yo como", wordMeanings: ["I", "eat"], freeWordPositions: [1], distractors: ["bebo"], themeId: "theme" as Id<"themes">, themeName: "Basics", ttsStorageId: "audio" as Id<"_storage"> },
     hasMultipleThemes: true, onCorrect: vi.fn(), onIncorrect: vi.fn(), isTTSPlaying: false, isTTSDisabled: false, onPlayTTS: vi.fn(),
   };
 }

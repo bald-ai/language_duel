@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { revealablePositions } from "@/lib/stringUtils";
-import { tokenizeSpanishSentence } from "@/lib/themes/sentenceValidation";
+import { tokenizeTargetSentence } from "@/lib/themes/sentenceValidation";
 import { sentenceItemMaxLevel } from "@/lib/soloSentenceRuntime";
 import type { SessionItem } from "@/lib/sessionItems";
 import type { ConfidenceLevel } from "../components/ConfidenceSlider";
@@ -126,7 +126,7 @@ export function useSoloLearnState({
       const allPositions =
         item.kind === "word"
           ? revealablePositions(item.answer)
-          : tokenizeSpanishSentence(item.spanishSentence).map((_, i) => i);
+          : tokenizeTargetSentence(item.targetSentence).map((_, i) => i);
       nextHintStates[`${sessionSourceKey}-${index}`] = {
         hintCount: allPositions.length,
         revealedPositions: allPositions,

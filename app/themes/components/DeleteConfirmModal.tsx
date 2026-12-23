@@ -2,11 +2,16 @@
 
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { ConfirmModal } from "@/app/components/modals/ConfirmModal";
+import { formatLanguageNames, type LearningLanguage } from "@/lib/languages";
+
+const ITEM_LABELS = { theme: "Theme", word: "Word", sentence: "Sentence" } as const;
 
 interface DeleteConfirmModalProps {
   isOpen: boolean;
   itemName: string;
-  itemType: "theme" | "word";
+  itemType: "theme" | "word" | "sentence";
+  /** Other languages that lose the item too. */
+  otherLanguages?: readonly LearningLanguage[];
   isDeleting?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -16,6 +21,7 @@ export function DeleteConfirmModal({
   isOpen,
   itemName,
   itemType,
+  otherLanguages = [],
   isDeleting = false,
   onConfirm,
   onCancel,
@@ -23,7 +29,9 @@ export function DeleteConfirmModal({
   const colors = useAppearanceColors();
   if (!isOpen) return null;
 
-  const label = itemType === "theme" ? "Theme" : "Word";
+  const label = ITEM_LABELS[itemType];
+  const otherLanguagesNote =
+    otherLanguages.length > 0 ? `, and its ${formatLanguageNames(otherLanguages)} too` : "";
 
   return (
     <ConfirmModal
@@ -56,7 +64,7 @@ export function DeleteConfirmModal({
       <p className="text-sm mb-6 text-center" style={{ color: colors.text.muted }}>
         {itemType === "theme"
           ? "This will permanently delete this theme and all its items."
-          : "This will remove the word from this theme."}
+          : `This will remove the ${itemType} from this theme${otherLanguagesNote}.`}
       </p>
     </ConfirmModal>
   );

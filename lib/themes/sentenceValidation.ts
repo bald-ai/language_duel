@@ -7,7 +7,7 @@
  * comparisons for duplicate detection (see `lib/stringUtils.ts`).
  */
 
-import { normalizeForComparison } from "../stringUtils";
+import { normalizeApostrophes, normalizeForComparison } from "../stringUtils";
 import {
   SENTENCE_DISTRACTOR_COUNT,
   SENTENCE_DISTRACTOR_MAX_LENGTH,
@@ -17,7 +17,7 @@ import {
   SENTENCE_MAX_TOKENS,
   SENTENCE_MIN_ROUND_COUNT,
   SENTENCE_MIN_TOKENS,
-  SENTENCE_SPANISH_TOKEN_MAX_LENGTH,
+  SENTENCE_TARGET_TOKEN_MAX_LENGTH,
   SENTENCE_WORD_MEANING_PLACEHOLDER,
 } from "./sentenceConstants";
 import type { SentenceRoundInput } from "./sentenceTypes";
@@ -25,11 +25,11 @@ import type { SentenceRoundInput } from "./sentenceTypes";
 export type SentenceRoundIssue =
   | { type: "english_empty"; roundIndex: number }
   | { type: "english_too_long"; roundIndex: number }
-  | { type: "spanish_empty"; roundIndex: number }
-  | { type: "spanish_too_few_tokens"; roundIndex: number; tokenCount: number }
-  | { type: "spanish_too_many_tokens"; roundIndex: number; tokenCount: number }
-  | { type: "spanish_token_too_long"; roundIndex: number; tokenIndex: number; token: string }
-  | { type: "spanish_forbidden_punctuation"; roundIndex: number; character: string }
+  | { type: "target_empty"; roundIndex: number }
+  | { type: "target_too_few_tokens"; roundIndex: number; tokenCount: number }
+  | { type: "target_too_many_tokens"; roundIndex: number; tokenCount: number }
+  | { type: "target_token_too_long"; roundIndex: number; tokenIndex: number; token: string }
+  | { type: "target_forbidden_punctuation"; roundIndex: number; character: string }
   | { type: "word_meanings_missing"; roundIndex: number }
   | {
       type: "word_meanings_count";
@@ -67,8 +67,8 @@ export type SentenceRoundIssue =
       type: "duplicate_round";
       firstRoundIndex: number;
       secondRoundIndex: number;
-      firstSpanish: string;
-      secondSpanish: string;
+      firstTarget: string;
+      secondTarget: string;
     };
 
 export type SentenceRoundIssueOptions = {
@@ -82,26 +82,40 @@ export type NormalizedSentenceRoundInput = SentenceRoundInput & {
 };
 
 /**
- * Whitespace-split tokens of a Spanish sentence — the gameplay tile pool.
- * Punctuation stays attached to its host word (decision: round shape).
+ * One spelling for stored sentences: plain apostrophes, single spaces, and
+ * sentence marks attached to their word. French typography puts a (non-breaking)
+ * space before "?" and "!", which would otherwise become a tile of its own.
  */
-export function tokenizeSpanishSentence(spanish: string): string[] {
-  const trimmed = spanish.trim();
-  if (trimmed === "") return [];
-  return trimmed.split(/\s+/);
+export function normalizeTargetSentence(targetSentence: string): string {
+  return normalizeApostrophes(targetSentence)
+    .replace(/\s+([.!?…]+)(?=\s|$)/g, "$1")
+    .replace(/([¿¡])\s+/g, "$1")
+    .trim()
+    .replace(/\s+/g, " ");
 }
 
-export function buildPlaceholderSentenceWordMeanings(spanish: string): string[] {
-  return tokenizeSpanishSentence(spanish).map(() => SENTENCE_WORD_MEANING_PLACEHOLDER);
+/**
+ * Whitespace-split tokens of a target sentence — the gameplay tile pool.
+ * Punctuation stays attached to its host word (decision: round shape), and so
+ * do elided words ("j'ai", "l'eau").
+ */
+export function tokenizeTargetSentence(targetSentence: string): string[] {
+  const normalized = normalizeTargetSentence(targetSentence);
+  if (normalized === "") return [];
+  return normalized.split(" ");
+}
+
+export function buildPlaceholderSentenceWordMeanings(targetSentence: string): string[] {
+  return tokenizeTargetSentence(targetSentence).map(() => SENTENCE_WORD_MEANING_PLACEHOLDER);
 }
 
 export function normalizeSentenceWordMeanings(
-  spanish: string,
+  targetSentence: string,
   wordMeanings: readonly string[] | undefined
 ): string[] {
-  const tokens = tokenizeSpanishSentence(spanish);
+  const tokens = tokenizeTargetSentence(targetSentence);
   if (!wordMeanings || wordMeanings.length !== tokens.length) {
-    return buildPlaceholderSentenceWordMeanings(spanish);
+    return buildPlaceholderSentenceWordMeanings(targetSentence);
   }
 
   return tokens.map((_token, index) => {
@@ -115,10 +129,10 @@ function tokenGroupKey(token: string): string {
 }
 
 export function normalizeSentenceFreeWordPositions(
-  spanish: string,
+  targetSentence: string,
   freeWordPositions: readonly number[] | undefined
 ): number[] {
-  const tokens = tokenizeSpanishSentence(spanish);
+  const tokens = tokenizeTargetSentence(targetSentence);
   if (!freeWordPositions || tokens.length === 0) return [];
 
   const requestedKeys = new Set<string>();
@@ -135,16 +149,16 @@ export function normalizeSentenceFreeWordPositions(
 }
 
 export function toggleSentenceFreeWordPosition(
-  spanish: string,
+  targetSentence: string,
   freeWordPositions: readonly number[] | undefined,
   tokenIndex: number
 ): number[] {
-  const tokens = tokenizeSpanishSentence(spanish);
+  const tokens = tokenizeTargetSentence(targetSentence);
   if (tokenIndex < 0 || tokenIndex >= tokens.length) {
-    return normalizeSentenceFreeWordPositions(spanish, freeWordPositions);
+    return normalizeSentenceFreeWordPositions(targetSentence, freeWordPositions);
   }
 
-  const current = new Set(normalizeSentenceFreeWordPositions(spanish, freeWordPositions));
+  const current = new Set(normalizeSentenceFreeWordPositions(targetSentence, freeWordPositions));
   const targetKey = tokenGroupKey(tokens[tokenIndex]);
   const groupPositions = tokens.flatMap((token, index) =>
     tokenGroupKey(token) === targetKey ? [index] : []
@@ -159,20 +173,20 @@ export function toggleSentenceFreeWordPosition(
     }
   }
 
-  return normalizeSentenceFreeWordPositions(spanish, Array.from(current));
+  return normalizeSentenceFreeWordPositions(targetSentence, Array.from(current));
 }
 
-export function sentenceTokensChanged(leftSpanish: string, rightSpanish: string): boolean {
-  const leftTokens = tokenizeSpanishSentence(leftSpanish);
-  const rightTokens = tokenizeSpanishSentence(rightSpanish);
+export function sentenceTokensChanged(leftTarget: string, rightTarget: string): boolean {
+  const leftTokens = tokenizeTargetSentence(leftTarget);
+  const rightTokens = tokenizeTargetSentence(rightTarget);
   if (leftTokens.length !== rightTokens.length) return true;
 
   return leftTokens.some((token, index) => tokenGroupKey(token) !== tokenGroupKey(rightTokens[index]));
 }
 
 export function hasPlaceholderSentenceWordMeanings(round: SentenceRoundInput): boolean {
-  const placeholders = buildPlaceholderSentenceWordMeanings(round.spanishSentence);
-  const meanings = normalizeSentenceWordMeanings(round.spanishSentence, round.wordMeanings);
+  const placeholders = buildPlaceholderSentenceWordMeanings(round.targetSentence);
+  const meanings = normalizeSentenceWordMeanings(round.targetSentence, round.wordMeanings);
   if (placeholders.length !== meanings.length) return true;
   return meanings.some((meaning, index) => meaning === placeholders[index]);
 }
@@ -203,30 +217,30 @@ export function collectSentenceRoundIssues(
   options: SentenceRoundIssueOptions = {}
 ): SentenceRoundIssue[] {
   const issues: SentenceRoundIssue[] = [];
-  const seenSpanish = new Map<string, { index: number; spanish: string }>();
+  const seenTargetSentences = new Map<string, { index: number; targetSentence: string }>();
 
   rounds.forEach((round, roundIndex) => {
-    const trimmedSpanish =
-      typeof round.spanishSentence === "string" ? round.spanishSentence.trim() : "";
+    const trimmedTarget =
+      typeof round.targetSentence === "string" ? round.targetSentence.trim() : "";
     issues.push(
       ...englishPromptIssues(round.englishPrompt, roundIndex),
-      ...spanishSentenceIssues(round, trimmedSpanish, roundIndex, options),
-      ...distractorIssues(round.distractors, trimmedSpanish, roundIndex)
+      ...targetSentenceIssues(round, trimmedTarget, roundIndex, options),
+      ...distractorIssues(round.distractors, trimmedTarget, roundIndex)
     );
 
-    if (trimmedSpanish !== "") {
-      const normalizedSpanish = normalizeForComparison(trimmedSpanish);
-      const existing = seenSpanish.get(normalizedSpanish);
+    if (trimmedTarget !== "") {
+      const normalizedTarget = normalizeForComparison(trimmedTarget);
+      const existing = seenTargetSentences.get(normalizedTarget);
       if (existing) {
         issues.push({
           type: "duplicate_round",
           firstRoundIndex: existing.index,
           secondRoundIndex: roundIndex,
-          firstSpanish: existing.spanish,
-          secondSpanish: trimmedSpanish,
+          firstTarget: existing.targetSentence,
+          secondTarget: trimmedTarget,
         });
       } else {
-        seenSpanish.set(normalizedSpanish, { index: roundIndex, spanish: trimmedSpanish });
+        seenTargetSentences.set(normalizedTarget, { index: roundIndex, targetSentence: trimmedTarget });
       }
     }
   });
@@ -243,30 +257,30 @@ function englishPromptIssues(englishPrompt: string, roundIndex: number): Sentenc
   return [];
 }
 
-function spanishSentenceIssues(
+function targetSentenceIssues(
   round: SentenceRoundInput,
-  trimmedSpanish: string,
+  trimmedTarget: string,
   roundIndex: number,
   options: SentenceRoundIssueOptions
 ): SentenceRoundIssue[] {
-  if (trimmedSpanish.length < 1) return [{ type: "spanish_empty", roundIndex }];
+  if (trimmedTarget.length < 1) return [{ type: "target_empty", roundIndex }];
 
   const issues: SentenceRoundIssue[] = [];
-  const forbidden = findForbiddenPunctuation(trimmedSpanish);
+  const forbidden = findForbiddenPunctuation(trimmedTarget);
   if (forbidden !== null) {
-    issues.push({ type: "spanish_forbidden_punctuation", roundIndex, character: forbidden });
+    issues.push({ type: "target_forbidden_punctuation", roundIndex, character: forbidden });
   }
 
-  const tokens = tokenizeSpanishSentence(trimmedSpanish);
+  const tokens = tokenizeTargetSentence(trimmedTarget);
   if (tokens.length < SENTENCE_MIN_TOKENS) {
-    issues.push({ type: "spanish_too_few_tokens", roundIndex, tokenCount: tokens.length });
+    issues.push({ type: "target_too_few_tokens", roundIndex, tokenCount: tokens.length });
   } else if (tokens.length > SENTENCE_MAX_TOKENS) {
-    issues.push({ type: "spanish_too_many_tokens", roundIndex, tokenCount: tokens.length });
+    issues.push({ type: "target_too_many_tokens", roundIndex, tokenCount: tokens.length });
   }
 
   tokens.forEach((token, tokenIndex) => {
-    if (token.length > SENTENCE_SPANISH_TOKEN_MAX_LENGTH) {
-      issues.push({ type: "spanish_token_too_long", roundIndex, tokenIndex, token });
+    if (token.length > SENTENCE_TARGET_TOKEN_MAX_LENGTH) {
+      issues.push({ type: "target_token_too_long", roundIndex, tokenIndex, token });
     }
   });
 
@@ -317,7 +331,7 @@ function freeWordPositionIssues(
 
 function distractorIssues(
   distractors: SentenceRoundInput["distractors"],
-  trimmedSpanish: string,
+  trimmedTarget: string,
   roundIndex: number
 ): SentenceRoundIssue[] {
   const rawDistractors = Array.isArray(distractors) ? distractors : [];
@@ -326,7 +340,7 @@ function distractorIssues(
     issues.push({ type: "distractor_count", roundIndex, actualCount: rawDistractors.length });
   }
 
-  const correctTokens = tokenizeSpanishSentence(trimmedSpanish);
+  const correctTokens = tokenizeTargetSentence(trimmedTarget);
   const correctWordsByPunctuationless = new Set<string>(
     correctTokens.map((token) => normalizeForDistractorComparison(token))
   );
@@ -390,21 +404,21 @@ const sentenceLabel = (roundIndex: number) => `Sentence ${roundIndex + 1}`;
 const sentenceIssueFormatters: SentenceIssueFormatters = {
   english_empty: (issue) => `${sentenceLabel(issue.roundIndex)}: English prompt must be at least 1 character`,
   english_too_long: (issue) => `${sentenceLabel(issue.roundIndex)}: English prompt must be at most ${SENTENCE_ENGLISH_PROMPT_MAX_LENGTH} characters`,
-  spanish_empty: (issue) => `${sentenceLabel(issue.roundIndex)}: Spanish sentence must be at least 1 character`,
-  spanish_too_few_tokens: (issue) => `${sentenceLabel(issue.roundIndex)}: Spanish sentence must have ${SENTENCE_MIN_TOKENS}-${SENTENCE_MAX_TOKENS} words (got ${issue.tokenCount})`,
-  spanish_too_many_tokens: (issue) => `${sentenceLabel(issue.roundIndex)}: Spanish sentence must have ${SENTENCE_MIN_TOKENS}-${SENTENCE_MAX_TOKENS} words (got ${issue.tokenCount})`,
-  spanish_token_too_long: (issue) => `${sentenceLabel(issue.roundIndex)}: Spanish word "${issue.token}" must be at most ${SENTENCE_SPANISH_TOKEN_MAX_LENGTH} characters`,
-  spanish_forbidden_punctuation: (issue) => `${sentenceLabel(issue.roundIndex)}: Spanish sentence must not contain "${issue.character}"`,
-  word_meanings_missing: (issue) => `${sentenceLabel(issue.roundIndex)}: word meanings must be generated for each Spanish word`,
-  word_meanings_count: (issue) => `${sentenceLabel(issue.roundIndex)}: word meanings must match the Spanish word count (${issue.expectedCount}, got ${issue.actualCount})`,
-  free_word_position_invalid: (issue) => `${sentenceLabel(issue.roundIndex)}: free word position ${issue.positionIndex + 1} must be a valid Spanish word index (got ${String(issue.position)})`,
+  target_empty: (issue) => `${sentenceLabel(issue.roundIndex)}: sentence must be at least 1 character`,
+  target_too_few_tokens: (issue) => `${sentenceLabel(issue.roundIndex)}: sentence must have ${SENTENCE_MIN_TOKENS}-${SENTENCE_MAX_TOKENS} words (got ${issue.tokenCount})`,
+  target_too_many_tokens: (issue) => `${sentenceLabel(issue.roundIndex)}: sentence must have ${SENTENCE_MIN_TOKENS}-${SENTENCE_MAX_TOKENS} words (got ${issue.tokenCount})`,
+  target_token_too_long: (issue) => `${sentenceLabel(issue.roundIndex)}: word "${issue.token}" must be at most ${SENTENCE_TARGET_TOKEN_MAX_LENGTH} characters`,
+  target_forbidden_punctuation: (issue) => `${sentenceLabel(issue.roundIndex)}: sentence must not contain "${issue.character}"`,
+  word_meanings_missing: (issue) => `${sentenceLabel(issue.roundIndex)}: word meanings must be generated for each word of the sentence`,
+  word_meanings_count: (issue) => `${sentenceLabel(issue.roundIndex)}: word meanings must match the sentence word count (${issue.expectedCount}, got ${issue.actualCount})`,
+  free_word_position_invalid: (issue) => `${sentenceLabel(issue.roundIndex)}: free word position ${issue.positionIndex + 1} must be a valid word index (got ${String(issue.position)})`,
   distractor_count: (issue) => `${sentenceLabel(issue.roundIndex)}: must have exactly ${SENTENCE_DISTRACTOR_COUNT} distractors (got ${issue.actualCount})`,
   distractor_empty: (issue) => `${sentenceLabel(issue.roundIndex)}: distractor ${issue.distractorIndex + 1} must be at least 1 character`,
   distractor_too_long: (issue) => `${sentenceLabel(issue.roundIndex)}: distractor ${issue.distractorIndex + 1} must be at most ${SENTENCE_DISTRACTOR_MAX_LENGTH} characters`,
   distractor_has_space: (issue) => `${sentenceLabel(issue.roundIndex)}: distractor ${issue.distractorIndex + 1} must be a single word (no spaces)`,
   distractor_duplicate: (issue) => `${sentenceLabel(issue.roundIndex)}: distractors "${issue.firstValue}" and "${issue.secondValue}" are duplicates after normalization`,
   distractor_matches_correct: (issue) => `${sentenceLabel(issue.roundIndex)}: distractor "${issue.distractor}" matches correct word "${issue.matchedCorrectWord}" after normalization`,
-  duplicate_round: (issue) => `Sentences ${issue.firstRoundIndex + 1} and ${issue.secondRoundIndex + 1}: "${issue.firstSpanish}" and "${issue.secondSpanish}" are duplicates after normalization`,
+  duplicate_round: (issue) => `Sentences ${issue.firstRoundIndex + 1} and ${issue.secondRoundIndex + 1}: "${issue.firstTarget}" and "${issue.secondTarget}" are duplicates after normalization`,
 };
 
 export function formatSentenceRoundIssue(issue: SentenceRoundIssue): string {
@@ -438,17 +452,14 @@ export function normalizeSentenceRounds(
   // audio is still valid for the (possibly edited) sentence.
   return rounds.map((round) => ({
     englishPrompt: round.englishPrompt.trim(),
-    spanishSentence: round.spanishSentence.trim().replace(/\s+/g, " "),
-    wordMeanings: normalizeSentenceWordMeanings(
-      round.spanishSentence.trim().replace(/\s+/g, " "),
-      round.wordMeanings
-    ),
+    targetSentence: normalizeTargetSentence(round.targetSentence),
+    wordMeanings: normalizeSentenceWordMeanings(round.targetSentence, round.wordMeanings),
     freeWordPositions: normalizeSentenceFreeWordPositions(
-      round.spanishSentence.trim().replace(/\s+/g, " "),
+      round.targetSentence,
       round.freeWordPositions
     ),
     distractors: round.distractors.map((distractor) =>
-      (typeof distractor === "string" ? distractor : "").trim()
+      normalizeApostrophes(typeof distractor === "string" ? distractor : "").trim()
     ),
     ...(round.ttsStorageId !== undefined ? { ttsStorageId: round.ttsStorageId } : {}),
   }));
@@ -464,18 +475,18 @@ export function validateGeneratedSentenceRoundsAgainstExisting(
 ): string[] {
   const existingByNormalized = new Map<string, string>();
   existingRounds.forEach((round) => {
-    const normalized = normalizeForComparison(round.spanishSentence);
+    const normalized = normalizeForComparison(round.targetSentence);
     if (normalized !== "" && !existingByNormalized.has(normalized)) {
-      existingByNormalized.set(normalized, round.spanishSentence);
+      existingByNormalized.set(normalized, round.targetSentence);
     }
   });
 
   return generatedRounds.flatMap((round, index) => {
-    const normalized = normalizeForComparison(round.spanishSentence);
+    const normalized = normalizeForComparison(round.targetSentence);
     const match = existingByNormalized.get(normalized);
     if (!match) return [];
     return [
-      `Sentence ${index + 1}: generated sentence "${round.spanishSentence}" duplicates an existing sentence "${match}" after normalization.`,
+      `Sentence ${index + 1}: generated sentence "${round.targetSentence}" duplicates an existing sentence "${match}" after normalization.`,
     ];
   });
 }

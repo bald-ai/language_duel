@@ -6,36 +6,39 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { api } from "@/convex/_generated/api";
-import type { Doc } from "@/convex/_generated/dataModel";
+import type { ViewerSafeDuel } from "@/convex/helpers/viewerSafeDuel";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
-import { Scoreboard } from "@/app/game/components/duel/Scoreboard";
+import { Scoreboard, getScoreboardLanguages } from "@/app/game/components/duel/Scoreboard";
+import { LanguageComparison } from "@/app/game/components/duel/LanguageComparison";
 import { formatVisibleUser } from "@/lib/userDisplay";
 import { getErrorMessage } from "@/lib/errors";
-import { TBT_BOARD_ROLE, otherRole } from "@/lib/duel/tbtEngine";
+import { getTbtBoardRole, otherRole } from "@/lib/duel/tbtEngine";
 import { useTbtQuestionClock } from "../hooks/useTbtQuestionClock";
 import { buildDuelViewStyles } from "./duelViewStyles";
 import { SentenceBuildBoard } from "./SentenceBuildBoard";
+import { TbtPartnerBoardPanel } from "./TbtPartnerBoardPanel";
 import {
   isSentenceQuestion,
-  type ViewerSafeDuelQuestion,
   type ViewerSafeSentenceQuestion,
 } from "../hooks/duelSessionTypes";
 import type { DuelPlayerSummary } from "../hooks/useDuelSessionViewModel";
 
 interface TurnByTurnViewProps {
-  duel: Doc<"duels">;
+  duel: ViewerSafeDuel;
   viewerRole: "challenger" | "opponent";
   challenger: DuelPlayerSummary | null;
   opponent: DuelPlayerSummary | null;
 }
 
 /**
- * PvE turn-by-turn (TbT) board. Both players share ONE sentence board and
- * alternate turns placing the next tile; finishing a sentence banks a shared
- * point for both. Cooperative — no winner. The board, validation and progress
- * reuse the existing sentence machinery (`SentenceBuildBoard`,
- * `api.tbtDuel.tbtTap`, the shared `sentenceProgress` row); this view only adds
- * the turn indicator, the shared-score readout, and the shared sentence clock.
+ * PvE turn-by-turn (TbT) board. Players alternate turns placing the next tile;
+ * finishing a sentence banks a shared point for both. Cooperative — no winner.
+ * They share ONE board when they learn the same language. Otherwise each builds
+ * the sentence in their own language and sees the partner's half take shape
+ * next to it. The board, validation and progress reuse the existing sentence
+ * machinery (`SentenceBuildBoard`, `api.tbtDuel.tbtTap`, `sentenceProgress`);
+ * this view only adds the turn indicator, the shared-score readout, and the
+ * shared sentence clock.
  *
  * The between-sentence reveal (the shared 5s countdown + pause/skip) is NOT
  * here — it's the same `CrossKindTransitionView` every other sentence duel
@@ -55,9 +58,7 @@ export function TurnByTurnView({
 
   const isCompleted = duel.status === "completed";
   const questionIndex = duel.currentItemIndex;
-  const question = duel.duelQuestions[questionIndex] as
-    | ViewerSafeDuelQuestion
-    | undefined;
+  const question = duel.duelQuestions[questionIndex];
 
   const currentTurn = duel.tbtTurn;
 
@@ -111,6 +112,7 @@ export function TurnByTurnView({
             myScore={built}
             theirScore={built}
             livesRemaining={duel.livesRemaining}
+            languages={getScoreboardLanguages(duel)}
           />
           {!isCompleted && (
             <button
@@ -139,6 +141,11 @@ export function TurnByTurnView({
         <p style={{ color: colors.text.muted }}>
           You built {built} sentence{built === 1 ? "" : "s"} together.
         </p>
+        {duel.partnerAnswers && (
+          <div className="w-full">
+            <LanguageComparison duel={duel} theirName={partnerName} />
+          </div>
+        )}
         <button
           type="button"
           onClick={() => router.push("/")}
@@ -202,7 +209,7 @@ function TbtSentenceBoard({
   secondsLeft,
   onTap,
 }: {
-  duel: Doc<"duels">;
+  duel: ViewerSafeDuel;
   question: ViewerSafeSentenceQuestion;
   viewerRole: TurnByTurnViewProps["viewerRole"];
   partnerName: string;
@@ -212,7 +219,10 @@ function TbtSentenceBoard({
   const questionIndex = duel.currentItemIndex;
   const total = duel.duelQuestions.length;
   const myTurn = duel.tbtTurn === viewerRole;
-  const { placedTileIndices, correctnessMask } = sharedBoardProgress(duel);
+  const { placedTileIndices, correctnessMask, isFinished } = viewerBoardProgress(
+    duel,
+    viewerRole,
+  );
 
   // The sentence question carries no theme label — it lives on the matching
   // session item. Read its typed display label.
@@ -241,25 +251,40 @@ function TbtSentenceBoard({
       onConfirm={() => {}}
       onReset={() => {}}
       belowActions={
-        <TbtTurnBanner
-          myTurn={myTurn}
-          partnerName={partnerName}
-          built={duel.challengerScore}
-          total={total}
-        />
+        <>
+          <TbtTurnBanner
+            turnText={getTurnText(myTurn, isFinished, partnerName)}
+            myTurn={myTurn}
+            built={duel.challengerScore}
+            total={total}
+          />
+          {duel.tbtPartnerBoard && (
+            <TbtPartnerBoardPanel
+              board={duel.tbtPartnerBoard}
+              language={duel.partnerLanguage}
+              partnerName={partnerName}
+            />
+          )}
+        </>
       }
     />
   );
 }
 
+function getTurnText(myTurn: boolean, isMyBoardFinished: boolean, partnerName: string) {
+  if (myTurn) return "Your turn — place the next tile";
+  if (isMyBoardFinished) return `Yours is done — ${partnerName} is finishing`;
+  return `${partnerName}'s turn…`;
+}
+
 function TbtTurnBanner({
+  turnText,
   myTurn,
-  partnerName,
   built,
   total,
 }: {
+  turnText: string;
   myTurn: boolean;
-  partnerName: string;
   built: number;
   total: number;
 }) {
@@ -281,7 +306,7 @@ function TbtTurnBanner({
           color: myTurn ? colors.primary.DEFAULT : colors.text.muted,
         }}
       >
-        {myTurn ? "Your turn — place the next tile" : `${partnerName}'s turn…`}
+        {turnText}
       </div>
       <div style={{ fontSize: 13, color: colors.text.muted }}>
         Built together: {built}
@@ -291,12 +316,19 @@ function TbtTurnBanner({
   );
 }
 
-function sharedBoardProgress(duel: Doc<"duels">) {
-  const questionIndex = duel.currentItemIndex;
-  const sharedRow = (duel.sentenceProgress ?? []).find(
-    (row) => row.questionIndex === questionIndex && row.role === TBT_BOARD_ROLE,
+function viewerBoardProgress(
+  duel: ViewerSafeDuel,
+  viewerRole: TurnByTurnViewProps["viewerRole"],
+) {
+  const boardRole = getTbtBoardRole(
+    viewerRole,
+    duel.viewerLanguage !== duel.partnerLanguage,
   );
-  const placedTileIndices = sharedRow?.placedTileIndices ?? [];
+  const board = duel.sentenceProgress.find(
+    (row) =>
+      row.questionIndex === duel.currentItemIndex && row.role === boardRole,
+  );
+  const placedTileIndices = board?.placedTileIndices ?? [];
 
   // Every placed tile is correct by construction: a wrong tap places nothing
   // and just passes the turn. So mark them all correct and let the board paint
@@ -304,5 +336,9 @@ function sharedBoardProgress(duel: Doc<"duels">) {
   // tile, which has no meaning here).
   const correctnessMask = placedTileIndices.map(() => true);
 
-  return { placedTileIndices, correctnessMask };
+  return {
+    placedTileIndices,
+    correctnessMask,
+    isFinished: board?.completed === true,
+  };
 }

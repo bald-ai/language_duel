@@ -1,6 +1,8 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { InviteLanguageChoice } from "@/app/components/InviteLanguageChoice";
+import type { LearningLanguage } from "@/lib/languages";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { formatVisibleUser } from "@/lib/userDisplay";
 import { DUEL_MODE_LABELS } from "@/lib/duelMode";
@@ -42,11 +44,13 @@ export function FriendRequestCard({ notification, actions }: NotificationCardPro
 }
 
 export function ChallengeInviteCard({ notification, actions }: NotificationCardProps) {
+  const [pickedLanguage, setPickedLanguage] = useState<LearningLanguage | null>(null);
   const userName = formatVisibleUser(notification.fromUser);
   const id = notification._id;
   const payload = notification.payload;
   if (!isChallengeInvitePayload(payload)) throw new Error("Challenge notification has an invalid payload");
   const themeName = payload.themeName;
+  const language = pickedLanguage ?? payload.languages.opponent;
   return (
     <NotificationCardShell
       notificationId={id}
@@ -56,11 +60,19 @@ export function ChallengeInviteCard({ notification, actions }: NotificationCardP
         <>
           {userName} challenged you: <span className="font-semibold">{themeName}</span>
           <ChallengeInviteChips payload={payload} />
+          <InviteLanguageChoice
+            challengeId={payload.challengeId}
+            languages={payload.languages}
+            challengerName={userName}
+            value={language}
+            onChange={setPickedLanguage}
+            testIdPrefix={`notification-${id}`}
+          />
         </>
       }
       actions={
         <NotificationActions>
-          <ActionButton onClick={() => actions.acceptChallenge(id)} variant="accept" dataTestId={`notification-${id}-accept-challenge`}>
+          <ActionButton onClick={() => actions.acceptChallenge(id, language)} variant="accept" dataTestId={`notification-${id}-accept-challenge`}>
             Accept
           </ActionButton>
           <ActionButton onClick={() => actions.declineChallenge(id)} variant="reject" dataTestId={`notification-${id}-decline-challenge`}>

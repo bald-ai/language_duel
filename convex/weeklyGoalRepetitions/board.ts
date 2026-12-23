@@ -1,3 +1,4 @@
+import { getGoalLanguage } from "../weeklyGoals/participants";
 import { ConvexError } from "convex/values";
 import type { QueryCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -169,7 +170,7 @@ export async function loadLaunchPreviewForUser(
   );
   const content =
     bucket === "ready"
-      ? await loadSpacedRepetitionSnapshotContent(ctx, goal)
+      ? await loadSpacedRepetitionSnapshotContent(ctx, goal, getGoalLanguage(goal, userId))
       : buildDeferredSnapshotContent(goal);
   const partnerId = getGoalPartnerIdForViewer(goal, userId);
   const partner = partnerId === undefined ? null : await ctx.db.get(partnerId);

@@ -131,7 +131,7 @@ describe("buildFrozenData", () => {
         {
           kind: "sentence",
           englishPrompt: "Hi",
-          spanishSentence: "Hola",
+          targetSentence: "Hola",
           tilePool: ["Hola"],
           tileMeanings: [null],
         },

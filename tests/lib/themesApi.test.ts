@@ -139,7 +139,7 @@ describe("themes api response validation", () => {
         success: true,
         data: {
           englishPrompt: "The cat sleeps",
-          spanishSentence: "El gato duerme",
+          targetSentence: "El gato duerme",
           wordMeanings: ["the", "cat", "sleeps"],
           freeWordPositions: [],
           distractors: ["come", "corre", "salta"],
@@ -151,11 +151,11 @@ describe("themes api response validation", () => {
       themeName: "animals",
       englishPrompt: "The cat sleeps",
       existingEnglishPrompts: ["The dog runs"],
-      existingSpanishSentences: ["El perro corre"],
+      existingTargetSentences: ["El perro corre"],
     });
 
     expect(result.success).toBe(true);
-    expect(result.data?.spanishSentence).toBe("El gato duerme");
+    expect(result.data?.targetSentence).toBe("El gato duerme");
 
     const body = JSON.parse(fetchMock.mock.calls[0][1].body);
     expect(body).toMatchObject({
@@ -163,7 +163,7 @@ describe("themes api response validation", () => {
       themeName: "animals",
       englishPrompt: "The cat sleeps",
       existingEnglishPrompts: ["The dog runs"],
-      existingSpanishSentences: ["El perro corre"],
+      existingTargetSentences: ["El perro corre"],
     });
   });
 

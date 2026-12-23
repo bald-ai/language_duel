@@ -91,7 +91,7 @@ describe("ThemesPage sentence review render priority", () => {
     setController({
       isSentenceFlowActive: true,
       isSentenceReviewActive: true,
-      sentenceEditField: { roundIndex: 0, field: "spanish" },
+      sentenceEditField: { roundIndex: 0, field: "target" },
       sentenceDetailProps: {},
       sentenceEditorProps: {},
       sentencePickAndPruneReviewProps: {},

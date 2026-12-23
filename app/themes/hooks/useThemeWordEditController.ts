@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import { api } from "@/convex/_generated/api";
 import { getErrorMessage } from "@/lib/errors";
 import { buildFieldSummary } from "@/lib/generate/prompts";
+import type { LearningLanguage } from "@/lib/languages";
+import type { EditedRow } from "@/lib/themes/languageVersions";
 import type { WordEntry } from "@/lib/types";
 import {
   LLM_FIELD_REGEN_CREDITS,
@@ -23,8 +25,9 @@ import { useWordEditor } from "./useWordEditor";
 type UseThemeWordEditControllerParams = {
   selectedTheme: ThemeDetailTheme | null;
   selectedWordType: WordType;
-  localWords: WordEntry[];
-  setLocalWords: Dispatch<SetStateAction<WordEntry[]>>;
+  language: LearningLanguage;
+  localWords: EditedRow<WordEntry>[];
+  setLocalWords: Dispatch<SetStateAction<EditedRow<WordEntry>[]>>;
   setViewMode: Dispatch<SetStateAction<ViewMode>>;
   onBack?: () => void;
 };
@@ -75,6 +78,7 @@ export function useThemeWordEditController(params: UseThemeWordEditControllerPar
       await wordEditor.generate(
         params.selectedTheme.name,
         params.selectedWordType,
+        params.language,
         word,
         existingWords
       );
@@ -96,6 +100,7 @@ export function useThemeWordEditController(params: UseThemeWordEditControllerPar
       await wordEditor.regenerate(
         params.selectedTheme.name,
         params.selectedWordType,
+        params.language,
         word,
         existingWords
       );
@@ -188,7 +193,8 @@ export function useThemeWordEditController(params: UseThemeWordEditControllerPar
     try {
       const result = await wordEditor.regenerateAnswersForWord(
         params.selectedTheme.name,
-        params.selectedWordType
+        params.selectedWordType,
+        params.language
       );
 
       if (result) {
@@ -222,6 +228,7 @@ export function useThemeWordEditController(params: UseThemeWordEditControllerPar
         params.selectedTheme.name,
         params.localWords[wordEditor.editingWordIndex]?.word || "",
         params.selectedWordType,
+        params.language,
         wordEditor.editingWrongIndex
       );
     }
@@ -233,6 +240,7 @@ export function useThemeWordEditController(params: UseThemeWordEditControllerPar
     wordEditor.editingWrongIndex,
     params.selectedTheme,
     params.selectedWordType,
+    params.language,
     params.localWords,
   ]);
 

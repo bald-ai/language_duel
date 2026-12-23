@@ -1,21 +1,23 @@
 "use client";
 
-import type { Doc } from "@/convex/_generated/dataModel";
+import type { ViewerSafeDuel } from "@/convex/helpers/viewerSafeDuel";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
-import { Scoreboard } from "@/app/game/components/duel/Scoreboard";
+import { Scoreboard, getScoreboardLanguages } from "@/app/game/components/duel/Scoreboard";
 import { CountdownControls } from "@/app/game/components/duel/CountdownControls";
 import { SpeakerIcon } from "@/app/components/icons";
 import { useTTS } from "@/hooks/useTTS";
 import { forRole } from "@/lib/duelRole";
 import { deriveScoreNames } from "../hooks/duelViewModelHelpers";
+import { getPartnerAnswer } from "../hooks/duelSessionTypes";
 import { duelCardBackground } from "./duelViewStyles";
+import { PartnerAnswerLine } from "./PartnerAnswerLine";
 import { getListenButtonStyle } from "@/lib/sentenceGameplay/listenButton";
 import type { DuelPlayerSummary } from "../hooks/useDuelSessionViewModel";
 import type { CrossKindTransition } from "../hooks/useCrossKindRoundTransition";
 import { useDuelCountdownActions } from "../hooks/useDuelCountdownActions";
 
 interface CrossKindTransitionViewProps {
-  duel: Doc<"duels">;
+  duel: ViewerSafeDuel;
   challenger: DuelPlayerSummary | null;
   opponent: DuelPlayerSummary | null;
   viewerRole: "challenger" | "opponent";
@@ -35,7 +37,7 @@ interface CrossKindTransitionViewProps {
  * cross between word and sentence views (or finish on a sentence-last
  * round). Reads the prior round from the viewer-safe duel: past questions
  * always carry `answerRevealedToViewer: true` and the unmasked answer key,
- * so we can render the correct Spanish answer without any extra mutation.
+ * so we can render the correct answer without any extra mutation.
  */
 export function CrossKindTransitionView({
   duel,
@@ -63,6 +65,12 @@ export function CrossKindTransitionView({
   const priorItem = duel.sessionItems[duel.itemOrder[transition.prevIndex]];
   const { prompt, correctAnswer } = priorRoundReveal(priorQuestion, priorItem);
   const sentenceAudio = priorSentenceAudio(priorQuestion, priorItem);
+  const partnerAnswer = getPartnerAnswer(
+    duel,
+    transition.prevIndex,
+    theirName,
+    duel.duelMode === "tbt" ? null : duel.partnerLastAnswerCorrect,
+  );
   const handlePlaySentenceAudio = () => {
     if (!sentenceAudio) return;
     void playTTS(
@@ -101,6 +109,7 @@ export function CrossKindTransitionView({
             myScore={myScore}
             theirScore={theirScore}
             livesRemaining={duel.livesRemaining}
+            languages={getScoreboardLanguages(duel)}
           />
         </header>
 
@@ -137,6 +146,7 @@ export function CrossKindTransitionView({
             >
               {correctAnswer ?? ""}
             </p>
+            {partnerAnswer && <PartnerAnswerLine partnerAnswer={partnerAnswer} />}
             {sentenceAudio && (
               <button
                 type="button"
@@ -168,8 +178,8 @@ export function CrossKindTransitionView({
   );
 }
 
-type PriorQuestion = NonNullable<Doc<"duels">["duelQuestions"]>[number];
-type PriorItem = Doc<"duels">["sessionItems"][number];
+type PriorQuestion = ViewerSafeDuel["duelQuestions"][number];
+type PriorItem = ViewerSafeDuel["sessionItems"][number];
 
 function priorWordReveal(
   question: Extract<PriorQuestion, { kind: "word" }>,
@@ -189,7 +199,7 @@ function priorRoundReveal(
   if (question?.kind === "sentence")
     return {
       prompt: question.englishPrompt,
-      correctAnswer: question.spanishSentence ?? null,
+      correctAnswer: question.targetSentence ?? null,
     };
   return { prompt: "", correctAnswer: null };
 }
@@ -201,12 +211,12 @@ function priorSentenceAudio(
   if (
     question?.kind !== "sentence" ||
     item?.kind !== "sentence" ||
-    !question.spanishSentence ||
+    !question.targetSentence ||
     !item.ttsStorageId
   )
     return null;
   return {
-    text: question.spanishSentence,
+    text: question.targetSentence,
     storageId: item.ttsStorageId,
     themeId: String(item.themeId),
   };

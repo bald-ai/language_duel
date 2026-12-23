@@ -25,7 +25,8 @@ import { getLimitedLivesMissPatch, isBossAttempt } from "./duelScoringRules";
 import { mirrorPatchForSelfDuel } from "./selfDuelMirror";
 import type { PlayerRole } from "../helpers/auth";
 import { TIMEOUT_ANSWER } from "../constants";
-import { tokenizeSpanishSentence } from "../../lib/themes/sentenceValidation";
+import { getPlayerDeck } from "../../lib/duel/decks";
+import { tokenizeTargetSentence } from "../../lib/themes/sentenceValidation";
 import { normalizeForComparison } from "../../lib/stringUtils";
 
 export type SentenceProgressEntry = NonNullable<
@@ -73,6 +74,7 @@ export function applySentenceTap(params: {
   const question = requireSentenceQuestion(
     duel,
     questionIndex,
+    role,
     "tapSentenceTile only applies to sentence positions",
   );
   const existing = findSentenceProgress(duel, questionIndex, role);
@@ -89,7 +91,7 @@ export function applySentenceTap(params: {
     return { patch: {}, accepted: false };
   }
 
-  const correctTokens = tokenizeSpanishSentence(question.spanishSentence);
+  const correctTokens = tokenizeTargetSentence(question.targetSentence);
   const expectedToken = correctTokens[current.placedTileIndices.length];
   if (expectedToken === undefined) {
     return { patch: {}, accepted: false };
@@ -144,9 +146,10 @@ function emptySentenceEntry(
 function requireSentenceQuestion(
   duel: Doc<"duels">,
   questionIndex: number,
+  role: PlayerRole,
   message = "This duel position is not a sentence round",
 ) {
-  const question = duel.duelQuestions[questionIndex];
+  const question = getPlayerDeck(duel, role).duelQuestions[questionIndex];
   if (!question || question.kind !== "sentence") {
     throw new ConvexError({
       code: "WRONG_QUESTION_KIND",
@@ -181,7 +184,7 @@ export function appendSentenceTile(params: {
   tileIndex: number;
 }): { patch: Partial<Doc<"duels">>; accepted: boolean } {
   const { duel, questionIndex, role, tileIndex } = params;
-  const question = requireSentenceQuestion(duel, questionIndex);
+  const question = requireSentenceQuestion(duel, questionIndex, role);
 
   const existing = findSentenceProgress(duel, questionIndex, role);
   const current = existing ?? emptySentenceEntry(questionIndex, role);
@@ -191,7 +194,7 @@ export function appendSentenceTile(params: {
 
   // Cap the board at the target sentence length — the player fills exactly N
   // slots and peels back to swap a choice, rather than over-filling.
-  const targetLength = tokenizeSpanishSentence(question.spanishSentence).length;
+  const targetLength = tokenizeTargetSentence(question.targetSentence).length;
   if (current.placedTileIndices.length >= targetLength) {
     return { patch: {}, accepted: false };
   }
@@ -214,7 +217,7 @@ export function removeLastSentenceTile(params: {
   role: PlayerRole;
 }): { patch: Partial<Doc<"duels">> } {
   const { duel, questionIndex, role } = params;
-  requireSentenceQuestion(duel, questionIndex);
+  requireSentenceQuestion(duel, questionIndex, role);
 
   const existing = findSentenceProgress(duel, questionIndex, role);
   if (!existing || existing.finalized || existing.completed)
@@ -236,7 +239,7 @@ export function clearSentenceBoard(params: {
   role: PlayerRole;
 }): { patch: Partial<Doc<"duels">> } {
   const { duel, questionIndex, role } = params;
-  requireSentenceQuestion(duel, questionIndex);
+  requireSentenceQuestion(duel, questionIndex, role);
 
   const existing = findSentenceProgress(duel, questionIndex, role);
   if (!existing || existing.finalized || existing.completed)
@@ -272,7 +275,7 @@ export function confirmSentenceRound(params: {
   role: PlayerRole;
 }): { patch: Partial<Doc<"duels">>; result: SentenceConfirmResult } {
   const { duel, questionIndex, role } = params;
-  const question = requireSentenceQuestion(duel, questionIndex);
+  const question = requireSentenceQuestion(duel, questionIndex, role);
 
   const existing = findSentenceProgress(duel, questionIndex, role);
   const current = existing ?? emptySentenceEntry(questionIndex, role);
@@ -339,7 +342,7 @@ function evaluateSentenceBoard(
   question: ReturnType<typeof requireSentenceQuestion>,
   placedTileIndices: number[],
 ) {
-  const correctTokens = tokenizeSpanishSentence(question.spanishSentence);
+  const correctTokens = tokenizeTargetSentence(question.targetSentence);
   const correctnessMask = placedTileIndices.map((tileIndex, position) => {
     const expected = correctTokens[position];
     if (expected === undefined) return false;

@@ -56,7 +56,7 @@ function sentenceDuel(
       {
         kind: "sentence",
         englishPrompt: "I want coffee",
-        spanishSentence: "Quiero cafe",
+        targetSentence: "Quiero cafe",
         tilePool: ["Quiero", "cafe", "leche"],
         tileMeanings: [null, null, null],
       },
@@ -81,7 +81,7 @@ function duplicateWordPvpDuel(
       {
         kind: "sentence",
         englishPrompt: "the cat the dog",
-        spanishSentence: "el gato el perro",
+        targetSentence: "el gato el perro",
         tilePool: ["el", "gato", "el", "perro", "raton"],
         tileMeanings: [null, null, null, null, null],
       },
@@ -127,7 +127,7 @@ function pvpBossDuel(
       {
         kind: "sentence",
         englishPrompt: "the cat the dog",
-        spanishSentence: "el gato el perro",
+        targetSentence: "el gato el perro",
         tilePool: ["el", "gato", "el", "perro", "raton"],
         tileMeanings: [null, null, null, null, null],
       },

@@ -1,3 +1,4 @@
+import type { LearningLanguage } from "./languages";
 import type { Id } from "./types";
 
 export type SoloMode = "practice_only" | "learn_practice";
@@ -6,6 +7,11 @@ export interface SoloNavigationSource {
   soloPracticeSessionId?: Id<"soloPracticeSessions"> | string | null;
   weeklyGoalId?: Id<"weeklyGoals"> | string | null;
   themeIds?: Array<Id<"themes"> | string>;
+  /**
+   * Language of an ad-hoc theme session, fixed at launch. Saved sessions and
+   * weekly goals carry their own language and ignore this.
+   */
+  language?: LearningLanguage;
   returnTo?: string | null;
   returnLabel?: string | null;
   confidence?: string | null;
@@ -32,8 +38,10 @@ function setPracticeSourceParams(params: URLSearchParams, source: SoloNavigation
       params.set("themeId", String(source.themeIds[0]));
     }
     params.set("themeIds", source.themeIds.map(String).join(","));
+    if (source.language) {
+      params.set("language", source.language);
+    }
   }
-
 }
 
 export function buildSoloSearchParams(source: SoloNavigationSource): URLSearchParams {

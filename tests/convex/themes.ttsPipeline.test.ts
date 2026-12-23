@@ -30,7 +30,7 @@ const wordTarget: ThemeTtsTarget<ThemeWordWithTts> = {
 const sentenceTarget: ThemeTtsTarget<SentenceRoundWithTts> = {
   index: 2,
   englishPrompt: "The cat sleeps",
-  spanishSentence: "El gato duerme (irr)",
+  targetSentence: "El gato duerme (irr)",
   distractors: ["come", "corre", "salta"],
 };
 
@@ -61,14 +61,14 @@ describe("theme TTS pipeline", () => {
   it("plans missing sentence rounds against the available credit count", () => {
     const plan = planThemeTtsGeneration(
       [
-        { englishPrompt: "a", spanishSentence: "uno", distractors: ["x", "y", "z"] },
+        { englishPrompt: "a", targetSentence: "uno", distractors: ["x", "y", "z"] },
         {
           englishPrompt: "b",
-          spanishSentence: "dos",
+          targetSentence: "dos",
           distractors: ["x", "y", "z"],
           ttsStorageId: "storage_existing" as Id<"_storage">,
         },
-        { englishPrompt: "c", spanishSentence: "tres", distractors: ["x", "y", "z"] },
+        { englishPrompt: "c", targetSentence: "tres", distractors: ["x", "y", "z"] },
       ],
       1
     );
@@ -78,7 +78,7 @@ describe("theme TTS pipeline", () => {
       totalMissing: 2,
       skippedForCredits: 1,
     });
-    expect(plan.targets.map((item) => item.spanishSentence)).toEqual(["uno"]);
+    expect(plan.targets.map((item) => item.targetSentence)).toEqual(["uno"]);
   });
 
   it("prepares provider text by removing irregular markers and rejecting empty text", () => {

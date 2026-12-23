@@ -1,7 +1,11 @@
 import { ConvexError } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import { summarizeSessionItems } from "../helpers/sessionItems";
-import { listWeeklyGoalThemeSnapshots } from "../helpers/weeklyGoalSnapshots";
+import {
+  listWeeklyGoalThemeSnapshots,
+  weeklyGoalSnapshotToSessionTheme,
+} from "../helpers/weeklyGoalSnapshots";
+import type { LearningLanguage } from "../../lib/languages";
 import { buildSessionItems } from "../../lib/sessionItems";
 import type { CtxWithDb, LoadedSnapshotContent } from "./types";
 
@@ -45,8 +49,8 @@ function validateSnapshotForSpacedRepetition(
  * (the launch preview is the only consumer that renders itemCount). Runs the
  * same per-theme missing/empty-snapshot checks as the full loader but skips
  * buildSessionItems/summarizeSessionItems. Behavior-equivalent because each
- * validated snapshot has at least one content row and buildSessionItems is a
- * flatMap with no filtering.
+ * validated snapshot has at least one content row, and locking a goal requires
+ * every row in both participants' languages.
  */
 export async function assertSnapshotContentReady(
   ctx: CtxWithDb,
@@ -81,7 +85,8 @@ export async function assertSnapshotContentReady(
 
 export async function loadSpacedRepetitionSnapshotContent(
   ctx: CtxWithDb,
-  goal: Doc<"weeklyGoals">
+  goal: Doc<"weeklyGoals">,
+  language: LearningLanguage
 ): Promise<LoadedSnapshotContent> {
   const snapshots = await listWeeklyGoalThemeSnapshots(ctx, goal._id);
   const snapshotsByOriginalThemeId = new Map(
@@ -105,24 +110,9 @@ export async function loadSpacedRepetitionSnapshotContent(
     if (!snapshot) {
       throw new ConvexError({ code: "INTERNAL_ERROR", message: "Missing validated weekly goal snapshot" });
     }
-    if (snapshot.contentType === "word") {
-      return {
-        _id: snapshot.originalThemeId,
-        name: snapshot.name,
-        contentType: snapshot.contentType,
-        words: snapshot.words,
-        sentenceRounds: undefined,
-      };
-    }
-    return {
-      _id: snapshot.originalThemeId,
-      name: snapshot.name,
-      contentType: snapshot.contentType,
-      words: undefined,
-      sentenceRounds: snapshot.sentenceRounds,
-    };
+    return weeklyGoalSnapshotToSessionTheme(snapshot);
   });
-  const sessionItems = buildSessionItems(sessionThemes);
+  const sessionItems = buildSessionItems(sessionThemes, language);
 
   if (sessionItems.length === 0) {
     return {

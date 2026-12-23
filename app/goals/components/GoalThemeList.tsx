@@ -2,6 +2,7 @@
 
 import type { Id } from "@/convex/_generated/dataModel";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
+import { formatLanguageNames, type LearningLanguage } from "@/lib/languages";
 import { isGoalThemeCompleted } from "@/lib/weeklyGoals";
 
 interface GoalTheme {
@@ -13,6 +14,8 @@ interface GoalTheme {
 
 interface GoalThemeListProps {
   themes: GoalTheme[];
+  /** Themes that are not written in every language of the goal yet. */
+  languageGaps: Array<{ themeId: Id<"themes">; missingLanguages: LearningLanguage[] }>;
   mode: "solo" | "shared";
   viewerRole: "creator" | "partner";
   isEditing: boolean;
@@ -23,6 +26,7 @@ interface GoalThemeListProps {
 
 export function GoalThemeList({
   themes,
+  languageGaps,
   mode,
   viewerRole,
   isEditing,
@@ -59,14 +63,20 @@ export function GoalThemeList({
       }}
     >
       {themes.map((theme, index) => <GoalThemeRow key={theme.themeId} theme={theme} index={index}
+        missingLanguages={languageGaps.find((gap) => gap.themeId === theme.themeId)?.missingLanguages ?? []}
         count={themes.length} mode={mode} viewerRole={viewerRole} isEditing={isEditing}
         canToggle={canToggle} onToggle={onToggle} onRemove={onRemove} />)}
     </section>
   );
 }
 
-type GoalThemeRowProps = Omit<GoalThemeListProps, "themes"> & { theme: GoalTheme; index: number; count: number };
-function GoalThemeRow({ theme, index, count, mode, viewerRole, isEditing, canToggle, onToggle, onRemove }: GoalThemeRowProps) {
+type GoalThemeRowProps = Omit<GoalThemeListProps, "themes" | "languageGaps"> & {
+  theme: GoalTheme;
+  index: number;
+  count: number;
+  missingLanguages: LearningLanguage[];
+};
+function GoalThemeRow({ theme, index, count, missingLanguages, mode, viewerRole, isEditing, canToggle, onToggle, onRemove }: GoalThemeRowProps) {
   const colors = useAppearanceColors();
         const { viewerCompleted, partnerCompleted } = completionForViewer(theme, mode, viewerRole);
         const bothCompleted = isGoalThemeCompleted(theme, mode);
@@ -107,6 +117,15 @@ function GoalThemeRow({ theme, index, count, mode, viewerRole, isEditing, canTog
               </p>
               {/* Completion indicators */}
               <CompletionStatus mode={mode} viewerCompleted={viewerCompleted} partnerCompleted={partnerCompleted} />
+              {missingLanguages.length > 0 && (
+                <p
+                  className="mt-0.5 text-xs font-semibold"
+                  style={{ color: colors.status.warning.DEFAULT }}
+                  data-testid={`goal-theme-language-gap-${theme.themeId}`}
+                >
+                  Needs {formatLanguageNames(missingLanguages)}
+                </p>
+              )}
             </div>
 
             {/* Checkbox for completion */}

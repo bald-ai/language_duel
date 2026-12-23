@@ -35,7 +35,7 @@ const sessionItems: SessionWordItem[] = [
 const sentenceSessionItem: SessionSentenceItem = {
   kind: "sentence",
   englishPrompt: "I eat bread",
-  spanishSentence: "Yo como pan",
+  targetSentence: "Yo como pan",
   wordMeanings: ["I", "eat", "bread"],
   freeWordPositions: [],
   distractors: ["tú", "bebes", "leche"],
@@ -173,7 +173,7 @@ describe("session creation helpers", () => {
       {
         kind: "sentence",
         englishPrompt: "I eat bread",
-        spanishSentence: "Yo como pan",
+        targetSentence: "Yo como pan",
         wordMeanings: ["I", "eat", "bread"],
         freeWordPositions: [],
         distractors: ["tú", "bebes"],

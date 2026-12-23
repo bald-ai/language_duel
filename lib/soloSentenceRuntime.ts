@@ -1,7 +1,9 @@
+import type { LearningLanguage } from "./languages";
 import { hashSeed, seededShuffle } from "./prng";
+import { caseSentenceTile } from "./sentenceGameplay/displayTile";
 import { normalizeForComparison } from "./stringUtils";
 import { SENTENCE_WORD_MEANING_PLACEHOLDER } from "./themes/sentenceConstants";
-import { tokenizeSpanishSentence } from "./themes/sentenceValidation";
+import { tokenizeTargetSentence } from "./themes/sentenceValidation";
 import type { SessionSentenceItem } from "./sessionItems";
 
 export type SoloSentenceLevel = 0 | 1 | 2 | 3;
@@ -44,8 +46,8 @@ export function sentenceMaxLevel(tokenCount: number): SoloSentenceLevel {
   return Math.max(0, Math.min(3, tokenCount - 1)) as SoloSentenceLevel;
 }
 
-export function sentenceItemMaxLevel(item: Pick<SessionSentenceItem, "spanishSentence">): SoloSentenceLevel {
-  return sentenceMaxLevel(tokenizeSpanishSentence(item.spanishSentence).length);
+export function sentenceItemMaxLevel(item: Pick<SessionSentenceItem, "targetSentence">): SoloSentenceLevel {
+  return sentenceMaxLevel(tokenizeTargetSentence(item.targetSentence).length);
 }
 
 export function blanksForLevel(level: number, tokenCount: number): number {
@@ -68,17 +70,17 @@ export function blanksForLevel(level: number, tokenCount: number): number {
 }
 
 export function sentenceBlankPositions(
-  spanishSentence: string,
+  targetSentence: string,
   level: number
 ): number[] {
-  const tokens = tokenizeSpanishSentence(spanishSentence);
+  const tokens = tokenizeTargetSentence(targetSentence);
   const blankCount = blanksForLevel(level, tokens.length);
   const positions = tokens.map((_, index) => index);
   if (blankCount >= positions.length) return positions;
 
   return seededShuffle(
     positions,
-    hashSeed(`solo-sentence-blanks::${spanishSentence}`)
+    hashSeed(`solo-sentence-blanks::${targetSentence}`)
   )
     .slice(0, blankCount)
     .sort((left, right) => left - right);
@@ -94,14 +96,15 @@ function chipMeaning(item: SessionSentenceItem, tokenIndex: number): string | nu
 
 export function buildSoloSentenceCloze(
   item: SessionSentenceItem,
-  level: number
+  level: number,
+  language: LearningLanguage
 ): SoloSentenceCloze {
-  const rawTokens = tokenizeSpanishSentence(item.spanishSentence);
-  const blankPositions = sentenceBlankPositions(item.spanishSentence, level);
+  const rawTokens = tokenizeTargetSentence(item.targetSentence);
+  const blankPositions = sentenceBlankPositions(item.targetSentence, level);
   const blankSet = new Set(blankPositions);
   const bankPositions = seededShuffle(
     blankPositions,
-    hashSeed(`solo-sentence-bank::${item.spanishSentence}::${level}`)
+    hashSeed(`solo-sentence-bank::${item.targetSentence}::${level}`)
   );
 
   return {
@@ -114,7 +117,7 @@ export function buildSoloSentenceCloze(
     bank: bankPositions.map((tokenIndex) => ({
       id: `token-${tokenIndex}`,
       tokenIndex,
-      text: rawTokens[tokenIndex] ?? "",
+      text: caseSentenceTile(rawTokens[tokenIndex] ?? "", tokenIndex, language),
       meaning: chipMeaning(item, tokenIndex),
     })),
   };
@@ -125,11 +128,11 @@ export function isSoloSentenceTokenMatch(candidate: string, expected: string): b
 }
 
 export function validateSoloSentenceClozeAnswer(params: {
-  spanishSentence: string;
+  targetSentence: string;
   blankPositions: readonly number[];
   filledTokens: readonly string[];
 }): boolean {
-  const tokens = tokenizeSpanishSentence(params.spanishSentence);
+  const tokens = tokenizeTargetSentence(params.targetSentence);
   if (params.blankPositions.length !== params.filledTokens.length) return false;
 
   return params.blankPositions.every((tokenIndex, answerIndex) => {
@@ -182,9 +185,9 @@ export interface SoloSentencePlacement {
 
 /** Evaluate one placement before the UI commits its next answer state. */
 export function evaluateSoloSentencePlacement({
-  spanishSentence, cloze, filledBlanks, blankPosition, chip,
+  targetSentence, cloze, filledBlanks, blankPosition, chip,
 }: {
-  spanishSentence: string;
+  targetSentence: string;
   cloze: SoloSentenceCloze;
   filledBlanks: SoloSentencePlacement[];
   blankPosition: number;
@@ -199,7 +202,7 @@ export function evaluateSoloSentencePlacement({
     correct: true,
     filledBlanks: nextFilledBlanks,
     complete: validateSoloSentenceClozeAnswer({
-      spanishSentence,
+      targetSentence,
       blankPositions: cloze.blankPositions,
       filledTokens: nextFilledBlanks.map((entry) => entry.chip.text),
     }),

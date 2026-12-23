@@ -3,7 +3,8 @@
 import { useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import type { Id } from "@/convex/_generated/dataModel";
-import type { SoloMode } from "@/lib/soloNavigation";
+import type { LearningLanguage } from "@/lib/languages";
+import { getErrorMessage } from "@/lib/errors";
 import { toast } from "sonner";
 import { isSelfDuelSelection } from "@/lib/challengeLobby/isSelfDuelSelection";
 import { useSoloPracticeLauncher } from "./useSoloPracticeLauncher";
@@ -36,14 +37,14 @@ export function useChallengeLobby() {
   const [isJoiningDuel, setIsJoiningDuel] = useState(false);
 
   const handleAcceptChallengeWithRouting = useCallback(
-    async (challengeId: Id<"challenges">) => {
+    async (challengeId: Id<"challenges">, language: LearningLanguage) => {
       setIsJoiningDuel(true);
       try {
-        const result = await actions.handleAcceptChallenge(challengeId);
+        const result = await actions.handleAcceptChallenge(challengeId, language);
         router.push(`/duel/${result.duelId}`);
       } catch (error) {
         console.error("Failed to accept challenge:", error);
-        toast.error("Failed to accept challenge. Please try again.");
+        toast.error(getErrorMessage(error, "Failed to accept challenge. Please try again."));
       } finally {
         setIsJoiningDuel(false);
       }
@@ -60,12 +61,13 @@ export function useChallengeLobby() {
         try {
           const { duelId } = await actions.handleCreateSelfDuel({
             themeIds: options.themeIds,
+            language: options.languages.challenger,
             duelDifficultyPreset: options.duelDifficultyPreset,
           });
           router.push(`/duel/${duelId}`);
         } catch (error) {
           console.error("Failed to start self-duel:", error);
-          toast.error("Failed to start duel. Please try again.");
+          toast.error(getErrorMessage(error, "Failed to start duel. Please try again."));
         } finally {
           setIsJoiningDuel(false);
         }
@@ -118,11 +120,7 @@ export function useChallengeLobby() {
     handleAcceptChallenge: handleAcceptChallengeWithRouting,
     handleDeclineChallenge: actions.handleDeclineChallenge,
     handleCancelWaiting: actions.handleCancelWaiting,
-    handleContinueSoloPractice: (
-      themeIds: Id<"themes">[],
-      mode: SoloMode,
-      durationSeconds?: number
-    ) => handleContinueSoloPractice(themeIds, mode, durationSeconds),
+    handleContinueSoloPractice,
     navigateToThemes,
   };
 }

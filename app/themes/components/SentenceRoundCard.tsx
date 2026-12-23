@@ -9,16 +9,17 @@ import {
 import {
   normalizeSentenceFreeWordPositions,
   normalizeSentenceWordMeanings,
-  tokenizeSpanishSentence,
+  tokenizeTargetSentence,
 } from "@/lib/themes/sentenceValidation";
+import { getLanguageName, type LearningLanguage } from "@/lib/languages";
 import type { SentenceRoundInput } from "@/lib/themes/sentenceTypes";
 
-export type SentenceRoundField = "english" | "spanish" | "distractor";
+export type SentenceRoundField = "english" | "target" | "distractor";
 
 export interface SentenceRowIssues {
   isDuplicate: boolean;
   englishHasIssue: boolean;
-  spanishHasIssue: boolean;
+  targetSentenceHasIssue: boolean;
   distractorHasIssue: Set<number>;
   /** Short message displayed at the card top + bottom strip. */
   issueMessage: string | null;
@@ -26,6 +27,7 @@ export interface SentenceRowIssues {
 
 interface SentenceRoundCardProps {
   round: SentenceRoundInput;
+  language: LearningLanguage;
   index: number;
   issues: SentenceRowIssues;
   canEdit: boolean;
@@ -39,13 +41,14 @@ interface SentenceRoundCardProps {
   onDeleteRound: (index: number) => void;
   onPlaySentenceTTS?: (
     roundIndex: number,
-    spanishSentence: string,
+    targetSentence: string,
     storageId?: SentenceRoundInput["ttsStorageId"],
   ) => void;
 }
 
 export const SentenceRoundCard = memo(function SentenceRoundCard({
   round,
+  language,
   index,
   issues,
   canEdit,
@@ -90,10 +93,11 @@ export const SentenceRoundCard = memo(function SentenceRoundCard({
         onEditField={onEditField}
       />
 
-      {/* Spanish stage: the sentence shown word-by-word, tap to keep translated.
-          "Edit text" opens the full Spanish-sentence editor. */}
-      <SentenceSpanishStage
+      {/* Target stage: the sentence shown word-by-word, tap to keep translated.
+          "Edit text" opens the full target-sentence editor. */}
+      <SentenceTargetStage
         round={round}
+        language={language}
         index={index}
         issues={issues}
         canEdit={canEdit}
@@ -194,7 +198,7 @@ function SentenceRoundHeading({
         <button
           onClick={() => {
             if (!onPlaySentenceTTS || !hasGeneratedTts) return;
-            onPlaySentenceTTS(index, round.spanishSentence, round.ttsStorageId);
+            onPlaySentenceTTS(index, round.targetSentence, round.ttsStorageId);
           }}
           disabled={!hasGeneratedTts}
           className="p-1.5 rounded-lg border-2 transition hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
@@ -317,8 +321,9 @@ function SentenceEnglishField({
   );
 }
 
-function SentenceSpanishStage({
+function SentenceTargetStage({
   round,
+  language,
   index,
   issues,
   canEdit,
@@ -326,12 +331,12 @@ function SentenceSpanishStage({
   onToggleFreeWord,
 }: Pick<
   SentenceRoundCardProps,
-  "round" | "index" | "issues" | "canEdit" | "onEditField" | "onToggleFreeWord"
+  "round" | "language" | "index" | "issues" | "canEdit" | "onEditField" | "onToggleFreeWord"
 >) {
   const colors = useAppearanceColors();
-  // The Spanish "stage": a secondary-tinted panel that hosts the tap-to-translate
-  // words. Replaces the old separate Spanish field + free-words box.
-  const stageStyle = issues.spanishHasIssue
+  // The target "stage": a secondary-tinted panel that hosts the tap-to-translate
+  // words. Replaces the old separate sentence field + free-words box.
+  const stageStyle = issues.targetSentenceHasIssue
     ? {
         borderColor: `${colors.status.danger.DEFAULT}66`,
         background: `${colors.status.danger.DEFAULT}14`,
@@ -341,14 +346,14 @@ function SentenceSpanishStage({
         background: `linear-gradient(160deg, ${colors.secondary.DEFAULT}29, ${colors.secondary.DEFAULT}0D)`,
       };
 
-  const spanishTokens = tokenizeSpanishSentence(round.spanishSentence);
+  const targetTokens = tokenizeTargetSentence(round.targetSentence);
   const wordMeanings = normalizeSentenceWordMeanings(
-    round.spanishSentence,
+    round.targetSentence,
     round.wordMeanings,
   );
   const freeWordSet = new Set(
     normalizeSentenceFreeWordPositions(
-      round.spanishSentence,
+      round.targetSentence,
       round.freeWordPositions,
     ),
   );
@@ -363,14 +368,14 @@ function SentenceSpanishStage({
         <span
           className="mr-auto text-[10px] uppercase tracking-wider font-semibold"
           style={{
-            color: issues.spanishHasIssue
+            color: issues.targetSentenceHasIssue
               ? colors.status.danger.light
               : colors.secondary.dark,
           }}
         >
-          Spanish
+          {getLanguageName(language)}
         </span>
-        {canEdit && spanishTokens.length > 0 && (
+        {canEdit && targetTokens.length > 0 && (
           <span
             className="inline-flex items-center gap-1 text-[11px] font-medium"
             style={{ color: colors.text.muted }}
@@ -389,15 +394,15 @@ function SentenceSpanishStage({
         {canEdit && (
           <button
             type="button"
-            onClick={() => onEditField(index, "spanish")}
-            data-invalid={issues.spanishHasIssue}
+            onClick={() => onEditField(index, "target")}
+            data-invalid={issues.targetSentenceHasIssue}
             className="inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-semibold uppercase tracking-wider transition hover:brightness-110"
             style={{
               color: colors.secondary.dark,
               backgroundColor: `${colors.background.elevated}B3`,
               borderColor: `${colors.secondary.DEFAULT}73`,
             }}
-            data-testid={`sentence-round-${index}-spanish`}
+            data-testid={`sentence-round-${index}-target`}
           >
             <svg
               className="w-3 h-3"
@@ -412,9 +417,9 @@ function SentenceSpanishStage({
         )}
       </div>
 
-      {spanishTokens.length > 0 ? (
+      {targetTokens.length > 0 ? (
         <div className="flex flex-wrap justify-center items-end gap-x-3.5 gap-y-2 mt-4 pb-1">
-          {spanishTokens.map((token, tokenIndex) => {
+          {targetTokens.map((token, tokenIndex) => {
             const isFree = freeWordSet.has(tokenIndex);
             const meaning =
               wordMeanings[tokenIndex] ?? SENTENCE_WORD_MEANING_PLACEHOLDER;
@@ -460,7 +465,7 @@ function SentenceSpanishStage({
           className="mt-3 text-center text-sm"
           style={{ color: colors.text.muted }}
         >
-          {canEdit ? "Tap “Edit text” to add a Spanish sentence" : "—"}
+          {canEdit ? `Tap “Edit text” to add a ${getLanguageName(language)} sentence` : "—"}
         </div>
       )}
     </div>
@@ -536,7 +541,7 @@ function SentenceDistractors({
 function hasSentenceRowIssues(issues: SentenceRowIssues): boolean {
   return (
     issues.englishHasIssue ||
-    issues.spanishHasIssue ||
+    issues.targetSentenceHasIssue ||
     issues.distractorHasIssue.size > 0 ||
     issues.isDuplicate
   );

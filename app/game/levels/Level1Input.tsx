@@ -2,12 +2,17 @@
 
 import { useState, useEffect, useMemo, useRef } from "react";
 import type { JSX } from "react";
-import { buildLetterSlots, groupSlotsByWord, normalizeForComparison, stripIrr } from "@/lib/stringUtils";
+import {
+  buildLetterSlots,
+  groupSlotsByWord,
+  isAnswerLetter,
+  matchesLetterSlot,
+  stripAnswerMarker,
+  upperCaseLetter,
+} from "@/lib/stringUtils";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { AUTO_COMPLETE_DELAY_MS, CURSOR_MOVE_DELAY_MS } from "./constants";
 import type { Level1Props } from "./types";
-
-const LETTER_INPUT_REGEX = /[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ]/;
 
 /**
  * Level 1 - Guided typing with letter slots (solo study).
@@ -28,16 +33,14 @@ export function Level1Input({
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const cleanAnswer = useMemo(() => stripIrr(answer), [answer]);
+  const cleanAnswer = useMemo(() => stripAnswerMarker(answer), [answer]);
 
   const letterSlots = useMemo(() => buildLetterSlots(cleanAnswer), [cleanAnswer]);
 
   // Check if answer is all filled and correct
-  const isAnswerCorrect = letterSlots.every((slot, idx) => {
-    const typedChar = normalizeForComparison(typedLetters[idx] || "");
-    const expectedChar = normalizeForComparison(slot.char);
-    return typedChar === expectedChar;
-  }) && typedLetters.length >= letterSlots.length;
+  const isAnswerCorrect =
+    typedLetters.length >= letterSlots.length &&
+    letterSlots.every((slot, idx) => matchesLetterSlot(typedLetters[idx] || "", slot.char));
 
   // Auto-complete (no manual confirm needed)
   useEffect(() => {
@@ -88,7 +91,7 @@ export function Level1Input({
     let hasChanges = false;
 
     for (const char of Array.from(rawText)) {
-      if (!LETTER_INPUT_REGEX.test(char)) continue;
+      if (!isAnswerLetter(char)) continue;
       if (nextCursor >= letterSlots.length) break;
 
       while (nextTyped.length <= nextCursor) nextTyped.push("");
@@ -182,8 +185,18 @@ export function Level1Input({
     const elements: JSX.Element[] = [];
     let slotIdx = 0;
 
-    groupSlotsByWord(letterSlots).forEach((wordSlots, wordIdx) => {
-      if (wordIdx > 0) {
+    groupSlotsByWord(cleanAnswer, letterSlots).forEach(({ prefix, slots }, wordIdx) => {
+      if (prefix) {
+        elements.push(
+          <span
+            key={`prefix-${wordIdx}`}
+            className="-mx-2 pb-1 text-xl font-bold"
+            style={{ color: colors.text.DEFAULT }}
+          >
+            {prefix}
+          </span>
+        );
+      } else if (wordIdx > 0) {
         elements.push(
           <div key={`space-${wordIdx}`} className="w-8 flex items-end justify-center pb-2">
             <span className="text-lg" style={{ color: colors.neutral.dark }}>•</span>
@@ -191,14 +204,14 @@ export function Level1Input({
         );
       }
 
-      const tiles = wordSlots.map((slot) => {
+      const tiles = slots.map((slot) => {
         const currentSlotIdx = slotIdx;
         slotIdx += 1;
 
         const typedChar = typedLetters[currentSlotIdx] || "";
         const isRevealed = revealedPositions.has(currentSlotIdx);
         const hasTypedChar = typedChar.length > 0;
-        const isCorrect = normalizeForComparison(typedChar) === normalizeForComparison(slot.char);
+        const isCorrect = matchesLetterSlot(typedChar, slot.char);
         const isCursor = cursorPosition === currentSlotIdx;
 
         const letterStyle = {
@@ -253,7 +266,7 @@ export function Level1Input({
                 style={selectedLetterBoxStyle}
               >
                 <span className="text-xl font-bold" style={letterStyle}>
-                  {isRevealed ? slot.char.toUpperCase() : typedChar.toUpperCase()}
+                  {upperCaseLetter(isRevealed ? slot.char : typedChar)}
                 </span>
               </div>
             </div>

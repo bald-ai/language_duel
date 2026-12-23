@@ -1,13 +1,17 @@
 /**
- * Pure PvE turn-by-turn (TbT) sentence rules. Two players share ONE sentence
- * board per question and alternate turns placing the next tile. Finishing a
- * sentence banks a SHARED point for both players — it is cooperative, there is
- * no winner.
+ * Pure PvE turn-by-turn (TbT) sentence rules. Two players alternate turns
+ * placing the next tile. Finishing a sentence banks a SHARED point for both
+ * players — it is cooperative, there is no winner.
+ *
+ * Players learning the same language share ONE board. Players learning
+ * different languages each build the same English sentence on their own board,
+ * and the point is banked once both boards are finished. A player who is done
+ * leaves the remaining turns to the partner.
  *
  * This layer is intentionally thin. The actual per-tap validation and board
- * storage reuse the sentence machinery (`applySentenceTap` / `sentenceProgress`)
- * via a single shared row keyed by `TBT_BOARD_ROLE`. Here we only own the turn
- * pointer (`tbtTurn`) and the shared-score advance.
+ * storage reuse the sentence machinery (`applySentenceTap` / `sentenceProgress`),
+ * keyed by `getTbtBoardRole`. Here we only own the turn pointer (`tbtTurn`) and
+ * the shared-score advance.
  *
  * Timing is NOT owned here: the pair gets one shared per-sentence budget,
  * anchored on `questionStartTime` exactly like the word/sentence duels (so the
@@ -18,14 +22,68 @@
  */
 
 import type { Doc } from "../../convex/_generated/dataModel";
+import {
+  TBT_MIXED_QUESTION_TIMEOUT_SECONDS,
+  TBT_QUESTION_TIMEOUT_SECONDS,
+} from "../duelConstants";
 import type { DuelRole } from "../duelRole";
 
 /**
- * Both players write to a single shared sentence-progress row. We always use the
- * "challenger" slot as that shared board, so `applySentenceTap` reads and writes
- * the same row regardless of who tapped.
+ * Players learning the same language write to a single shared sentence-progress
+ * row. We always use the "challenger" slot as that shared board, so
+ * `applySentenceTap` reads and writes the same row regardless of who tapped.
  */
-export const TBT_BOARD_ROLE: DuelRole = "challenger";
+export const TBT_SHARED_BOARD_ROLE: DuelRole = "challenger";
+
+/** Whose sentence-progress row a player builds on. */
+export function getTbtBoardRole(role: DuelRole, isMixedLanguage: boolean): DuelRole {
+  return isMixedLanguage ? role : TBT_SHARED_BOARD_ROLE;
+}
+
+/** The shared clock for one sentence. */
+export function getTbtQuestionTimeoutSeconds(isMixedLanguage: boolean): number {
+  return isMixedLanguage ? TBT_MIXED_QUESTION_TIMEOUT_SECONDS : TBT_QUESTION_TIMEOUT_SECONDS;
+}
+
+/** Whether every board of a sentence is finished, so the pair earns the point. */
+export function isTbtSentenceBuilt(
+  sentenceProgress: Doc<"duels">["sentenceProgress"],
+  questionIndex: number,
+  isMixedLanguage: boolean
+): boolean {
+  const boardRoles: DuelRole[] = isMixedLanguage
+    ? ["challenger", "opponent"]
+    : [TBT_SHARED_BOARD_ROLE];
+  return boardRoles.every((role) =>
+    isTbtBoardFinished(sentenceProgress, questionIndex, role)
+  );
+}
+
+function isTbtBoardFinished(
+  sentenceProgress: Doc<"duels">["sentenceProgress"],
+  questionIndex: number,
+  boardRole: DuelRole
+): boolean {
+  return (sentenceProgress ?? []).some(
+    (row) => row.questionIndex === questionIndex && row.role === boardRole && row.completed
+  );
+}
+
+/**
+ * Whose turn follows a tap. Turns alternate until one player has finished their
+ * own board. The partner then plays the remaining turns.
+ */
+export function getNextTbtTurn(
+  sentenceProgress: Doc<"duels">["sentenceProgress"],
+  questionIndex: number,
+  tappedBy: DuelRole,
+  isMixedLanguage: boolean
+): DuelRole {
+  const partner = otherRole(tappedBy);
+  const isPartnerDone =
+    isMixedLanguage && isTbtBoardFinished(sentenceProgress, questionIndex, partner);
+  return isPartnerDone ? tappedBy : partner;
+}
 
 export interface TbtInitialState {
   tbtTurn: DuelRole;
@@ -54,19 +112,19 @@ export function buildInitialTbtState(): TbtInitialState {
 
 /** Whether the current sentence is the last one in the deck. */
 export function isTbtLastSentence(
-  duel: Pick<Doc<"duels">, "currentItemIndex" | "duelQuestions">
+  duel: Pick<Doc<"duels">, "currentItemIndex" | "itemOrder">
 ): boolean {
   const total = requireTbtQuestionCount(duel);
   return duel.currentItemIndex + 1 >= total;
 }
 
 function requireTbtQuestionCount(
-  duel: Pick<Doc<"duels">, "duelQuestions">
+  duel: Pick<Doc<"duels">, "itemOrder">
 ): number {
-  if (!duel.duelQuestions || duel.duelQuestions.length === 0) {
+  if (duel.itemOrder.length === 0) {
     throw new Error("Tag Team duel question data is missing");
   }
-  return duel.duelQuestions.length;
+  return duel.itemOrder.length;
 }
 
 /**
@@ -81,7 +139,7 @@ function requireTbtQuestionCount(
 export function buildTbtAdvancePatch(
   duel: Pick<
     Doc<"duels">,
-    "currentItemIndex" | "duelQuestions" | "challengerScore" | "opponentScore"
+    "currentItemIndex" | "itemOrder" | "challengerScore" | "opponentScore"
   >,
   now: number,
   opts: { bankPoint: boolean }
@@ -97,8 +155,8 @@ export function buildTbtAdvancePatch(
     countdownPausedAt: undefined,
     countdownUnpauseRequestedBy: undefined,
     countdownSkipRequestedBy: undefined,
-    // The "last wrong pick" marker is per-sentence — drop it on advance.
-    tbtLastWrongTileIndex: undefined,
+    // The "last wrong pick" markers are per-sentence — drop them on advance.
+    tbtLastWrongTiles: undefined,
   };
 
   // A finished sentence banks a SHARED point (+1 to BOTH). A timed-out sentence
@@ -119,7 +177,7 @@ export function buildTbtAdvancePatch(
   patch.currentItemIndex = nextIndex;
   patch.tbtTurn = tbtOpener(nextIndex);
   // Re-anchor the shared clock. `getEffectiveQuestionStartTime` adds the fixed
-  // transition offset for non-first sentences, so the 90s only starts ticking
+  // transition offset for non-first sentences, so the clock only starts ticking
   // once the between-sentence reveal ends.
   patch.questionStartTime = now;
   return patch;

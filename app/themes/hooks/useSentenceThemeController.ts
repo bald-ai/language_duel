@@ -7,6 +7,13 @@ import { api } from "@/convex/_generated/api";
 import type { ThemeWithOwner } from "@/convex/themes";
 import type { SentenceRoundInput } from "@/lib/themes/sentenceTypes";
 import { getErrorMessage } from "@/lib/errors";
+import { resolveLearningLanguage, type LearningLanguage } from "@/lib/languages";
+import {
+  getLanguagesAffectedByRenames,
+  projectSentenceRounds,
+  toEditedRows,
+  type EditedRow,
+} from "@/lib/themes/languageVersions";
 import { normalizeThemeName } from "@/lib/themes/serverValidation";
 import { toggleSentenceFreeWordPosition } from "@/lib/themes/sentenceValidation";
 import { getSentenceThemeSaveErrorMessage } from "@/lib/themes/themeUiValidation";
@@ -16,12 +23,14 @@ import { hasMissingThemeTts } from "@/lib/themes/tts";
 import { normalizeForComparison } from "@/lib/stringUtils";
 import { useTTS } from "@/hooks/useTTS";
 import {
+  addLanguageSentenceRounds,
   addSentenceRound,
   generateMoreSentenceRounds,
   generateSentenceTheme,
   type GenerateSentenceThemeParams,
 } from "@/lib/themes/api";
 import {
+  LLM_ADD_LANGUAGE_SENTENCES_CREDITS,
   LLM_ADD_SENTENCE_CREDITS,
   LLM_GENERATE_MORE_SENTENCES_CREDITS,
   LLM_SENTENCE_THEME_CREDITS,
@@ -42,11 +51,19 @@ import type { FunctionReturnType } from "convex/server";
 import { readGenerationResult } from "../lib/generationResult";
 import { useThemeTtsGeneration } from "./useThemeTtsGeneration";
 import { createSaveRequestId } from "../lib/saveRequestId";
+import {
+  getEditorLanguage,
+  getMissingTranslations,
+  getOtherLanguagesOfRow,
+  getThemeLanguageProgress,
+  type ThemeLanguageProgress,
+} from "../lib/themeLanguages";
+import { useAddThemeLanguage } from "./useAddThemeLanguage";
 
-function getExistingSpanishSentences(rounds: SentenceRoundInput[]): string[] {
+function getExistingTargetSentences(rounds: SentenceRoundInput[]): string[] {
   return rounds
-    .map((round) => round.spanishSentence.trim())
-    .filter((spanishSentence) => spanishSentence.length > 0);
+    .map((round) => round.targetSentence.trim())
+    .filter((targetSentence) => targetSentence.length > 0);
 }
 
 function getExistingEnglishPrompts(rounds: SentenceRoundInput[]): string[] {
@@ -69,12 +86,19 @@ function findDuplicateEnglishPrompt(
 }
 
 export type SentenceSelectedState =
-  | { kind: "saved"; theme: Extract<ThemeWithOwner, { contentType: "sentence" }> }
+  | {
+      kind: "saved";
+      theme: Extract<ThemeWithOwner, { contentType: "sentence" }>;
+      /** The language open in the editor. */
+      language: LearningLanguage;
+    }
   | {
       kind: "unsaved";
       draft: {
         name: string;
         description: string;
+        /** The language the generated sentences are in. */
+        language: LearningLanguage;
         rounds: SentenceRoundInput[];
         visibility: "private" | "shared";
         friendsCanEdit: boolean;
@@ -82,6 +106,11 @@ export type SentenceSelectedState =
       };
     }
   | null;
+
+function getSelectionLanguage(selection: SentenceSelectedState): LearningLanguage | null {
+  if (!selection) return null;
+  return selection.kind === "saved" ? selection.language : selection.draft.language;
+}
 
 export type SentenceEditField = {
   roundIndex: number;
@@ -100,18 +129,43 @@ type SentenceReviewDraft =
       kind: "new-theme";
       name: string;
       description: string;
+      language: LearningLanguage;
       visibility: "private" | "shared";
       friendsCanEdit: boolean;
       saveRequestId: string;
     }
   | { kind: "existing-theme" };
 
+export interface SentenceThemeGenerationInput {
+  themeName: string;
+  themePrompt: string;
+  targetRoundCount: number;
+  language: LearningLanguage;
+}
+
 interface UseSentenceThemeControllerReturn {
   /** True when sentence-theme UI should be visible (selected or editing). */
   isActive: boolean;
   selectedState: SentenceSelectedState;
   selectedTheme: SentenceThemeDetailTheme | null;
-  localRounds: SentenceRoundInput[];
+  localRounds: EditedRow<SentenceRoundInput>[];
+  /** The language open in the editor. */
+  language: LearningLanguage;
+  /** Per-language progress of a saved theme; null while it is still a draft. */
+  languageProgress: ThemeLanguageProgress[] | null;
+  hasUnsavedSentenceChanges: boolean;
+  handleSelectLanguage: (language: LearningLanguage) => void;
+  /** Items of the saved theme still to be written in the open language. */
+  missingLanguageCount: number;
+  addLanguage: { isAdding: boolean; error: string | null; addNextBatch: () => Promise<void> };
+  /** Languages whose versions of a reworded sentence need a decision before saving. */
+  renamedLanguages: LearningLanguage[];
+  cancelRename: () => void;
+  saveWithRename: (keepOtherLanguages: boolean) => Promise<void>;
+  /** A sentence waiting for its delete to be confirmed, because other languages lose it too. */
+  roundDelete: { englishPrompt: string; otherLanguages: LearningLanguage[] } | null;
+  confirmDeleteRound: () => void;
+  cancelDeleteRound: () => void;
   editField: SentenceEditField | null;
   isSaving: boolean;
   isGenerating: boolean;
@@ -119,6 +173,7 @@ interface UseSentenceThemeControllerReturn {
   addSentenceModalProps: {
     isOpen: boolean;
     englishPrompt: string;
+    language: LearningLanguage;
     isAdding: boolean;
     error: string | null;
     onPromptChange: (value: string) => void;
@@ -153,11 +208,9 @@ interface UseSentenceThemeControllerReturn {
   openSavedTheme: (theme: ThemeWithOwner) => void;
   openGenerateModal: () => void;
   closeGenerateModal: () => void;
-  generateAndReview: (params: {
-    themeName: string;
-    themePrompt: string;
-    targetRoundCount: number;
-  }) => Promise<void>;
+  generateAndReview: (params: SentenceThemeGenerationInput) => Promise<void>;
+  /** The language a new theme starts in unless another is picked. */
+  learningLanguage: LearningLanguage;
 
   openGenerateMoreModal: () => void;
   closeGenerateMoreModal: () => void;
@@ -166,7 +219,7 @@ interface UseSentenceThemeControllerReturn {
   handleGenerateSentenceTTS: () => Promise<void>;
   handlePlaySentenceTTS: (
     roundIndex: number,
-    spanishSentence: string,
+    targetSentence: string,
     storageId?: SentenceRoundInput["ttsStorageId"],
   ) => void;
 
@@ -199,7 +252,9 @@ export function useSentenceThemeController(params: {
 }): UseSentenceThemeControllerReturn {
   const [selectedState, setSelectedState] =
     useState<SentenceSelectedState>(null);
-  const [localRounds, setLocalRounds] = useState<SentenceRoundInput[]>([]);
+  const [localRounds, setLocalRounds] = useState<EditedRow<SentenceRoundInput>[]>([]);
+  const [renamedLanguages, setRenamedLanguages] = useState<LearningLanguage[]>([]);
+  const [roundDeleteIndex, setRoundDeleteIndex] = useState<number | null>(null);
   const [editField, setEditField] = useState<SentenceEditField | null>(null);
   const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
   const [isGenerateMoreModalOpen, setIsGenerateMoreModalOpen] = useState(false);
@@ -222,6 +277,9 @@ export function useSentenceThemeController(params: {
   const pickAndPrune = usePickAndPruneSentence();
 
   const currentUser = useQuery(api.users.getCurrentUser);
+  const learningLanguage = resolveLearningLanguage(currentUser);
+  const savedTheme = selectedState?.kind === "saved" ? selectedState.theme : null;
+  const language = getSelectionLanguage(selectedState) ?? learningLanguage;
   const createTheme = useMutation(api.themes.createTheme);
   const updateTheme = useMutation(api.themes.updateTheme);
   const updateVisibility = useMutation(api.themes.updateThemeVisibility);
@@ -234,11 +292,10 @@ export function useSentenceThemeController(params: {
     if (!selectedState) return null;
     if (selectedState.kind === "saved") {
       const theme = selectedState.theme;
-      const rounds = theme.sentenceRounds;
       return {
         name: theme.name,
         description: theme.description,
-        rounds: rounds as SentenceRoundInput[],
+        rounds: projectSentenceRounds(theme.sentenceRounds, selectedState.language),
         visibility: theme.visibility,
         friendsCanEdit: theme.friendsCanEdit,
         ownerNickname: theme.ownerNickname,
@@ -287,22 +344,12 @@ export function useSentenceThemeController(params: {
 
   const openSavedTheme = useCallback((theme: ThemeWithOwner) => {
     if (!isSentenceTheme(theme)) return;
-    setSelectedState({ kind: "saved", theme });
+    const editorLanguage = getEditorLanguage(theme, learningLanguage);
+    setSelectedState({ kind: "saved", theme, language: editorLanguage });
     setSavedThemeNameBaseline(theme.name);
-    // Carry `ttsStorageId` through so the editor keeps the play-ready audio id;
-    // dropping it here would show stale "no audio" play buttons after load.
-    setLocalRounds(
-      theme.sentenceRounds.map((round) => ({
-        englishPrompt: round.englishPrompt,
-        spanishSentence: round.spanishSentence,
-        wordMeanings: [...round.wordMeanings],
-        freeWordPositions: [...round.freeWordPositions],
-        distractors: [...round.distractors],
-        ttsStorageId: round.ttsStorageId,
-      })),
-    );
+    setLocalRounds(toEditedRows(projectSentenceRounds(theme.sentenceRounds, editorLanguage)));
     setEditField(null);
-  }, []);
+  }, [learningLanguage]);
 
   const openGenerateModal = useCallback(() => {
     if (
@@ -323,11 +370,7 @@ export function useSentenceThemeController(params: {
   }, [isGenerating]);
 
   const generateAndReview = useCallback(
-    async (input: {
-      themeName: string;
-      themePrompt: string;
-      targetRoundCount: number;
-    }) => {
+    async (input: SentenceThemeGenerationInput) => {
       if (!input.themeName.trim()) return;
       if (
         !ensureLlmCredits(
@@ -346,6 +389,7 @@ export function useSentenceThemeController(params: {
       setGenerationError(null);
       try {
         const params: GenerateSentenceThemeParams = {
+          language: input.language,
           themeName: input.themeName.trim(),
           themePrompt: input.themePrompt.trim() || undefined,
           // Always over-generate 2× so the user can review and prune.
@@ -363,6 +407,7 @@ export function useSentenceThemeController(params: {
           kind: "new-theme",
           name: normalizeThemeName(input.themeName),
           description: `Generated sentence theme for: ${input.themeName.trim()}`,
+          language: input.language,
           visibility: "private",
           friendsCanEdit: false,
           saveRequestId: createSaveRequestId(),
@@ -394,6 +439,7 @@ export function useSentenceThemeController(params: {
       draft: {
         name: reviewDraft.name,
         description: reviewDraft.description,
+        language: reviewDraft.language,
         rounds: keptRounds,
         visibility: reviewDraft.visibility,
         friendsCanEdit: reviewDraft.friendsCanEdit,
@@ -403,7 +449,7 @@ export function useSentenceThemeController(params: {
     setLocalRounds(
       keptRounds.map((round) => ({
         englishPrompt: round.englishPrompt,
-        spanishSentence: round.spanishSentence,
+        targetSentence: round.targetSentence,
         wordMeanings: round.wordMeanings ? [...round.wordMeanings] : undefined,
         freeWordPositions: round.freeWordPositions
           ? [...round.freeWordPositions]
@@ -457,11 +503,12 @@ export function useSentenceThemeController(params: {
     setGenerationError(null);
     try {
       const result = readGenerationResult(await generateMoreSentenceRounds({
+        language,
         themeName: selectedTheme.name,
         // Match the initial generation's review-first pattern: generate a
         // larger batch, then append only the rounds kept in Pick & Prune.
         roundCount: SENTENCE_GENERATE_MORE_PICK_AND_PRUNE_ROUND_COUNT,
-        existingSpanishSentences: getExistingSpanishSentences(localRounds),
+        existingTargetSentences: getExistingTargetSentences(localRounds),
       }), "Failed to generate more rounds");
       if (!result.ok) {
         setGenerationError(result.error);
@@ -477,7 +524,7 @@ export function useSentenceThemeController(params: {
     } finally {
       setIsGenerating(false);
     }
-  }, [ensureLlmCredits, localRounds, pickAndPrune, selectedTheme]);
+  }, [ensureLlmCredits, language, localRounds, pickAndPrune, selectedTheme]);
 
   // Unsaved local edits vs the persisted saved theme. Used to gate TTS
   // generation, which must run against the saved sentences (otherwise the
@@ -492,7 +539,10 @@ export function useSentenceThemeController(params: {
     ) {
       return true;
     }
-    const savedRounds = selectedState.theme.sentenceRounds;
+    const savedRounds = projectSentenceRounds(
+      selectedState.theme.sentenceRounds,
+      selectedState.language,
+    );
     return !areSentenceRoundsEqual(localRounds, savedRounds);
   }, [localRounds, savedThemeNameBaseline, selectedState]);
 
@@ -507,27 +557,57 @@ export function useSentenceThemeController(params: {
         setSavedThemeNameBaseline(refreshedTheme.name);
         setSelectedState((prev) => {
           if (!prev || prev.kind !== "saved") return prev;
-          return { kind: "saved", theme: { ...prev.theme, ...refreshedTheme } };
+          return { ...prev, theme: { ...prev.theme, ...refreshedTheme } };
         });
         setLocalRounds(
-          refreshedTheme.sentenceRounds.map(
-            (round) => ({
-              englishPrompt: round.englishPrompt,
-              spanishSentence: round.spanishSentence,
-              wordMeanings: [...round.wordMeanings],
-              freeWordPositions: [...round.freeWordPositions],
-              distractors: [...round.distractors],
-              ttsStorageId: round.ttsStorageId,
-            }),
-          ),
+          toEditedRows(projectSentenceRounds(refreshedTheme.sentenceRounds, language)),
         );
       }
     },
-    [],
+    [language],
   );
 
+  const languageProgress = useMemo(
+    () => (savedTheme ? getThemeLanguageProgress(savedTheme) : null),
+    [savedTheme],
+  );
+
+  const handleSelectLanguage = useCallback(
+    (nextLanguage: LearningLanguage) => {
+      if (selectedState?.kind !== "saved" || hasUnsavedSentenceChanges) return;
+      setSelectedState({ ...selectedState, language: nextLanguage });
+      setLocalRounds(
+        toEditedRows(projectSentenceRounds(selectedState.theme.sentenceRounds, nextLanguage)),
+      );
+    },
+    [hasUnsavedSentenceChanges, selectedState],
+  );
+
+  const missingTranslations = useMemo(
+    () => (savedTheme ? getMissingTranslations(savedTheme, localRounds, language) : []),
+    [language, localRounds, savedTheme],
+  );
+  const addLanguage = useAddThemeLanguage<SentenceRoundInput>({
+    missingTranslations,
+    editorKey: `${savedTheme?._id ?? "draft"}:${language}`,
+    requestRows: (references) =>
+      addLanguageSentenceRounds({
+        language,
+        themeName: selectedTheme?.name ?? "",
+        references,
+      }),
+    ensureCredits: () =>
+      ensureLlmCredits(
+        LLM_ADD_LANGUAGE_SENTENCES_CREDITS,
+        "Please sign in to add a language.",
+      ),
+    appendRows: (rows) =>
+      setLocalRounds((previous) => [...previous, ...toEditedRows(rows)]),
+  });
+
   const { isGeneratingTTS, generate: handleGenerateSentenceTTS } = useThemeTtsGeneration({
-    themeId: selectedState?.kind === "saved" ? selectedState.theme._id : null,
+    themeId: savedTheme?._id ?? null,
+    language,
     canGenerate: Boolean(selectedTheme && selectedTheme.canEdit !== false),
     hasUnsavedChanges: hasUnsavedSentenceChanges,
     itemLabel: "sentences",
@@ -537,13 +617,13 @@ export function useSentenceThemeController(params: {
   const handlePlaySentenceTTS = useCallback(
     (
       roundIndex: number,
-      spanishSentence: string,
+      targetSentence: string,
       storageId?: SentenceRoundInput["ttsStorageId"],
     ) => {
-      if (!spanishSentence) return;
+      if (!targetSentence) return;
       const savedThemeId =
         selectedState?.kind === "saved" ? selectedState.theme._id : undefined;
-      void playTTS(`sentence-round-tts-${roundIndex}`, spanishSentence, {
+      void playTTS(`sentence-round-tts-${roundIndex}`, targetSentence, {
         storageId,
         themeId: savedThemeId,
       });
@@ -609,10 +689,11 @@ export function useSentenceThemeController(params: {
     setAddSentenceError(null);
     try {
       const result = readGenerationResult(await addSentenceRound({
+        language,
         themeName: selectedTheme.name,
         englishPrompt,
         existingEnglishPrompts: getExistingEnglishPrompts(localRounds),
-        existingSpanishSentences: getExistingSpanishSentences(localRounds),
+        existingTargetSentences: getExistingTargetSentences(localRounds),
       }), "Failed to generate sentence");
 
       if (!result.ok) {
@@ -633,6 +714,7 @@ export function useSentenceThemeController(params: {
   }, [
     addSentencePrompt,
     ensureLlmCredits,
+    language,
     localRounds,
     selectedTheme,
     validateAddSentencePrompt,
@@ -649,8 +731,8 @@ export function useSentenceThemeController(params: {
       const currentValue =
         field === "english"
           ? round.englishPrompt
-          : field === "spanish"
-            ? round.spanishSentence
+          : field === "target"
+            ? round.targetSentence
             : (round.distractors[distractorIndex ?? 0] ?? "");
       setEditField({
         roundIndex,
@@ -671,7 +753,7 @@ export function useSentenceThemeController(params: {
         next[roundIndex] = {
           ...round,
           freeWordPositions: toggleSentenceFreeWordPosition(
-            round.spanishSentence,
+            round.targetSentence,
             round.freeWordPositions,
             tokenIndex,
           ),
@@ -705,9 +787,33 @@ export function useSentenceThemeController(params: {
     setEditField(null);
   }, []);
 
-  const handleDeleteRound = useCallback((index: number) => {
+  const deleteRound = useCallback((index: number) => {
     setLocalRounds((previous) => previous.filter((_, idx) => idx !== index));
   }, []);
+
+  const getRoundLanguages = (index: number): LearningLanguage[] => {
+    const round = localRounds[index];
+    return savedTheme && round ? getOtherLanguagesOfRow(savedTheme, round, language) : [];
+  };
+
+  // Deleting is immediate unless other languages lose the sentence as well.
+  const handleDeleteRound = (index: number) => {
+    if (getRoundLanguages(index).length > 0) setRoundDeleteIndex(index);
+    else deleteRound(index);
+  };
+
+  const roundDelete =
+    roundDeleteIndex === null
+      ? null
+      : {
+          englishPrompt: localRounds[roundDeleteIndex]?.englishPrompt ?? "",
+          otherLanguages: getRoundLanguages(roundDeleteIndex),
+        };
+
+  const confirmDeleteRound = () => {
+    if (roundDeleteIndex !== null) deleteRound(roundDeleteIndex);
+    setRoundDeleteIndex(null);
+  };
 
   const handleThemeNameChange = useCallback((name: string) => {
     setSelectedState((previous) => {
@@ -715,9 +821,47 @@ export function useSentenceThemeController(params: {
       if (previous.kind === "unsaved") {
         return { kind: "unsaved", draft: { ...previous.draft, name } };
       }
-      return { kind: "saved", theme: { ...previous.theme, name } };
+      return { ...previous, theme: { ...previous.theme, name } };
     });
   }, []);
+
+  const saveTheme = useCallback(
+    async (keepOtherLanguagesOnRename?: boolean) => {
+      if (!selectedState) return;
+      setRenamedLanguages([]);
+      setIsSaving(true);
+      try {
+        if (selectedState.kind === "unsaved") {
+          await createTheme({
+            name: selectedState.draft.name,
+            description: selectedState.draft.description,
+            contentType: "sentence",
+            language: selectedState.draft.language,
+            sentenceRounds: localRounds,
+            visibility: selectedState.draft.visibility,
+            friendsCanEdit: selectedState.draft.friendsCanEdit,
+            saveRequestId: selectedState.draft.saveRequestId,
+          });
+          toast.success("Sentence theme created");
+        } else {
+          await updateTheme({
+            themeId: selectedState.theme._id,
+            name: selectedState.theme.name,
+            language: selectedState.language,
+            sentenceRounds: localRounds,
+            keepOtherLanguagesOnRename,
+          });
+        }
+        reset();
+        params.onAfterSave();
+      } catch (error) {
+        toast.error(getErrorMessage(error, "Failed to save sentence theme"));
+      } finally {
+        setIsSaving(false);
+      }
+    },
+    [createTheme, localRounds, params, reset, selectedState, updateTheme],
+  );
 
   const handleSave = useCallback(async () => {
     if (!selectedState) return;
@@ -726,34 +870,15 @@ export function useSentenceThemeController(params: {
       toast.error(saveError);
       return;
     }
-    setIsSaving(true);
-    try {
-      if (selectedState.kind === "unsaved") {
-        await createTheme({
-          name: selectedState.draft.name,
-          description: selectedState.draft.description,
-          contentType: "sentence",
-          sentenceRounds: localRounds,
-          visibility: selectedState.draft.visibility,
-          friendsCanEdit: selectedState.draft.friendsCanEdit,
-          saveRequestId: selectedState.draft.saveRequestId,
-        });
-        toast.success("Sentence theme created");
-      } else {
-        await updateTheme({
-          themeId: selectedState.theme._id,
-          name: selectedState.theme.name,
-          sentenceRounds: localRounds,
-        });
-      }
-      reset();
-      params.onAfterSave();
-    } catch (error) {
-      toast.error(getErrorMessage(error, "Failed to save sentence theme"));
-    } finally {
-      setIsSaving(false);
+    const affectedLanguages = savedTheme
+      ? getLanguagesAffectedByRenames(savedTheme, localRounds, language)
+      : [];
+    if (affectedLanguages.length > 0) {
+      setRenamedLanguages(affectedLanguages);
+      return;
     }
-  }, [createTheme, localRounds, params, reset, selectedState, updateTheme]);
+    await saveTheme();
+  }, [language, localRounds, savedTheme, saveTheme, selectedState]);
 
   const handleCancel = useCallback(() => {
     if (!selectedState) return;
@@ -797,7 +922,7 @@ export function useSentenceThemeController(params: {
           visibility,
         });
         setSelectedState({
-          kind: "saved",
+          ...selectedState,
           theme: { ...selectedState.theme, visibility },
         });
         toast.success(`Theme is now ${visibility}`);
@@ -824,7 +949,7 @@ export function useSentenceThemeController(params: {
           friendsCanEdit,
         });
         setSelectedState({
-          kind: "saved",
+          ...selectedState,
           theme: { ...selectedState.theme, friendsCanEdit },
         });
       } catch (error) {
@@ -854,6 +979,7 @@ export function useSentenceThemeController(params: {
   const addSentenceModalProps = {
     isOpen: isAddSentenceModalOpen,
     englishPrompt: addSentencePrompt,
+    language,
     isAdding: isAddingSentence,
     error: addSentenceError,
     onPromptChange: (value: string) => {
@@ -872,6 +998,19 @@ export function useSentenceThemeController(params: {
     selectedState,
     selectedTheme,
     localRounds,
+    language,
+    languageProgress,
+    hasUnsavedSentenceChanges,
+    handleSelectLanguage,
+    missingLanguageCount: missingTranslations.length,
+    addLanguage,
+    renamedLanguages,
+    cancelRename: () => setRenamedLanguages([]),
+    saveWithRename: (keepOtherLanguages: boolean) => saveTheme(keepOtherLanguages),
+    roundDelete,
+    confirmDeleteRound,
+    cancelDeleteRound: () => setRoundDeleteIndex(null),
+    learningLanguage,
     editField,
     isSaving,
     isGenerating,

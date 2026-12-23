@@ -79,7 +79,7 @@ function setCurrentUserCredits(llmCreditsRemaining: number) {
 const sentenceRounds: (SentenceRoundInput & { wordMeanings: string[]; freeWordPositions: number[] })[] = [
   {
     englishPrompt: "The cat sleeps",
-    spanishSentence: "El gato duerme",
+    targetSentence: "El gato duerme",
     wordMeanings: ["the", "cat", "sleeps"],
     freeWordPositions: [1],
     distractors: ["come", "corre", "salta"],
@@ -267,7 +267,7 @@ describe("useSentenceThemeController add sentence", () => {
 
   const generatedSentenceRound: SentenceRoundInput = {
     englishPrompt: "The dog runs",
-    spanishSentence: "El perro corre",
+    targetSentence: "El perro corre",
     wordMeanings: ["the", "dog", "runs"],
     freeWordPositions: [],
     distractors: ["gato", "duerme", "come"],
@@ -304,7 +304,7 @@ describe("useSentenceThemeController add sentence", () => {
       themeName: "ANIMALS",
       englishPrompt: "The dog runs",
       existingEnglishPrompts: ["The cat sleeps"],
-      existingSpanishSentences: ["El gato duerme"],
+      existingTargetSentences: ["El gato duerme"],
     });
     expect(result.current.isAddSentenceModalOpen).toBe(false);
     expect(result.current.localRounds).toHaveLength(2);
@@ -368,14 +368,14 @@ describe("useSentenceThemeController generate-more Pick & Prune review", () => {
   const generatedRounds: SentenceRoundInput[] = [
     {
       englishPrompt: "The dog runs",
-      spanishSentence: "El perro corre",
+      targetSentence: "El perro corre",
       wordMeanings: ["the", "dog", "runs"],
       freeWordPositions: [1],
       distractors: ["gato", "duerme", "come"],
     },
     {
       englishPrompt: "The bird sings",
-      spanishSentence: "El pájaro canta",
+      targetSentence: "El pájaro canta",
       wordMeanings: ["the", "bird", "sings"],
       freeWordPositions: [1],
       distractors: ["pez", "nada", "duerme"],
@@ -406,7 +406,7 @@ describe("useSentenceThemeController generate-more Pick & Prune review", () => {
     expect(mocks.generateMoreSentenceRounds).toHaveBeenCalledWith({
       themeName: "ANIMALS",
       roundCount: SENTENCE_GENERATE_MORE_PICK_AND_PRUNE_ROUND_COUNT,
-      existingSpanishSentences: ["El gato duerme"],
+      existingTargetSentences: ["El gato duerme"],
     });
     expect(result.current.isReviewActive).toBe(true);
     expect(result.current.reviewKind).toBe("existing-theme");
@@ -425,7 +425,7 @@ describe("useSentenceThemeController generate-more Pick & Prune review", () => {
     });
 
     expect(result.current.isReviewActive).toBe(false);
-    expect(result.current.localRounds.map((round) => round.spanishSentence)).toEqual([
+    expect(result.current.localRounds.map((round) => round.targetSentence)).toEqual([
       "El gato duerme",
       "El pájaro canta",
     ]);
@@ -441,7 +441,7 @@ describe("useSentenceThemeController generate-more Pick & Prune review", () => {
       sentenceRounds: [
         {
           englishPrompt: "The cat sleeps",
-          spanishSentence: "El gato duerme",
+          targetSentence: "El gato duerme",
           wordMeanings: ["the", "cat", "sleeps"],
           freeWordPositions: [1],
           distractors: ["come", "corre", "salta"],
@@ -449,14 +449,14 @@ describe("useSentenceThemeController generate-more Pick & Prune review", () => {
         },
         {
           englishPrompt: "",
-          spanishSentence: "   ",
+          targetSentence: "   ",
           wordMeanings: [],
           freeWordPositions: [],
           distractors: ["", "", ""],
         },
         {
           englishPrompt: "I read books",
-          spanishSentence: "  Leo libros  ",
+          targetSentence: "  Leo libros  ",
           wordMeanings: ["I read", "books"],
           freeWordPositions: [],
           distractors: ["como", "tomo", "veo"],
@@ -482,7 +482,7 @@ describe("useSentenceThemeController generate-more Pick & Prune review", () => {
     expect(mocks.generateMoreSentenceRounds).toHaveBeenCalledWith({
       themeName: "ANIMALS",
       roundCount: SENTENCE_GENERATE_MORE_PICK_AND_PRUNE_ROUND_COUNT,
-      existingSpanishSentences: ["El gato duerme", "Leo libros"],
+      existingTargetSentences: ["El gato duerme", "Leo libros"],
     });
   });
 
@@ -536,7 +536,7 @@ describe("useSentenceThemeController free words", () => {
       sentenceRounds: [
         {
           englishPrompt: "that I want that",
-          spanishSentence: "que quiero que",
+          targetSentence: "que quiero que",
           wordMeanings: ["that", "I want", "that"],
           freeWordPositions: [],
           distractors: ["pero", "cuando", "porque"],
@@ -572,7 +572,7 @@ describe("useSentenceThemeController free words", () => {
       result.current.openSavedTheme(makeSavedSentenceTheme());
     });
     act(() => {
-      result.current.handleEditField(0, "spanish");
+      result.current.handleEditField(0, "target");
     });
     act(() => {
       result.current.handleEditFieldSave("El perro corre");
@@ -595,10 +595,10 @@ describe("sentence field editing and audio refresh", () => {
     act(() => hook.result.current.openSavedTheme(theme));
     return { ...hook, onAfterSave };
   }
-  it.each(["english", "spanish"] as const)("preserves audio and curated meanings for an unchanged %s field", field => {
+  it.each(["english", "target"] as const)("preserves audio and curated meanings for an unchanged %s field", field => {
     const { result } = setup();
     act(() => result.current.handleEditField(0, field));
-    expect(result.current.editField?.initialValue).toBe(field === "english" ? sentenceRounds[0].englishPrompt : sentenceRounds[0].spanishSentence);
+    expect(result.current.editField?.initialValue).toBe(field === "english" ? sentenceRounds[0].englishPrompt : sentenceRounds[0].targetSentence);
     act(() => result.current.handleEditFieldSave(result.current.editField!.initialValue));
     expect(result.current.localRounds).toEqual(sentenceRounds); expect(result.current.editField).toBeNull();
   });
@@ -606,14 +606,14 @@ describe("sentence field editing and audio refresh", () => {
     const { result } = setup();
     act(() => result.current.handleEditField(0, "english"));
     act(() => result.current.handleEditFieldSave("A sleeping cat"));
-    expect(result.current.localRounds[0]).toEqual({ englishPrompt: "A sleeping cat", spanishSentence: "El gato duerme", wordMeanings: ["placeholder", "placeholder", "placeholder"], freeWordPositions: [1], distractors: sentenceRounds[0].distractors });
+    expect(result.current.localRounds[0]).toEqual({ englishPrompt: "A sleeping cat", targetSentence: "El gato duerme", wordMeanings: ["placeholder", "placeholder", "placeholder"], freeWordPositions: [1], distractors: sentenceRounds[0].distractors });
     expect(sentenceRounds[0].ttsStorageId).toBe("storage_1");
   });
   it("keeps free words when only Spanish whitespace changes but invalidates the old audio", () => {
     const { result } = setup();
-    act(() => result.current.handleEditField(0, "spanish"));
+    act(() => result.current.handleEditField(0, "target"));
     act(() => result.current.handleEditFieldSave("El  gato duerme"));
-    expect(result.current.localRounds[0]).toMatchObject({ spanishSentence: "El  gato duerme", freeWordPositions: [1] });
+    expect(result.current.localRounds[0]).toMatchObject({ targetSentence: "El  gato duerme", freeWordPositions: [1] });
     expect(result.current.localRounds[0].ttsStorageId).toBeUndefined();
   });
   it.each([undefined, 2])("changes distractor %s while retaining audio and meanings", index => {

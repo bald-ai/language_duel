@@ -16,6 +16,7 @@ export type BackendErrorCode =
   | "INVALID_INPUT"
   | "INVALID_STATE"
   | "INVALID_TBT_STATE"
+  | "LANGUAGE_NOT_READY"
   | "LIMIT_REACHED"
   | "NOT_AUTHORIZED"
   | "NOT_FOUND"
@@ -46,6 +47,7 @@ const BACKEND_ERROR_CODES: ReadonlySet<BackendErrorCode> = new Set([
   "INVALID_INPUT",
   "INVALID_STATE",
   "INVALID_TBT_STATE",
+  "LANGUAGE_NOT_READY",
   "LIMIT_REACHED",
   "NOT_AUTHORIZED",
   "NOT_FOUND",

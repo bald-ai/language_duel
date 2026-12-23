@@ -3,10 +3,13 @@ import { useQuery } from "convex/react";
 import { toast } from "sonner";
 import { api } from "@/convex/_generated/api";
 import { getErrorMessage } from "@/lib/errors";
+import { resolveLearningLanguage, type LearningLanguage } from "@/lib/languages";
+import { toEditedRows, type EditedRow } from "@/lib/themes/languageVersions";
 import type { WordEntry } from "@/lib/types";
 import { isWordDuplicate } from "@/lib/themes/themeUiValidation";
 import { normalizeThemeName } from "@/lib/themes/serverValidation";
 import {
+  LLM_ADD_LANGUAGE_WORDS_CREDITS,
   LLM_ADD_WORD_CREDITS,
   LLM_GENERATE_MORE_WORDS_CREDITS,
   LLM_WORD_THEME_CREDITS,
@@ -22,13 +25,19 @@ import { useThemeGenerator } from "./useThemeGenerator";
 import { useAddWord } from "./useAddWord";
 import { useGenerateMore } from "./useGenerateMore";
 import { usePickAndPrune } from "./usePickAndPrune";
+import { useAddThemeLanguage } from "./useAddThemeLanguage";
+import { getMissingTranslations } from "../lib/themeLanguages";
+import { addLanguageWords } from "@/lib/themes/api";
 import type { NewThemeDraft, SelectedThemeState } from "./themeControllerTypes";
 
 type UseThemeGenerationControllerParams = {
   selectedTheme: ThemeDetailTheme | null;
   selectedWordType: WordType;
-  localWords: WordEntry[];
-  setLocalWords: Dispatch<SetStateAction<WordEntry[]>>;
+  selectedThemeState: SelectedThemeState;
+  /** The language open in the editor. */
+  language: LearningLanguage;
+  localWords: EditedRow<WordEntry>[];
+  setLocalWords: Dispatch<SetStateAction<EditedRow<WordEntry>[]>>;
   setSelectedThemeState: Dispatch<SetStateAction<SelectedThemeState>>;
   setViewMode: Dispatch<SetStateAction<ViewMode>>;
 };
@@ -39,6 +48,9 @@ export function useThemeGenerationController(params: UseThemeGenerationControlle
   const addWordHook = useAddWord();
   const generateMoreHook = useGenerateMore();
   const currentUser = useQuery(api.users.getCurrentUser);
+  // A new theme starts in the player's own language unless they pick another.
+  const [pickedLanguage, setPickedLanguage] = useState<LearningLanguage | null>(null);
+  const newThemeLanguage = pickedLanguage ?? resolveLearningLanguage(currentUser);
 
   const [showGenerateModal, setShowGenerateModal] = useState(false);
   const [showAddWordModal, setShowAddWordModal] = useState(false);
@@ -68,6 +80,7 @@ export function useThemeGenerationController(params: UseThemeGenerationControlle
 
     themeGenerator.reset();
     pickAndPrune.clear();
+    setPickedLanguage(null);
     setShowGenerateModal(true);
   }, [ensureLlmCredits, pickAndPrune, themeGenerator]);
 
@@ -79,12 +92,13 @@ export function useThemeGenerationController(params: UseThemeGenerationControlle
       const wordType = themeGenerator.wordType;
 
       try {
-        const words = await themeGenerator.generate();
+        const words = await themeGenerator.generate(newThemeLanguage);
         if (!words) return;
 
         pickAndPrune.initialize({
           name: normalizeThemeName(themeName),
           description: `Generated theme for: ${themeName}`,
+          language: newThemeLanguage,
           wordType,
           visibility: "private",
           friendsCanEdit: false,
@@ -97,7 +111,7 @@ export function useThemeGenerationController(params: UseThemeGenerationControlle
         toast.error(getErrorMessage(error, "Generation failed"));
       }
     },
-    [ensureLlmCredits, params, pickAndPrune, themeGenerator]
+    [ensureLlmCredits, newThemeLanguage, params, pickAndPrune, themeGenerator]
   );
 
   const handleCloseGenerateModal = useCallback(() => {
@@ -121,6 +135,7 @@ export function useThemeGenerationController(params: UseThemeGenerationControlle
     const draft: NewThemeDraft = {
       name: pickAndPrune.draft.name,
       description: pickAndPrune.draft.description,
+      language: pickAndPrune.draft.language,
       wordType: pickAndPrune.draft.wordType,
       visibility: pickAndPrune.draft.visibility,
       friendsCanEdit: pickAndPrune.draft.friendsCanEdit,
@@ -173,6 +188,7 @@ export function useThemeGenerationController(params: UseThemeGenerationControlle
     const newWord = await addWordHook.add(
       params.selectedTheme.name,
       params.selectedWordType,
+      params.language,
       existingWords
     );
 
@@ -182,6 +198,27 @@ export function useThemeGenerationController(params: UseThemeGenerationControlle
       setShowAddWordModal(false);
     }
   }, [addWordHook, ensureLlmCredits, params]);
+
+  const savedTheme =
+    params.selectedThemeState?.kind === "saved" ? params.selectedThemeState.theme : null;
+  const missingTranslations = useMemo(
+    () => (savedTheme ? getMissingTranslations(savedTheme, params.localWords, params.language) : []),
+    [params.language, params.localWords, savedTheme]
+  );
+  const addLanguage = useAddThemeLanguage<WordEntry>({
+    missingTranslations,
+    editorKey: `${savedTheme?._id ?? "draft"}:${params.language}`,
+    requestRows: (references) =>
+      addLanguageWords({
+        language: params.language,
+        themeName: params.selectedTheme?.name ?? "",
+        wordType: params.selectedWordType,
+        references,
+      }),
+    ensureCredits: () =>
+      ensureLlmCredits(LLM_ADD_LANGUAGE_WORDS_CREDITS, "Please sign in to add a language."),
+    appendRows: (rows) => params.setLocalWords((prev) => [...prev, ...toEditedRows(rows)]),
+  });
 
   const openGenerateMore = useCallback(() => {
     if (!ensureLlmCredits(LLM_GENERATE_MORE_WORDS_CREDITS, "Please sign in to generate more words.")) return;
@@ -205,6 +242,7 @@ export function useThemeGenerationController(params: UseThemeGenerationControlle
       const newWords = await generateMoreHook.generate(
         params.selectedTheme.name,
         params.selectedWordType,
+        params.language,
         existingWords
       );
 
@@ -224,20 +262,23 @@ export function useThemeGenerationController(params: UseThemeGenerationControlle
       themeName: themeGenerator.themeName,
       themePrompt: themeGenerator.themePrompt,
       wordType: themeGenerator.wordType,
+      language: newThemeLanguage,
       isGenerating: themeGenerator.isGenerating,
       error: themeGenerator.error,
       onThemeNameChange: themeGenerator.setThemeName,
       onThemePromptChange: themeGenerator.setThemePrompt,
       onWordTypeChange: themeGenerator.setWordType,
+      onLanguageChange: setPickedLanguage,
       onGenerate: handleGenerateTheme,
       onClose: handleCloseGenerateModal,
     }),
-    [handleCloseGenerateModal, handleGenerateTheme, showGenerateModal, themeGenerator]
+    [handleCloseGenerateModal, handleGenerateTheme, newThemeLanguage, showGenerateModal, themeGenerator]
   );
 
   const addWordModalProps = useMemo(
     () => ({
       isOpen: showAddWordModal,
+      language: params.language,
       newWordInput: addWordHook.newWordInput,
       isAdding: addWordHook.isAdding,
       error: addWordHook.error,
@@ -245,7 +286,7 @@ export function useThemeGenerationController(params: UseThemeGenerationControlle
       onAdd: handleAddWord,
       onClose: closeAddWord,
     }),
-    [addWordHook, closeAddWord, handleAddWord, showAddWordModal]
+    [addWordHook, closeAddWord, handleAddWord, params.language, showAddWordModal]
   );
 
   const generateMoreModalProps = useMemo(
@@ -296,6 +337,8 @@ export function useThemeGenerationController(params: UseThemeGenerationControlle
     generateModalProps,
     addWordModalProps,
     generateMoreModalProps,
+    missingLanguageCount: missingTranslations.length,
+    addLanguage,
     pickAndPruneReviewProps,
     discardPickAndPruneProps,
   };

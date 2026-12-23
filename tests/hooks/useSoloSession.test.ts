@@ -20,7 +20,7 @@ const shortSentence: TestItem[] = [
   {
     kind: "sentence",
     englishPrompt: "I eat",
-    spanishSentence: "Yo como",
+    targetSentence: "Yo como",
     wordMeanings: ["I", "eat"],
     freeWordPositions: [],
     distractors: ["bebo", "leo", "duermo"],

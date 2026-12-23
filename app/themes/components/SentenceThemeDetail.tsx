@@ -7,6 +7,7 @@ import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { SentenceRoundCard, type SentenceRowIssues } from "./SentenceRoundCard";
 import { ThemeDetailHeader } from "./ThemeDetailHeader";
 import { ThemeActionDock } from "./ThemeActionDock";
+import { ThemeLanguageBar, type ThemeLanguageBarProps } from "./ThemeLanguageBar";
 import type { SentenceRoundField } from "./SentenceRoundCard";
 
 export type SentenceThemeDetailTheme = {
@@ -24,6 +25,7 @@ export type SentenceThemeDetailTheme = {
 interface SentenceThemeDetailProps {
   theme: SentenceThemeDetailTheme;
   localRounds: SentenceRoundInput[];
+  languageBar: ThemeLanguageBarProps;
   onThemeNameChange: (name: string) => void;
   onDeleteRound: (index: number) => void;
   onEditField: (roundIndex: number, field: SentenceRoundField, distractorIndex?: number) => void;
@@ -46,7 +48,7 @@ interface SentenceThemeDetailProps {
   playingRoundKey?: string | null;
   onPlaySentenceTTS?: (
     roundIndex: number,
-    spanishSentence: string,
+    targetSentence: string,
     storageId?: SentenceRoundInput["ttsStorageId"]
   ) => void;
 }
@@ -54,6 +56,7 @@ interface SentenceThemeDetailProps {
 export function SentenceThemeDetail({
   theme,
   localRounds,
+  languageBar,
   onThemeNameChange,
   onDeleteRound,
   onEditField,
@@ -93,7 +96,7 @@ export function SentenceThemeDetail({
       map.set(index, perRound.get(index) ?? {
         isDuplicate: false,
         englishHasIssue: false,
-        spanishHasIssue: false,
+        targetSentenceHasIssue: false,
         distractorHasIssue: new Set<number>(),
         issueMessage: null,
       });
@@ -125,6 +128,8 @@ export function SentenceThemeDetail({
         onGenerateTTS={onGenerateTTS}
       />
 
+      <ThemeLanguageBar {...languageBar} />
+
       <div className="flex-1 min-h-0 flex flex-col">
         <div
           className="flex-1 min-h-0 rounded-3xl border-2 p-4 overflow-y-auto backdrop-blur-sm animate-slide-up delay-100"
@@ -142,6 +147,7 @@ export function SentenceThemeDetail({
                 <SentenceRoundCard
                   key={index}
                   round={round}
+                  language={languageBar.language}
                   index={index}
                   issues={issues}
                   canEdit={canEdit}

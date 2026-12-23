@@ -10,6 +10,13 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { ThemeWithOwner } from "@/convex/themes";
 import type { WordEntry } from "@/lib/types";
+import type { LearningLanguage } from "@/lib/languages";
+import {
+  getLanguagesAffectedByRenames,
+  projectThemeWords,
+  toEditedRows,
+  type EditedRow,
+} from "@/lib/themes/languageVersions";
 import { getThemeSaveErrorMessage } from "@/lib/themes/themeUiValidation";
 import { isWordTheme } from "@/lib/themes/themeContent";
 import { areThemeWordsEqual } from "@/lib/themes/wordEditing";
@@ -22,6 +29,12 @@ import type {
   SelectedThemeState,
 } from "./themeControllerTypes";
 import type { useThemeActions } from "./useThemeActions";
+import { useLearningLanguage } from "./useLearningLanguage";
+import {
+  getEditorLanguage,
+  getOtherLanguagesOfRow,
+  getThemeLanguageProgress,
+} from "../lib/themeLanguages";
 
 type ThemeActions = ReturnType<typeof useThemeActions>;
 
@@ -36,7 +49,10 @@ export function useThemeDetailController(
 ) {
   const [selectedThemeState, setSelectedThemeState] =
     useState<SelectedThemeState>(null);
-  const [localWords, setLocalWords] = useState<WordEntry[]>([]);
+  const [localWords, setLocalWords] = useState<EditedRow<WordEntry>[]>([]);
+  // Languages whose versions of a reworded item need a decision before saving.
+  const [renamedLanguages, setRenamedLanguages] = useState<LearningLanguage[]>([]);
+  const learningLanguage = useLearningLanguage();
   const [isUpdatingVisibility, setIsUpdatingVisibility] = useState(false);
   const [isUpdatingFriendsCanEdit, setIsUpdatingFriendsCanEdit] =
     useState(false);
@@ -55,7 +71,7 @@ export function useThemeDetailController(
       if (!isWordTheme(saved)) throw new Error("Word editor requires a word theme");
       return {
         ...saved,
-        words: saved.words,
+        words: projectThemeWords(saved.words, selectedThemeState.language),
       };
     }
     const draft = selectedThemeState.draft;
@@ -71,6 +87,7 @@ export function useThemeDetailController(
     };
   }, [selectedThemeState]);
 
+  const language = getSelectionLanguage(selectedThemeState) ?? learningLanguage;
   const selectedWordType = selectedTheme === null ? DEFAULT_WORD_TYPE : selectedTheme.wordType;
   const persistedSelectedTheme = useMemo(() => {
     if (!selectedThemeState || selectedThemeState.kind === "unsaved")
@@ -87,18 +104,35 @@ export function useThemeDetailController(
       return true;
     }
 
-    const persistedWords = persistedSelectedTheme.words;
-    return !areThemeWordsEqual(localWords, persistedWords as WordEntry[]);
-  }, [localWords, persistedSelectedTheme, selectedThemeState]);
+    const persistedWords = projectThemeWords(persistedSelectedTheme.words, language);
+    return !areThemeWordsEqual(localWords, persistedWords);
+  }, [language, localWords, persistedSelectedTheme, selectedThemeState]);
+
+  const languageProgress = useMemo(
+    () => (persistedSelectedTheme ? getThemeLanguageProgress(persistedSelectedTheme) : null),
+    [persistedSelectedTheme],
+  );
 
   const openTheme = useCallback(
     (theme: ThemeWithOwner) => {
       if (!isWordTheme(theme)) throw new Error("Word editor requires a word theme");
-      setSelectedThemeState({ kind: "saved", theme });
-      setLocalWords([...theme.words]);
+      const editorLanguage = getEditorLanguage(theme, learningLanguage);
+      setSelectedThemeState({ kind: "saved", theme, language: editorLanguage });
+      setLocalWords(toEditedRows(projectThemeWords(theme.words, editorLanguage)));
       params.setViewMode(VIEW_MODES.DETAIL);
     },
-    [params],
+    [learningLanguage, params],
+  );
+
+  const handleSelectLanguage = useCallback(
+    (nextLanguage: LearningLanguage) => {
+      if (selectedThemeState?.kind !== "saved" || hasUnsavedThemeChanges) return;
+      setSelectedThemeState({ ...selectedThemeState, language: nextLanguage });
+      setLocalWords(
+        toEditedRows(projectThemeWords(selectedThemeState.theme.words, nextLanguage)),
+      );
+    },
+    [hasUnsavedThemeChanges, selectedThemeState],
   );
 
   const handleThemeNameChange = useCallback((name: string) => {
@@ -106,7 +140,7 @@ export function useThemeDetailController(
       if (!prev) return null;
       if (prev.kind === "unsaved")
         return { kind: "unsaved", draft: { ...prev.draft, name } };
-      return { kind: "saved", theme: { ...prev.theme, name } };
+      return { ...prev, theme: { ...prev.theme, name } };
     });
   }, []);
 
@@ -132,7 +166,7 @@ export function useThemeDetailController(
         applyLocalUpdate: () =>
           setSelectedThemeState((prev) => {
             if (!prev || prev.kind !== "saved") return prev;
-            return { kind: "saved", theme: { ...prev.theme, visibility } };
+            return { ...prev, theme: { ...prev.theme, visibility } };
           }),
         successMessage: `Theme is now ${visibility}`,
         failureMessage: "Failed to update visibility",
@@ -161,7 +195,7 @@ export function useThemeDetailController(
         applyLocalUpdate: () =>
           setSelectedThemeState((prev) => {
             if (!prev || prev.kind !== "saved") return prev;
-            return { kind: "saved", theme: { ...prev.theme, friendsCanEdit } };
+            return { ...prev, theme: { ...prev.theme, friendsCanEdit } };
           }),
         successMessage: friendsCanEdit
           ? "Friends can now edit this theme"
@@ -189,9 +223,12 @@ export function useThemeDetailController(
         type: "word",
         wordIndex: index,
         wordName: word.word,
+        otherLanguages: persistedSelectedTheme
+          ? getOtherLanguagesOfRow(persistedSelectedTheme, word, language)
+          : [],
       });
     },
-    [localWords, params, selectedTheme],
+    [language, localWords, params, persistedSelectedTheme, selectedTheme],
   );
 
   const confirmDeleteWord = useCallback(
@@ -205,6 +242,26 @@ export function useThemeDetailController(
     [params],
   );
 
+  const saveTheme = useCallback(
+    async (keepOtherLanguagesOnRename?: boolean) => {
+      if (!selectedTheme) return;
+      setRenamedLanguages([]);
+      const saved = await persistThemeChanges(
+        selectedThemeState,
+        selectedTheme,
+        localWords,
+        params.themeActions,
+        keepOtherLanguagesOnRename,
+      );
+      applyThemeSaveResult(saved, () => {
+        setSelectedThemeState(null);
+        params.setViewMode(VIEW_MODES.LIST);
+        setLocalWords([]);
+      });
+    },
+    [localWords, params, selectedTheme, selectedThemeState],
+  );
+
   const handleSaveTheme = useCallback(async () => {
     if (!selectedTheme || selectedTheme.canEdit === false) return;
     if (params.themeActions.isCreating || params.themeActions.isUpdating)
@@ -216,18 +273,15 @@ export function useThemeDetailController(
       return;
     }
 
-    const saved = await persistThemeChanges(
-      selectedThemeState,
-      selectedTheme,
-      localWords,
-      params.themeActions,
-    );
-    applyThemeSaveResult(saved, () => {
-      setSelectedThemeState(null);
-      params.setViewMode(VIEW_MODES.LIST);
-      setLocalWords([]);
-    });
-  }, [localWords, params, selectedTheme, selectedThemeState]);
+    const affectedLanguages = persistedSelectedTheme
+      ? getLanguagesAffectedByRenames(persistedSelectedTheme, localWords, language)
+      : [];
+    if (affectedLanguages.length > 0) {
+      setRenamedLanguages(affectedLanguages);
+      return;
+    }
+    await saveTheme();
+  }, [language, localWords, params, persistedSelectedTheme, saveTheme, selectedTheme]);
 
   const handleCancelTheme = useCallback(() => {
     setSelectedThemeState(null);
@@ -245,8 +299,14 @@ export function useThemeDetailController(
     setSelectedThemeState,
     selectedTheme,
     selectedWordType,
+    language,
+    languageProgress,
+    handleSelectLanguage,
     localWords,
     setLocalWords,
+    renamedLanguages,
+    cancelRename: () => setRenamedLanguages([]),
+    saveWithRename: (keepOtherLanguages: boolean) => saveTheme(keepOtherLanguages),
     hasUnsavedThemeChanges,
     isUpdatingVisibility,
     isUpdatingFriendsCanEdit,
@@ -263,6 +323,11 @@ export function useThemeDetailController(
   };
 }
 
+function getSelectionLanguage(selection: SelectedThemeState): LearningLanguage | null {
+  if (!selection) return null;
+  return selection.kind === "saved" ? selection.language : selection.draft.language;
+}
+
 type ThemeSaveOutcome = {
   result: Awaited<ReturnType<ThemeActions["update"]>>;
   failureMessage: string;
@@ -272,28 +337,35 @@ type ThemeSaveOutcome = {
 async function persistThemeChanges(
   selection: SelectedThemeState,
   theme: ThemeDetailTheme,
-  words: WordEntry[],
+  words: EditedRow<WordEntry>[],
   actions: ThemeActions,
+  keepOtherLanguagesOnRename?: boolean,
 ): Promise<ThemeSaveOutcome | null> {
   if (selection?.kind === "unsaved") {
     const draft = selection.draft;
     return {
-      result: await actions.create(
-        theme.name,
-        draft.description,
+      result: await actions.create({
+        name: theme.name,
+        description: draft.description,
+        language: draft.language,
         words,
-        draft.wordType,
-        draft.saveRequestId,
-        theme.visibility,
-        theme.friendsCanEdit ?? false,
-      ),
+        wordType: draft.wordType,
+        saveRequestId: draft.saveRequestId,
+        visibility: theme.visibility,
+        friendsCanEdit: theme.friendsCanEdit ?? false,
+      }),
       failureMessage: "Failed to create theme",
       successMessage: "Theme created successfully",
     };
   }
   if (selection?.kind !== "saved") return null;
   return {
-    result: await actions.update(selection.theme._id, theme.name, words),
+    result: await actions.update(selection.theme._id, {
+      name: theme.name,
+      language: selection.language,
+      words,
+      keepOtherLanguagesOnRename,
+    }),
     failureMessage: "Failed to save theme",
   };
 }

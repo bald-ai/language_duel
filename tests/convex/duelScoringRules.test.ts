@@ -137,6 +137,6 @@ it.each([0, 3])("awards the challenger provider from an opponent request at scor
 it("awards a provider starting at zero and ignores sentence-round bonuses", () => {
   const duel = duelDoc({ hintAccepted: true, hintRequestedBy: "challenger", eliminatedOptions: ["mesa"], challengerLastAnswer: "gato" });
   expect(getHintProviderBonusPatch(duel)).toEqual({ opponentScore: 0.5 });
-  duel.duelQuestions = [{ kind: "sentence", englishPrompt: "I eat", spanishSentence: "Yo como", tilePool: ["Yo", "como"], tileMeanings: [null, null] }];
+  duel.duelQuestions = [{ kind: "sentence", englishPrompt: "I eat", targetSentence: "Yo como", tilePool: ["Yo", "como"], tileMeanings: [null, null] }];
   expect(getHintProviderBonusPatch(duel)).toEqual({});
 });

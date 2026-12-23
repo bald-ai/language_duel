@@ -14,6 +14,7 @@ import type {
 } from "./types";
 import { loadSpacedRepetitionSnapshotContent } from "./contentLoading";
 import { getRepetitionRecord, isGoalParticipant } from "./rules";
+import { getGoalLanguage } from "../weeklyGoals/participants";
 
 export async function loadReadyRepetitionContext(args: {
   ctx: CtxWithDb;
@@ -49,7 +50,12 @@ export async function loadReadyRepetitionContext(args: {
     });
   }
 
-  const content = await loadSpacedRepetitionSnapshotContent(args.ctx, goal);
+  const language = getGoalLanguage(goal, args.userId);
+  const content = await loadSpacedRepetitionSnapshotContent(
+    args.ctx,
+    goal,
+    language,
+  );
   if (!content.ok) {
     throw new ConvexError({ code: "INTERNAL_ERROR", message: content.message });
   }
@@ -62,7 +68,7 @@ export async function loadReadyRepetitionContext(args: {
     });
   }
 
-  return { goal, record, bucket, content, step };
+  return { goal, record, bucket, language, content, step };
 }
 
 export async function advanceUserIfReady(args: {

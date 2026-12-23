@@ -150,7 +150,7 @@ describe("duels.getDuel viewer-safe DTO", () => {
     const db = new InMemoryDb([userDoc({}), userDoc({ nickname: "Learner", _id: "user_2" as Id<"users">, clerkId: "clerk_opponent" })], [themeDoc()], [duel]);
     const result = await getDuelHandler(createCtx(db, "clerk_opponent"), { duelId: duel._id });
     expect((result?.duel.duelQuestions as ViewerSafeQuestion[]).map(q => q.answerRevealedToViewer)).toEqual(status === "active" ? [true, true, false] : [true, true, true]);
-    expect(result?.duel.sessionItems.map(item => item.kind === "word" ? item.answer : item.spanishSentence)).toEqual(status === "active" ? ["gato", "gato", ""] : ["gato", "gato", "gato"]);
+    expect(result?.duel.sessionItems.map(item => item.kind === "word" ? item.answer : item.targetSentence)).toEqual(status === "active" ? ["gato", "gato", ""] : ["gato", "gato", "gato"]);
   });
 
   it("hides answer keys before the viewer has answered", async () => {
@@ -199,7 +199,7 @@ type RelaySafeResult = {
     sessionItems: Array<{
       kind: "word" | "sentence";
       answer?: string;
-      spanishSentence?: string;
+      targetSentence?: string;
       ttsStorageId?: unknown;
     }>;
     relayServedQuestion: (ViewerSafeQuestion & { correctOption?: string }) | null;
@@ -235,7 +235,7 @@ function relaySentenceDuelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
       {
         kind: "sentence",
         englishPrompt: "I want coffee",
-        spanishSentence: "secret-relay-sentence",
+        targetSentence: "secret-relay-sentence",
         wordMeanings: ["I", "want", "coffee"],
         freeWordPositions: [],
         distractors: ["leak1", "leak2", "leak3"],
@@ -249,7 +249,7 @@ function relaySentenceDuelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
       {
         kind: "sentence",
         englishPrompt: "I want coffee",
-        spanishSentence: "secret-relay-sentence",
+        targetSentence: "secret-relay-sentence",
         tilePool: ["Quiero", "cafe", "leak1"],
         tileMeanings: [null, "coffee", null],
       },
@@ -258,7 +258,7 @@ function relaySentenceDuelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
       {
         kind: "sentence",
         englishPrompt: "I want coffee",
-        spanishSentence: "secret-relay-sentence",
+        targetSentence: "secret-relay-sentence",
         tilePool: ["Quiero", "cafe", "leak1"],
         tileMeanings: [null, "coffee", null],
       },
@@ -328,9 +328,9 @@ describe("duels.getDuel relay viewer-safe DTO", () => {
 
   it("masks sentence audio during relay answer phase", async () => {
     const result = await getRelayDuel(relaySentenceDuelDoc({ relayPhase: "answer" }));
-    expect(result?.duel.relayServedQuestion).not.toHaveProperty("spanishSentence");
+    expect(result?.duel.relayServedQuestion).not.toHaveProperty("targetSentence");
     expect(result?.duel.sessionItems[0].kind).toBe("sentence");
-    expect(result?.duel.sessionItems[0].spanishSentence).toBe("");
+    expect(result?.duel.sessionItems[0].targetSentence).toBe("");
     expect(result?.duel.sessionItems[0].ttsStorageId).toBeUndefined();
     expect(JSON.stringify(result)).not.toContain("secret-relay-sentence");
   });
@@ -339,7 +339,7 @@ describe("duels.getDuel relay viewer-safe DTO", () => {
     const result = await getRelayDuel(relaySentenceDuelDoc({ relayPhase: "feedback" }));
     expect(result?.duel.relayServedQuestion?.answerRevealedToViewer).toBe(true);
     expect(result?.duel.relayServedQuestion).toHaveProperty(
-      "spanishSentence",
+      "targetSentence",
       "secret-relay-sentence"
     );
     expect(result?.duel.sessionItems[0].ttsStorageId).toBe("relay_sentence_audio");
@@ -353,8 +353,8 @@ describe("duels.getDuel sentence masking (Task 21)", () => {
         {
           kind: "sentence",
           englishPrompt: "I want coffee",
-          spanishSentence: "secret-spanish-sentence",
-          wordMeanings: ["secret", "spanish", "sentence"],
+          targetSentence: "secret-spanish-sentence",
+          wordMeanings: ["secret", "target", "sentence"],
           freeWordPositions: [],
           distractors: ["leak1", "leak2", "leak3"],
           ttsStorageId: "secret_sentence_audio" as Id<"_storage">,
@@ -368,7 +368,7 @@ describe("duels.getDuel sentence masking (Task 21)", () => {
         {
           kind: "sentence",
           englishPrompt: "I want coffee",
-          spanishSentence: "secret-spanish-sentence",
+          targetSentence: "secret-spanish-sentence",
           tilePool: ["Quiero", "cafe", "leak1", "leak2", "leak3"],
           tileMeanings: [null, "coffee", null, null, null],
         },
@@ -377,7 +377,7 @@ describe("duels.getDuel sentence masking (Task 21)", () => {
     });
   }
 
-  it("strips spanishSentence and distractors from session items during active play", async () => {
+  it("strips targetSentence and distractors from session items during active play", async () => {
     const db = new InMemoryDb(
       [
         userDoc({ nickname: "Learner", _id: "user_1" as Id<"users">, clerkId: "clerk_challenger" }),
@@ -390,7 +390,7 @@ describe("duels.getDuel sentence masking (Task 21)", () => {
     const item = result?.duel.sessionItems[0];
     expect(item?.kind).toBe("sentence");
     if (item?.kind === "sentence") {
-      expect(item.spanishSentence).toBe("");
+      expect(item.targetSentence).toBe("");
       expect(item.wordMeanings).toEqual([]);
       expect(item.freeWordPositions).toEqual([]);
       expect(item.distractors).toEqual([]);
@@ -402,7 +402,7 @@ describe("duels.getDuel sentence masking (Task 21)", () => {
     expect(JSON.stringify(result)).not.toContain("secret-spanish-sentence");
   });
 
-  it("strips spanishSentence from the question snapshot until the round reveals", async () => {
+  it("strips targetSentence from the question snapshot until the round reveals", async () => {
     const db = new InMemoryDb(
       [
         userDoc({ nickname: "Learner", _id: "user_1" as Id<"users">, clerkId: "clerk_challenger" }),
@@ -414,7 +414,7 @@ describe("duels.getDuel sentence masking (Task 21)", () => {
     const result = await getDuelHandler(createCtx(db), { duelId: "duel_1" as Id<"duels"> });
     const q = result?.duel.duelQuestions?.[0];
     expect(q?.kind).toBe("sentence");
-    expect(q).not.toHaveProperty("spanishSentence");
+    expect(q).not.toHaveProperty("targetSentence");
     expect(q?.kind === "sentence" ? q.tileMeanings : undefined).toEqual([
       null,
       "coffee",
@@ -435,7 +435,7 @@ describe("duels.getDuel sentence masking (Task 21)", () => {
     );
     const result = await getDuelHandler(createCtx(db), { duelId: "duel_1" as Id<"duels"> });
     const q = result?.duel.duelQuestions?.[0];
-    expect(q?.kind === "sentence" ? q.spanishSentence : undefined).toBe(
+    expect(q?.kind === "sentence" ? q.targetSentence : undefined).toBe(
       "secret-spanish-sentence"
     );
     const item = result?.duel.sessionItems[0];

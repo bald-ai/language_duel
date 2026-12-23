@@ -1,20 +1,17 @@
 import type { Doc } from "../_generated/dataModel";
 import { ConvexError } from "convex/values";
+import { getPlayerDeck } from "../../lib/duel/decks";
+import type { DuelRole } from "../../lib/duelRole";
 import { HINT_PROVIDER_BONUS } from "../constants";
 
 export function getHintClearFields(): Partial<Doc<"duels">> {
   return {
     hintRequestedBy: undefined,
     hintAccepted: undefined,
-    eliminatedOptions: undefined,
     currentQuestionHintFired: false,
-    currentQuestionHintReveal: undefined,
-    // PvE sentence hint pool: clear the per-question effects on advance, keeping
-    // the cumulative `sentenceHintPoolUsed`. Setting optional fields to undefined
-    // is the same clear-by-undefined idiom as `eliminatedOptions`, so it is
-    // harmless on word advances too.
-    currentQuestionEliminatedTileIndices: undefined,
-    currentQuestionRevealedTiles: undefined,
+    // Clears the per-question effects on every deck and keeps the cumulative
+    // `hintPoolUsed` / `sentenceHintPoolUsed` budgets.
+    currentQuestionHintEffects: undefined,
     currentQuestionTimerBonusSeconds: undefined,
     questionTimerPausedAt: undefined,
     questionTimerPausedBy: undefined,
@@ -79,11 +76,13 @@ export function getLimitedLivesMissPatch(
   };
 }
 
+/** The question at a position, in the language the given player answers in. */
 export function getDuelQuestionOrThrow(
   duel: Doc<"duels">,
+  playerRole: DuelRole,
   questionIndex = duel.currentItemIndex,
 ) {
-  const question = duel.duelQuestions[questionIndex];
+  const question = getPlayerDeck(duel, playerRole).duelQuestions[questionIndex];
   if (!question) {
     throw new ConvexError({
       code: "INTERNAL_ERROR",
@@ -101,9 +100,10 @@ export function getDuelQuestionOrThrow(
  */
 export function requireWordDuelQuestion(
   duel: Doc<"duels">,
+  playerRole: DuelRole,
   questionIndex = duel.currentItemIndex,
 ) {
-  const question = getDuelQuestionOrThrow(duel, questionIndex);
+  const question = getDuelQuestionOrThrow(duel, playerRole, questionIndex);
   if (question.kind !== "word") {
     throw new ConvexError({
       code: "WRONG_QUESTION_KIND",
@@ -117,37 +117,32 @@ export function requireWordDuelQuestion(
 export function getHintProviderBonusPatch(
   duel: Doc<"duels">,
 ): Partial<Doc<"duels">> {
-  if (!hasAcceptedHintEliminations(duel)) return {};
+  const requesterRole = duel.hintRequestedBy;
+  if (!requesterRole || !hasAcceptedHintEliminations(duel, requesterRole)) return {};
 
   // Hint provider bonus is a word-only mechanic; the hint pool itself doesn't
   // mount on sentence rounds (plan decision: mixed session behavior). If we
   // somehow get called on a sentence position, no bonus.
-  const currentQuestion = getDuelQuestionOrThrow(duel);
-  if (currentQuestion.kind !== "word") {
+  const requesterQuestion = getDuelQuestionOrThrow(duel, requesterRole);
+  if (requesterQuestion.kind !== "word") {
     return {};
   }
   const requesterLastAnswer =
-    duel.hintRequestedBy === "challenger"
+    requesterRole === "challenger"
       ? duel.challengerLastAnswer
       : duel.opponentLastAnswer;
 
-  if (requesterLastAnswer !== currentQuestion.correctOption) {
+  if (requesterLastAnswer !== requesterQuestion.correctOption) {
     return {};
   }
 
   return hintProviderScorePatch(duel);
 }
 
-function hasAcceptedHintEliminations(duel: Doc<"duels">): boolean {
-  if (
-    duel.hintAccepted !== true ||
-    !duel.hintRequestedBy ||
-    (duel.eliminatedOptions?.length || 0) === 0
-  ) {
-    return false;
-  }
-
-  return true;
+function hasAcceptedHintEliminations(duel: Doc<"duels">, requesterRole: DuelRole): boolean {
+  if (duel.hintAccepted !== true) return false;
+  const effects = duel.currentQuestionHintEffects?.[duel.languages[requesterRole]];
+  return (effects?.eliminatedOptions?.length ?? 0) > 0;
 }
 
 function hintProviderScorePatch(duel: Doc<"duels">): Partial<Doc<"duels">> {

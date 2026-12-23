@@ -3,14 +3,14 @@ import { describe, expect, it, vi } from "vitest";
 import { SentenceRoundEditor } from "@/app/themes/components/SentenceRoundEditor";
 import { DeleteConfirmModal } from "@/app/themes/components/DeleteConfirmModal";
 import { SentenceHintPoolUI } from "@/app/duel/[duelId]/components/SentenceHintPoolUI";
-import { SENTENCE_DISTRACTOR_MAX_LENGTH, SENTENCE_ENGLISH_PROMPT_MAX_LENGTH, SENTENCE_SPANISH_TOKEN_MAX_LENGTH } from "@/lib/themes/sentenceConstants";
+import { SENTENCE_DISTRACTOR_MAX_LENGTH, SENTENCE_ENGLISH_PROMPT_MAX_LENGTH, SENTENCE_TARGET_TOKEN_MAX_LENGTH } from "@/lib/themes/sentenceConstants";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }) }));
 
 describe("sentence field editing", () => {
   it.each([
     ["english", "English prompt", SENTENCE_ENGLISH_PROMPT_MAX_LENGTH],
-    ["spanish", "Spanish sentence", SENTENCE_SPANISH_TOKEN_MAX_LENGTH * 8 + 16],
+    ["target", "Spanish sentence", SENTENCE_TARGET_TOKEN_MAX_LENGTH * 8 + 16],
     ["distractor", "Distractor 2", SENTENCE_DISTRACTOR_MAX_LENGTH],
   ] as const)("edits %s up to its limit and saves the entered value", (field, label, max) => {
     const save = vi.fn(); const back = vi.fn();

@@ -3,6 +3,10 @@
 import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Id } from "@/convex/_generated/dataModel";
+import {
+  LLM_ADD_LANGUAGE_SENTENCES_CREDITS,
+  LLM_ADD_LANGUAGE_WORDS_CREDITS,
+} from "@/lib/credits/constants";
 import { hasMissingThemeTts } from "@/lib/themes/tts";
 import { isSentenceTheme } from "@/lib/themes/themeContent";
 import { VIEW_MODES, type ViewMode } from "../constants";
@@ -12,7 +16,11 @@ import { useThemeGenerationController } from "./useThemeGenerationController";
 import { useThemeListController } from "./useThemeListController";
 import { useThemeTtsController } from "./useThemeTtsController";
 import { useThemeWordEditController } from "./useThemeWordEditController";
-import { useSentenceThemeController } from "./useSentenceThemeController";
+import {
+  useSentenceThemeController,
+  type SentenceThemeGenerationInput,
+} from "./useSentenceThemeController";
+import type { ThemeLanguageBarProps } from "../components/ThemeLanguageBar";
 import type { DeleteConfirmState } from "./themeControllerTypes";
 import type { ThemeWithOwner } from "@/convex/themes";
 import { toast } from "sonner";
@@ -40,6 +48,8 @@ export function useThemesController() {
   const generation = useThemeGenerationController({
     selectedTheme: detail.selectedTheme,
     selectedWordType: detail.selectedWordType,
+    selectedThemeState: detail.selectedThemeState,
+    language: detail.language,
     localWords: detail.localWords,
     setLocalWords: detail.setLocalWords,
     setSelectedThemeState: detail.setSelectedThemeState,
@@ -49,6 +59,7 @@ export function useThemesController() {
   const wordEdit = useThemeWordEditController({
     selectedTheme: detail.selectedTheme,
     selectedWordType: detail.selectedWordType,
+    language: detail.language,
     localWords: detail.localWords,
     setLocalWords: detail.setLocalWords,
     setViewMode,
@@ -141,6 +152,7 @@ export function useThemesController() {
     selectedTheme: detail.selectedTheme,
     selectedThemeState: detail.selectedThemeState,
     setSelectedThemeState: detail.setSelectedThemeState,
+    language: detail.language,
     setLocalWords: detail.setLocalWords,
     hasUnsavedThemeChanges: detail.hasUnsavedThemeChanges,
   });
@@ -172,11 +184,9 @@ export function useThemesController() {
     isGenerating: sentenceController.isGenerating,
     error: sentenceController.generationError,
     onClose: sentenceController.closeGenerateModal,
-    onGenerate: (input: {
-      themeName: string;
-      themePrompt: string;
-      targetRoundCount: number;
-    }) => sentenceController.generateAndReview(input),
+    learningLanguage: sentenceController.learningLanguage,
+    onGenerate: (input: SentenceThemeGenerationInput) =>
+      sentenceController.generateAndReview(input),
   };
 
   const sentencePickAndPruneReviewProps = sentenceController.reviewProps;
@@ -237,6 +247,12 @@ export function useThemesController() {
       () => setDeleteConfirm(null),
     ),
     discardPickAndPruneProps: generation.discardPickAndPruneProps,
+    renameLanguagesProps: {
+      languages: detail.renamedLanguages,
+      itemLabel: "words" as const,
+      onSave: detail.saveWithRename,
+      onCancel: detail.cancelRename,
+    },
     // Sentence-theme prop bundles
     isSentenceFlowActive: sentenceController.selectedTheme !== null,
     isSentenceReviewActive: sentenceController.isReviewActive,
@@ -249,6 +265,20 @@ export function useThemesController() {
     sentencePickAndPruneReviewProps,
     sentenceReviewDiscardProps,
     sentenceDiscardConfirmProps,
+    sentenceRenameLanguagesProps: {
+      languages: sentenceController.renamedLanguages,
+      itemLabel: "sentences" as const,
+      onSave: sentenceController.saveWithRename,
+      onCancel: sentenceController.cancelRename,
+    },
+    sentenceDeleteConfirmProps: {
+      isOpen: sentenceController.roundDelete !== null,
+      itemName: sentenceController.roundDelete?.englishPrompt ?? "",
+      itemType: "sentence" as const,
+      otherLanguages: sentenceController.roundDelete?.otherLanguages,
+      onConfirm: sentenceController.confirmDeleteRound,
+      onCancel: sentenceController.cancelDeleteRound,
+    },
     contentTypeModalProps,
   };
 }
@@ -263,6 +293,19 @@ function buildWordThemeDetailProps(
   return {
     theme: detail.selectedTheme!,
     localWords: detail.localWords,
+    languageBar: {
+      language: detail.language,
+      progress: detail.languageProgress,
+      hasUnsavedChanges: detail.hasUnsavedThemeChanges,
+      canEdit: detail.selectedTheme?.canEdit ?? false,
+      itemLabel: "words",
+      onSelectLanguage: detail.handleSelectLanguage,
+      missingCount: generation.missingLanguageCount,
+      isAddingLanguage: generation.addLanguage.isAdding,
+      addLanguageError: generation.addLanguage.error,
+      creditsPerBatch: LLM_ADD_LANGUAGE_WORDS_CREDITS,
+      onAddNextBatch: () => void generation.addLanguage.addNextBatch(),
+    } satisfies ThemeLanguageBarProps,
     onThemeNameChange: detail.handleThemeNameChange,
     onDeleteWord: detail.handleDeleteWord,
     onEditWord: wordEdit.handleEditWord,
@@ -292,6 +335,19 @@ function buildSentenceThemeDetailProps(
     ? {
         theme: sentenceController.selectedTheme,
         localRounds: sentenceController.localRounds,
+        languageBar: {
+          language: sentenceController.language,
+          progress: sentenceController.languageProgress,
+          hasUnsavedChanges: sentenceController.hasUnsavedSentenceChanges,
+          canEdit: sentenceController.selectedTheme.canEdit,
+          itemLabel: "sentences",
+          onSelectLanguage: sentenceController.handleSelectLanguage,
+          missingCount: sentenceController.missingLanguageCount,
+          isAddingLanguage: sentenceController.addLanguage.isAdding,
+          addLanguageError: sentenceController.addLanguage.error,
+          creditsPerBatch: LLM_ADD_LANGUAGE_SENTENCES_CREDITS,
+          onAddNextBatch: () => void sentenceController.addLanguage.addNextBatch(),
+        } satisfies ThemeLanguageBarProps,
         onThemeNameChange: sentenceController.handleThemeNameChange,
         onDeleteRound: sentenceController.handleDeleteRound,
         onEditField: sentenceController.handleEditField,
@@ -324,6 +380,7 @@ function buildSentenceEditorProps(
   return sentenceController.editField
     ? {
         themeName: sentenceController.selectedTheme?.name ?? "",
+        language: sentenceController.language,
         roundIndex: sentenceController.editField.roundIndex,
         field: sentenceController.editField.field,
         distractorIndex: sentenceController.editField.distractorIndex,
@@ -353,6 +410,7 @@ function buildDeleteConfirmProps(
     isOpen: deleteConfirm !== null,
     itemName: selection.themeName || selection.wordName || "",
     itemType: selection.type,
+    otherLanguages: selection.otherLanguages,
     onConfirm:
       selection.type === "theme"
         ? confirmDeleteTheme

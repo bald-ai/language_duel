@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Doc } from "@/convex/_generated/dataModel";
+import type { ViewerSafeDuel } from "@/convex/helpers/viewerSafeDuel";
 import { TRANSITION_COUNTDOWN_SECONDS } from "@/lib/duelConstants";
 import { useDuelCountdown } from "./useDuelCountdown";
 import { useDuelTypeReveal } from "./useDuelTypeReveal";
@@ -12,9 +12,10 @@ import type { FrozenData } from "../components/DuelView";
 export type DuelPhase = "idle" | "answering" | "transition";
 
 export type DuelPhaseStateArgs = {
-  duel: Doc<"duels">;
+  duel: ViewerSafeDuel;
   index: number;
   theirLastAnswer: string | null | undefined;
+  theirName: string;
 };
 
 export type DuelPhaseState = {
@@ -44,6 +45,7 @@ export function useDuelPhaseState({
   duel,
   index,
   theirLastAnswer,
+  theirName,
 }: DuelPhaseStateArgs): DuelPhaseState {
   const [phase, setPhase] = useState<DuelPhase>("idle");
   const [frozenData, setFrozenData] = useState<FrozenData | null>(null);
@@ -101,6 +103,7 @@ export function useDuelPhaseState({
           prevIndex,
           lockedAnswer: lockedAnswerRef.current,
           theirLastAnswer,
+          theirName,
         })
       );
 
@@ -117,7 +120,7 @@ export function useDuelPhaseState({
     }
 
     activeQuestionIndexRef.current = nextIndex;
-  }, [duel, isLocked, items.length, setCountdown, setIsLocked, setSelectedAnswer, theirLastAnswer]);
+  }, [duel, isLocked, items.length, setCountdown, setIsLocked, setSelectedAnswer, theirLastAnswer, theirName]);
 
   useEffect(() => {
     if (!items.length) return;

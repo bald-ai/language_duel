@@ -7,39 +7,53 @@ import {
   formatThemeValidationIssue,
   type ThemeWordInput,
 } from "@/lib/themes/serverValidation";
-import { normalizeForComparison } from "@/lib/stringUtils";
+import { LEARNING_LANGUAGE_CONFIG, type LearningLanguage } from "@/lib/languages";
+import { getAnswerMarker, normalizeApostrophes, normalizeForComparison } from "@/lib/stringUtils";
 import { type WordType } from "@/lib/themes/wordTypes";
 
 type WordTypeRole = "answer" | "wrongAnswer";
 
-const DEFINITE_ARTICLES = new Set(["el", "la", "los", "las"]);
-const INFINITIVE_ENDINGS = ["ar", "er", "ir"] as const;
-
-function firstToken(value: string): string {
-  return normalizeForComparison(value).split(/\s+/)[0] ?? "";
-}
-
-function stripVerbMarker(value: string): string {
-  return value.trim().replace(/\(Irr\)$/i, "").trim();
-}
+const FRENCH_ELIDED_ARTICLE = "l'";
 
 function hasCorrectAnswerMarker(value: string): boolean {
-  return /\(Irr\)|\*/i.test(value);
+  return getAnswerMarker(value) !== null || value.includes("*");
 }
 
-function startsWithDefiniteArticle(value: string): boolean {
-  return DEFINITE_ARTICLES.has(firstToken(value));
+/** Accents matter here: French "là" is an adverb, "la" is an article. */
+function getDefiniteArticle(value: string, language: LearningLanguage): string | null {
+  const comparable = normalizeApostrophes(value).trim().toLowerCase();
+  return (
+    LEARNING_LANGUAGE_CONFIG[language].definiteArticles.find((article) =>
+      comparable.startsWith(article.endsWith("'") ? article : `${article} `)
+    ) ?? null
+  );
 }
 
-function looksLikeSpanishInfinitive(value: string): boolean {
-  const withoutMarker = stripVerbMarker(normalizeForComparison(value));
-  return INFINITIVE_ENDINGS.some((ending) => withoutMarker.endsWith(ending));
+const INFINITIVE_RULES: Record<LearningLanguage, { endings: readonly string[]; description: string }> = {
+  es: { endings: ["ar", "er", "ir"], description: "a Spanish infinitive ending in -ar, -er, or -ir" },
+  fr: { endings: ["er", "ir", "re"], description: "a French infinitive ending in -er, -ir, -oir, or -re" },
+  de: { endings: ["n"], description: "a German infinitive ending in -n" },
+};
+
+function looksLikeInfinitive(value: string, language: LearningLanguage): boolean {
+  const infinitive = normalizeForComparison(value);
+  return INFINITIVE_RULES[language].endings.some((ending) => infinitive.endsWith(ending));
 }
 
-function hasObviousPluralForm(value: string): boolean {
+/**
+ * Only Spanish plurals are recognizable by their ending. French masculine
+ * singulars can end in -s or -x ("gris", "heureux") and German adjectives have
+ * no plural of their own.
+ */
+function hasObviousPluralForm(value: string, language: LearningLanguage): boolean {
+  if (language !== "es") return false;
   return normalizeForComparison(value)
     .split(/\s+/)
     .some((token) => token.endsWith("os") || token.endsWith("as"));
+}
+
+function startsWithCapital(value: string): boolean {
+  return /^\p{Lu}/u.test(value.trim());
 }
 
 /**
@@ -63,12 +77,53 @@ function validateValueLength(params: {
   return [];
 }
 
-type WordTypeValue = { value: string; wordType: WordType; role: WordTypeRole; label: string };
+type WordTypeValue = {
+  value: string;
+  wordType: WordType;
+  language: LearningLanguage;
+  role: WordTypeRole;
+  label: string;
+};
 
-function validateVerbValue(value: string, role: WordTypeRole, label: string, fieldLabel: string): string[] {
+function validateNounValue(
+  value: string,
+  language: LearningLanguage,
+  role: WordTypeRole,
+  fieldLabel: string
+): string[] {
+  const { definiteArticles, capitalizesNouns } = LEARNING_LANGUAGE_CONFIG[language];
+  const article = getDefiniteArticle(value, language);
+  if (article === null) {
+    return [`${fieldLabel} must include a definite article (${definiteArticles.join("/")}).`];
+  }
+
   const issues: string[] = [];
-  if (!looksLikeSpanishInfinitive(value)) {
-    issues.push(`${fieldLabel} must be a Spanish infinitive ending in -ar, -er, or -ir.`);
+  const noun = value.slice(article.length);
+  if (capitalizesNouns && !startsWithCapital(noun)) {
+    issues.push(`${fieldLabel} must capitalize the noun.`);
+  }
+
+  const marker = getAnswerMarker(value);
+  const isElided = article === FRENCH_ELIDED_ARTICLE;
+  if (role === "answer" && isElided && marker !== "m" && marker !== "f") {
+    issues.push(`${fieldLabel} must end with "(m)" or "(f)" because "l'" hides the gender.`);
+  }
+  if (hasCorrectAnswerMarker(value) && (role === "wrongAnswer" || !isElided)) {
+    issues.push(`${fieldLabel} must not include a marker.`);
+  }
+  return issues;
+}
+
+function validateVerbValue(
+  value: string,
+  language: LearningLanguage,
+  role: WordTypeRole,
+  label: string,
+  fieldLabel: string
+): string[] {
+  const issues: string[] = [];
+  if (!looksLikeInfinitive(value, language)) {
+    issues.push(`${fieldLabel} must be ${INFINITIVE_RULES[language].description}.`);
   }
   if (role === "wrongAnswer" && hasCorrectAnswerMarker(value)) {
     issues.push(`${label}: wrong answer must not include the "(Irr)" or "*" marker.`);
@@ -76,37 +131,45 @@ function validateVerbValue(value: string, role: WordTypeRole, label: string, fie
   return issues;
 }
 
-function validateNonVerbValue(value: string, wordType: WordType, fieldLabel: string): string[] {
+function validateModifierValue(value: string, language: LearningLanguage, fieldLabel: string): string[] {
   const issues: string[] = [];
   if (hasCorrectAnswerMarker(value)) {
     issues.push(`${fieldLabel} must not include the "(Irr)" or "*" marker.`);
   }
-  if ((wordType === "adjectives" || wordType === "adverbs") && hasObviousPluralForm(value)) {
+  if (hasObviousPluralForm(value, language)) {
     issues.push(`${fieldLabel} must not use an obvious plural form.`);
+  }
+  if (LEARNING_LANGUAGE_CONFIG[language].capitalizesNouns && startsWithCapital(value)) {
+    issues.push(`${fieldLabel} must be lowercase.`);
   }
   return issues;
 }
 
 function validateWordTypeAnswerValue(params: WordTypeValue): string[] {
-  const { wordType, role, label } = params;
+  const { wordType, language, role, label } = params;
   const value = params.value.trim();
   const fieldLabel = `${label}: ${role === "answer" ? "answer" : "wrong answer"}`;
-  if (wordType === "nouns") {
-    return startsWithDefiniteArticle(value) ? [] : [`${fieldLabel} must include a definite article (el/la/los/las).`];
-  }
-  const issues = startsWithDefiniteArticle(value) ? [`${fieldLabel} must not include an article.`] : [];
+  if (wordType === "nouns") return validateNounValue(value, language, role, fieldLabel);
+
+  const issues =
+    getDefiniteArticle(value, language) === null ? [] : [`${fieldLabel} must not include an article.`];
   return [...issues, ...(wordType === "verbs"
-    ? validateVerbValue(value, role, label, fieldLabel)
-    : validateNonVerbValue(value, wordType, fieldLabel))];
+    ? validateVerbValue(value, language, role, label, fieldLabel)
+    : validateModifierValue(value, language, fieldLabel))];
 }
 
-export function validateGeneratedTheme(words: ThemeWordInput[], wordType: WordType): string[] {
+export function validateGeneratedTheme(
+  words: ThemeWordInput[],
+  wordType: WordType,
+  language: LearningLanguage
+): string[] {
   return [
     ...collectThemeIssues(words).map((issue) => formatThemeValidationIssue(issue)),
     ...words.flatMap((word, wordIndex) => [
       ...validateWordTypeAnswerValue({
         value: word.answer,
         wordType,
+        language,
         role: "answer",
         label: `Word ${wordIndex + 1}`,
       }),
@@ -114,6 +177,7 @@ export function validateGeneratedTheme(words: ThemeWordInput[], wordType: WordTy
         validateWordTypeAnswerValue({
           value: wrongAnswer,
           wordType,
+          language,
           role: "wrongAnswer",
           label: `Word ${wordIndex + 1} wrong answer ${wrongIndex + 1}`,
         })
@@ -125,6 +189,7 @@ export function validateGeneratedTheme(words: ThemeWordInput[], wordType: WordTy
 export function validateGeneratedWordEntry(
   entry: ThemeWordInput,
   wordType: WordType,
+  language: LearningLanguage,
   wordLabel?: string
 ): string[] {
   const label = wordLabel ?? `Word "${entry.word}"`;
@@ -135,6 +200,7 @@ export function validateGeneratedWordEntry(
     ...validateWordTypeAnswerValue({
       value: entry.answer,
       wordType,
+      language,
       role: "answer",
       label,
     }),
@@ -142,6 +208,7 @@ export function validateGeneratedWordEntry(
       validateWordTypeAnswerValue({
         value: wrongAnswer,
         wordType,
+        language,
         role: "wrongAnswer",
         label: `${label} wrong answer ${wrongIndex + 1}`,
       })
@@ -153,7 +220,8 @@ export function validateGeneratedAnswer(
   currentWord: string,
   generatedAnswer: string,
   currentWrongAnswers: string[],
-  wordType: WordType
+  wordType: WordType,
+  language: LearningLanguage
 ): string[] {
   const issues: string[] = [];
   const label = `Word "${currentWord}"`;
@@ -168,6 +236,7 @@ export function validateGeneratedAnswer(
   issues.push(...validateWordTypeAnswerValue({
     value: generatedAnswer,
     wordType,
+    language,
     role: "answer",
     label,
   }));
@@ -193,7 +262,8 @@ export function validateGeneratedWrongAnswer(
   currentWrongAnswers: string[],
   fieldIndex: number,
   generatedWrong: string,
-  wordType: WordType
+  wordType: WordType,
+  language: LearningLanguage
 ): string[] {
   const issues: string[] = [];
   const trimmedWrong = generatedWrong.trim();
@@ -209,6 +279,7 @@ export function validateGeneratedWrongAnswer(
   issues.push(...validateWordTypeAnswerValue({
     value: generatedWrong,
     wordType,
+    language,
     role: "wrongAnswer",
     label: `${label} wrong answer ${fieldIndex + 1}`,
   }));
@@ -256,4 +327,23 @@ export function validateGeneratedWordsAgainstExisting(
       `Word ${index + 1}: generated word "${word}" duplicates ${matchPhrase} "${matchingExistingWord}" after normalization.`,
     ];
   });
+}
+
+/**
+ * A translated batch must describe the same items in the same order, or a duel
+ * would ask one player about a different word than the other.
+ */
+export function validateItemsMatchReferences(
+  generatedEnglish: string[],
+  referenceEnglish: string[],
+  itemLabel: "Word" | "Sentence"
+): string[] {
+  if (generatedEnglish.length !== referenceEnglish.length) {
+    return [`Expected ${referenceEnglish.length} items, got ${generatedEnglish.length}.`];
+  }
+  return referenceEnglish.flatMap((english, index) =>
+    normalizeForComparison(generatedEnglish[index]) === normalizeForComparison(english)
+      ? []
+      : [`${itemLabel} ${index + 1}: must be "${english}", got "${generatedEnglish[index]}".`]
+  );
 }

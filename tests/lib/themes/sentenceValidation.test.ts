@@ -5,14 +5,14 @@ import {
   normalizeSentenceFreeWordPositions,
   normalizeSentenceRounds,
   normalizeSentenceWordMeanings,
-  tokenizeSpanishSentence,
+  tokenizeTargetSentence,
   toggleSentenceFreeWordPosition,
   validateGeneratedSentenceRoundsAgainstExisting,
 } from "@/lib/themes/sentenceValidation";
 
-describe("tokenizeSpanishSentence", () => {
+describe("tokenizeTargetSentence", () => {
   it("splits on whitespace and keeps punctuation attached to its host word", () => {
-    expect(tokenizeSpanishSentence("Donde esta el bano?")).toEqual([
+    expect(tokenizeTargetSentence("Donde esta el bano?")).toEqual([
       "Donde",
       "esta",
       "el",
@@ -21,19 +21,19 @@ describe("tokenizeSpanishSentence", () => {
   });
 
   it("collapses repeated whitespace and trims", () => {
-    expect(tokenizeSpanishSentence("  Quiero  cafe.  ")).toEqual(["Quiero", "cafe."]);
+    expect(tokenizeTargetSentence("  Quiero  cafe.  ")).toEqual(["Quiero", "cafe."]);
   });
 
   it("returns empty array on empty input", () => {
-    expect(tokenizeSpanishSentence("")).toEqual([]);
-    expect(tokenizeSpanishSentence("   ")).toEqual([]);
+    expect(tokenizeTargetSentence("")).toEqual([]);
+    expect(tokenizeTargetSentence("   ")).toEqual([]);
   });
 });
 
 describe("collectSentenceRoundIssues", () => {
   const valid = {
     englishPrompt: "I want coffee",
-    spanishSentence: "Quiero cafe.",
+    targetSentence: "Quiero cafe.",
     distractors: ["Tengo", "agua", "pan"],
   };
 
@@ -50,26 +50,26 @@ describe("collectSentenceRoundIssues", () => {
   it("flags too-few-tokens spanish sentence (under min)", () => {
     expect(
       collectSentenceRoundIssues([
-        { ...valid, spanishSentence: "Hola" },
+        { ...valid, targetSentence: "Hola" },
       ])
-    ).toContainEqual({ type: "spanish_too_few_tokens", roundIndex: 0, tokenCount: 1 });
+    ).toContainEqual({ type: "target_too_few_tokens", roundIndex: 0, tokenCount: 1 });
   });
 
   it("flags too-many-tokens spanish sentence (over max)", () => {
     expect(
       collectSentenceRoundIssues([
-        { ...valid, spanishSentence: "uno dos tres cuatro cinco seis siete ocho nueve" },
+        { ...valid, targetSentence: "uno dos tres cuatro cinco seis siete ocho nueve" },
       ])
-    ).toContainEqual({ type: "spanish_too_many_tokens", roundIndex: 0, tokenCount: 9 });
+    ).toContainEqual({ type: "target_too_many_tokens", roundIndex: 0, tokenCount: 9 });
   });
 
   it("flags forbidden punctuation in the spanish sentence", () => {
     expect(
       collectSentenceRoundIssues([
-        { ...valid, spanishSentence: "Quiero, cafe" },
+        { ...valid, targetSentence: "Quiero, cafe" },
       ])
     ).toContainEqual({
-      type: "spanish_forbidden_punctuation",
+      type: "target_forbidden_punctuation",
       roundIndex: 0,
       character: ",",
     });
@@ -141,8 +141,8 @@ describe("collectSentenceRoundIssues", () => {
 
   it("flags duplicates that differ only in case", () => {
     const issues = collectSentenceRoundIssues([
-      { englishPrompt: "Hi", spanishSentence: "Hola amigo", distractors: ["a", "b", "c"] },
-      { englishPrompt: "Hi", spanishSentence: "HOLA AMIGO", distractors: ["a", "b", "c"] },
+      { englishPrompt: "Hi", targetSentence: "Hola amigo", distractors: ["a", "b", "c"] },
+      { englishPrompt: "Hi", targetSentence: "HOLA AMIGO", distractors: ["a", "b", "c"] },
     ]);
     expect(issues).toContainEqual(
       expect.objectContaining({ type: "duplicate_round", firstRoundIndex: 0, secondRoundIndex: 1 })
@@ -151,8 +151,8 @@ describe("collectSentenceRoundIssues", () => {
 
   it("flags duplicates that differ only in accents", () => {
     const issues = collectSentenceRoundIssues([
-      { englishPrompt: "I want coffee", spanishSentence: "Quiero café", distractors: ["a", "b", "c"] },
-      { englishPrompt: "I want coffee", spanishSentence: "Quiero cafe", distractors: ["a", "b", "c"] },
+      { englishPrompt: "I want coffee", targetSentence: "Quiero café", distractors: ["a", "b", "c"] },
+      { englishPrompt: "I want coffee", targetSentence: "Quiero cafe", distractors: ["a", "b", "c"] },
     ]);
     expect(issues).toContainEqual(
       expect.objectContaining({ type: "duplicate_round", firstRoundIndex: 0, secondRoundIndex: 1 })
@@ -161,8 +161,8 @@ describe("collectSentenceRoundIssues", () => {
 
   it("flags duplicates that differ only in collapsed whitespace", () => {
     const issues = collectSentenceRoundIssues([
-      { englishPrompt: "Hi", spanishSentence: "Hola  amigo", distractors: ["a", "b", "c"] },
-      { englishPrompt: "Hi", spanishSentence: "Hola amigo  ", distractors: ["a", "b", "c"] },
+      { englishPrompt: "Hi", targetSentence: "Hola  amigo", distractors: ["a", "b", "c"] },
+      { englishPrompt: "Hi", targetSentence: "Hola amigo  ", distractors: ["a", "b", "c"] },
     ]);
     expect(issues).toContainEqual(
       expect.objectContaining({ type: "duplicate_round", firstRoundIndex: 0, secondRoundIndex: 1 })
@@ -174,7 +174,7 @@ describe("collectSentenceRoundIssues", () => {
       collectSentenceRoundIssues([
         {
           englishPrompt: "Yes yes",
-          spanishSentence: "si si",
+          targetSentence: "si si",
           distractors: ["no", "tal", "vez"],
         },
       ])
@@ -249,7 +249,7 @@ describe("normalizeSentenceRounds", () => {
     const out = normalizeSentenceRounds([
       {
         englishPrompt: "  I want coffee  ",
-        spanishSentence: "  Quiero   cafe.  ",
+        targetSentence: "  Quiero   cafe.  ",
         wordMeanings: ["I want", "coffee"],
         freeWordPositions: [1],
         distractors: [" Tengo ", "agua", "pan "],
@@ -258,7 +258,7 @@ describe("normalizeSentenceRounds", () => {
     expect(out).toEqual([
       {
         englishPrompt: "I want coffee",
-        spanishSentence: "Quiero cafe.",
+        targetSentence: "Quiero cafe.",
         wordMeanings: ["I want", "coffee"],
         freeWordPositions: [1],
         distractors: ["Tengo", "agua", "pan"],
@@ -271,7 +271,7 @@ describe("normalizeSentenceRounds", () => {
       normalizeSentenceRounds([
         {
           englishPrompt: "",
-          spanishSentence: "Hola",
+          targetSentence: "Hola",
           distractors: ["one"],
         },
       ])
@@ -288,7 +288,7 @@ describe("formatSentenceRoundIssue", () => {
     const lines = collectSentenceRoundIssues([
       {
         englishPrompt: "",
-        spanishSentence: "Quiero cafe.",
+        targetSentence: "Quiero cafe.",
         distractors: ["Tengo", "agua", "pan"],
       },
     ]).map(formatSentenceRoundIssue);
@@ -301,14 +301,14 @@ describe("validateGeneratedSentenceRoundsAgainstExisting", () => {
     const existing = [
       {
         englishPrompt: "I want coffee",
-        spanishSentence: "Quiero cafe.",
+        targetSentence: "Quiero cafe.",
         distractors: ["a", "b", "c"],
       },
     ];
     const generated = [
       {
         englishPrompt: "I want coffee again",
-        spanishSentence: "QUIERO CAFE.",
+        targetSentence: "QUIERO CAFE.",
         distractors: ["d", "e", "f"],
       },
     ];
@@ -321,10 +321,10 @@ describe("validateGeneratedSentenceRoundsAgainstExisting", () => {
     expect(
       validateGeneratedSentenceRoundsAgainstExisting(
         [
-          { englishPrompt: "x", spanishSentence: "Hola amigo", distractors: ["a", "b", "c"] },
+          { englishPrompt: "x", targetSentence: "Hola amigo", distractors: ["a", "b", "c"] },
         ],
         [
-          { englishPrompt: "y", spanishSentence: "Adios amigo", distractors: ["d", "e", "f"] },
+          { englishPrompt: "y", targetSentence: "Adios amigo", distractors: ["d", "e", "f"] },
         ]
       )
     ).toEqual([]);

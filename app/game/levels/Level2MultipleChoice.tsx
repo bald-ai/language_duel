@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useRef, useEffect, useCallback, type CSSProperties } from "react";
 import { hashSeed, seededShuffle } from "@/lib/prng";
-import { stripIrr } from "@/lib/stringUtils";
+import { formatRevealedAnswer, stripAnswerMarker } from "@/lib/stringUtils";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { LevelActions } from "./components/LevelActions";
 import type { Level2MultipleChoiceProps } from "./types";
@@ -94,7 +94,7 @@ export function Level2MultipleChoice({
               style={buttonStyle}
               data-testid={dataTestIdBase ? `${dataTestIdBase}-option-${idx}` : undefined}
             >
-              {stripIrr(option)}
+              {stripAnswerMarker(option)}
             </button>
           );
         })}
@@ -126,7 +126,7 @@ export function Level2MultipleChoice({
             className="font-bold"
             style={{ color: colors.status.success.light }}
           >
-            {stripIrr(answer)}
+            {formatRevealedAnswer(answer)}
           </span>
         </div>
       )}

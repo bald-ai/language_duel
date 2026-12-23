@@ -8,6 +8,9 @@ import { ThemeCardMenu } from "./ThemeCardMenu";
 import { hasMissingThemeTts } from "@/lib/themes/tts";
 import { getWordTypeLabel } from "../constants";
 import { getThemeItemCount, isSentenceTheme } from "@/lib/themes/themeContent";
+import { getThemeItems } from "@/lib/themes/languageVersions";
+import { LanguageBadge } from "@/app/components/LanguageBadge";
+import { getThemeLanguageProgress } from "../lib/themeLanguages";
 interface ThemeCardProps {
   theme: ThemeWithOwner;
   isDeleting: boolean;
@@ -99,6 +102,25 @@ function ThemeCardMetadata({ theme }: { theme: ThemeWithOwner }) {
       {ownerInfo}
       {" • "}
       <ThemeCardTtsStatus theme={theme} />
+      <ThemeCardLanguages theme={theme} />
+    </div>
+  );
+}
+
+/** The languages the theme is written in, with the count for unfinished ones. */
+function ThemeCardLanguages({ theme }: { theme: ThemeWithOwner }) {
+  const started = getThemeLanguageProgress(theme).filter(({ writtenCount }) => writtenCount > 0);
+  return (
+    <div
+      className="mt-1 flex flex-wrap items-center gap-1.5"
+      data-testid={`theme-languages-${theme._id}`}
+    >
+      {started.map(({ language, writtenCount, itemCount }) => (
+        <span key={language} className="inline-flex items-center gap-1">
+          <LanguageBadge language={language} />
+          {writtenCount < itemCount && `${writtenCount}/${itemCount}`}
+        </span>
+      ))}
     </div>
   );
 }
@@ -106,7 +128,7 @@ function ThemeCardMetadata({ theme }: { theme: ThemeWithOwner }) {
 function ThemeCardTtsStatus({ theme }: { theme: ThemeWithOwner }) {
   const colors = useAppearanceColors();
   const isSentence = isSentenceTheme(theme);
-  const rows = isSentence ? (theme.sentenceRounds) : (theme.words);
+  const rows = getThemeItems(theme).flatMap((item) => Object.values(item.versions));
   const unit = isSentence ? "sentences" : "words";
   const status = hasMissingThemeTts(rows)
     ? {

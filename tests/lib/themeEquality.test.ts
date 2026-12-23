@@ -5,7 +5,7 @@ import { areThemeWordsEqual } from "@/lib/themes/wordEditing";
 import type { SentenceRoundInput } from "@/lib/themes/sentenceTypes";
 import type { WordEntry } from "@/lib/types";
 
-const round: SentenceRoundInput = { englishPrompt: "The cat", spanishSentence: "El gato", distractors: ["la", "perro"], wordMeanings: ["The", "cat"], freeWordPositions: [0] };
+const round: SentenceRoundInput = { englishPrompt: "The cat", targetSentence: "El gato", distractors: ["la", "perro"], wordMeanings: ["The", "cat"], freeWordPositions: [0] };
 const word: WordEntry = { word: "cat", answer: "gato", wrongAnswers: ["perro", "pez"] };
 
 describe("unsaved theme content comparison", () => {
@@ -16,7 +16,7 @@ describe("unsaved theme content comparison", () => {
     expect(areThemeWordsEqual([], [])).toBe(true);
   });
   it.each([
-    { englishPrompt: "A cat" }, { spanishSentence: "Un gato" },
+    { englishPrompt: "A cat" }, { targetSentence: "Un gato" },
     { wordMeanings: ["A", "cat"] }, { wordMeanings: ["cat"] },
     { freeWordPositions: [1] }, { freeWordPositions: [] },
     { distractors: ["el", "perro"] }, { distractors: ["la"] },

@@ -6,6 +6,8 @@ import { WeeklyGoalThemeMarker } from "@/app/components/WeeklyGoalThemeMarker";
 import { useWeeklyGoalThemeIds } from "@/hooks/useWeeklyGoalThemeIds";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import type { ThemeColors } from "@/lib/appearance";
+import type { LearningLanguage } from "@/lib/languages";
+import { getMissingLanguagesNote } from "./themeLanguages";
 import type { ModalTheme } from "./types";
 
 type ThemeContentType = ModalTheme["contentType"];
@@ -88,6 +90,8 @@ function ThemeGroupHeader({
 
 interface ThemeSelectorProps {
   themes: ModalTheme[] | undefined;
+  /** Languages the session is played in. Themes missing one cannot be picked. */
+  requiredLanguages: readonly LearningLanguage[];
   selectedThemeIds: Id<"themes">[];
   onConfirmSelection: (themeIds: Id<"themes">[]) => void;
   onCreateTheme: () => void;
@@ -119,6 +123,7 @@ function ThemeCheckmark({ className }: { className: string }) {
 
 export function ThemeSelector({
   themes,
+  requiredLanguages,
   selectedThemeIds,
   onConfirmSelection,
   onCreateTheme,
@@ -166,6 +171,7 @@ export function ThemeSelector({
   const listProps = {
     colors,
     themeGroups,
+    requiredLanguages,
     draftThemeIds,
     goalThemeIds,
     handleToggleTheme,
@@ -258,6 +264,7 @@ function ThemeSelectorEmpty({
 type ThemeListProps = {
   colors: ThemeColors;
   themeGroups: ThemeGroup[];
+  requiredLanguages: readonly LearningLanguage[];
   draftThemeIds: Id<"themes">[];
   goalThemeIds: Set<string>;
   handleToggleTheme: (id: Id<"themes">) => void;
@@ -266,6 +273,7 @@ type ThemeListProps = {
 function CompactThemeList({
   colors,
   themeGroups,
+  requiredLanguages,
   draftThemeIds,
   goalThemeIds,
   handleToggleTheme,
@@ -293,11 +301,13 @@ function CompactThemeList({
             />
             {group.themes.map((theme) => {
               const isSelected = draftThemeIds.includes(theme._id);
+              const missingNote = getMissingLanguagesNote(theme, requiredLanguages);
               return (
                 <button
                   key={theme._id}
                   onClick={() => handleToggleTheme(theme._id)}
-                  className="w-full text-left px-4 py-3 rounded-xl border-2 transition hover:brightness-[0.97] flex items-center justify-between"
+                  disabled={missingNote !== null}
+                  className="w-full text-left px-4 py-3 rounded-xl border-2 transition hover:brightness-[0.97] flex items-center justify-between disabled:cursor-not-allowed disabled:opacity-55"
                   style={{
                     backgroundColor: isSelected
                       ? `${colors.cta.DEFAULT}1A`
@@ -328,6 +338,7 @@ function CompactThemeList({
                       style={{ color: colors.text.muted }}
                     >
                       {formatThemeItemCount(theme.itemCount, theme.contentType)}
+                      {missingNote && ` · ${missingNote}`}
                     </div>
                   </div>
                   {isSelected && (
@@ -364,6 +375,7 @@ function CompactThemeList({
 function SpaciousThemeList({
   colors,
   themeGroups,
+  requiredLanguages,
   draftThemeIds,
   goalThemeIds,
   handleToggleTheme,
@@ -387,11 +399,14 @@ function SpaciousThemeList({
             colors={colors}
             dataTestId={`${itemTestIdPrefix}-group-${group.contentType}`}
           />
-          {group.themes.map((theme) => (
+          {group.themes.map((theme) => {
+            const missingNote = getMissingLanguagesNote(theme, requiredLanguages);
+            return (
             <button
               key={theme._id}
               onClick={() => handleToggleTheme(theme._id)}
-              className="w-full text-left p-4 border-2 rounded-2xl transition hover:brightness-[0.97] flex items-center justify-between gap-3"
+              disabled={missingNote !== null}
+              className="w-full text-left p-4 border-2 rounded-2xl transition hover:brightness-[0.97] flex items-center justify-between gap-3 disabled:cursor-not-allowed disabled:opacity-55"
               style={{
                 backgroundColor: colors.background.DEFAULT,
                 borderColor: draftThemeIds.includes(theme._id)
@@ -413,6 +428,7 @@ function SpaciousThemeList({
                 </div>
                 <div className="text-sm" style={{ color: colors.text.muted }}>
                   {formatThemeItemCount(theme.itemCount, theme.contentType)}
+                  {missingNote && ` · ${missingNote}`}
                 </div>
               </div>
               <div
@@ -431,7 +447,8 @@ function SpaciousThemeList({
                 )}
               </div>
             </button>
-          ))}
+            );
+          })}
         </Fragment>
       ))}
 

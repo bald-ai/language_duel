@@ -6,6 +6,7 @@ import { useNotifications } from "../hooks/useNotifications";
 import { NotificationItem } from "./NotificationItem";
 import { toast } from "sonner";
 import type { Id } from "@/convex/_generated/dataModel";
+import type { LearningLanguage } from "@/lib/languages";
 import { themeCountLabel, type NotificationCardActions } from "./notificationCardModel";
 
 interface NotificationsTabProps {
@@ -42,9 +43,12 @@ export function NotificationsTab({ onClose }: NotificationsTabProps) {
         }
     };
 
-    const handleAcceptChallenge = async (notificationId: Id<"notifications">) => {
+    const handleAcceptChallenge = async (
+        notificationId: Id<"notifications">,
+        language: LearningLanguage
+    ) => {
         try {
-            const result = await actions.acceptChallenge(notificationId);
+            const result = await actions.acceptChallenge(notificationId, language);
             toast.success("Challenge accepted!");
             onClose();
             if (result?.duelId) {

@@ -8,10 +8,11 @@ import {
 } from "@/lib/themes/themeUiValidation";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import type { FieldType, WordType } from "../constants";
-import { wordTypeAllowsCorrectAnswerMarker } from "../constants";
+import { getAnswerMarkerLegend } from "../constants";
 import { ThemeDetailHeader } from "./ThemeDetailHeader";
 import { ThemeWordCard, type RowIssues } from "./ThemeWordCard";
 import { ThemeActionDock } from "./ThemeActionDock";
+import { ThemeLanguageBar, type ThemeLanguageBarProps } from "./ThemeLanguageBar";
 
 export type ThemeDetailTheme = {
   name: string;
@@ -29,6 +30,7 @@ export type ThemeDetailTheme = {
 interface ThemeDetailProps {
   theme: ThemeDetailTheme;
   localWords: WordEntry[];
+  languageBar: ThemeLanguageBarProps;
   onThemeNameChange: (name: string) => void;
   onDeleteWord: (index: number) => void;
   onEditWord: (wordIndex: number, field: FieldType, wrongIndex?: number) => void;
@@ -56,6 +58,7 @@ interface ThemeDetailProps {
 export function ThemeDetail({
   theme,
   localWords,
+  languageBar,
   onThemeNameChange,
   onDeleteWord,
   onEditWord,
@@ -109,8 +112,9 @@ export function ThemeDetail({
     return { perWord: map, themeRepairIssue: analysis.repairIssue };
   }, [localWords]);
 
+  const markerLegend = getAnswerMarkerLegend(theme.wordType, languageBar.language);
   const hasThemeIssues = themeRepairIssue !== null;
-  const isSaveDisabled = hasThemeIssues || isSaving;
+  const isSaveDisabled = hasThemeIssues || isSaving || localWords.length === 0;
 
   return (
     <div className="w-full flex-1 min-h-0 flex flex-col">
@@ -134,6 +138,8 @@ export function ThemeDetail({
         onGenerateTTS={onGenerateTTS}
       />
 
+      <ThemeLanguageBar {...languageBar} />
+
       {/* Words List - scrollable container */}
       <div className="flex-1 min-h-0 flex flex-col">
         <div
@@ -144,12 +150,12 @@ export function ThemeDetail({
             boxShadow: `0 20px 60px ${colors.primary.glow}`,
           }}
         >
-          {wordTypeAllowsCorrectAnswerMarker(theme.wordType) && (
+          {markerLegend && (
             <div className="text-xs mb-4 px-1" style={{ color: colors.text.muted }}>
               <span className="font-medium" style={{ color: colors.status.warning.light }}>
-                (Irr)
+                {markerLegend.marker}
               </span>{" "}
-              = Irregular verb
+              = {markerLegend.meaning}
             </div>
           )}
 

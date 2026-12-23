@@ -1,29 +1,49 @@
-import type { Doc } from "@/convex/_generated/dataModel";
+import type {
+  ViewerSafeDuel,
+  ViewerSafeDuelQuestion,
+} from "@/convex/helpers/viewerSafeDuel";
+import type { LearningLanguage } from "@/lib/languages";
 
-type RawDuelQuestion = NonNullable<Doc<"duels">["duelQuestions"]>[number];
-type RawSessionItem = Doc<"duels">["sessionItems"][number];
+type RawSessionItem = ViewerSafeDuel["sessionItems"][number];
 
 /**
- * A duel question as seen through the viewer-safe `getDuel` DTO: the base
- * question fields plus the two viewer-only fields the backend reveals once the
- * viewer has answered. Declared once and shared by the view-model and the phase
- * machine so the cast lives in a single place.
- *
- * Mixed-content duels can serve either a word or sentence shape per position.
- * Use the narrowing helpers below to assert the expected kind at the boundary
- * — the word-only hooks crash loudly on a sentence position rather than
- * silently rendering an empty MC grid.
+ * A duel question as `getDuel` ships it, with the answer key filled in once the
+ * viewer has answered. Mixed-content duels serve a word or a sentence shape per
+ * position. Use the narrowing helpers below to assert the expected kind at the
+ * boundary — the word-only hooks crash loudly on a sentence position rather
+ * than silently rendering an empty MC grid.
  */
-export type ViewerSafeDuelQuestion = RawDuelQuestion & {
-  correctOption?: string;
-  answerRevealedToViewer?: boolean;
-};
+export type { ViewerSafeDuelQuestion };
 
 export type ViewerSafeWordQuestion = Extract<ViewerSafeDuelQuestion, { kind: "word" }>;
 export type ViewerSafeSentenceQuestion = Extract<ViewerSafeDuelQuestion, { kind: "sentence" }>;
 
 export type ViewerSafeWordSessionItem = Extract<RawSessionItem, { kind: "word" }>;
 export type ViewerSafeSentenceSessionItem = Extract<RawSessionItem, { kind: "sentence" }>;
+
+/** The partner's side of a finished round in a mixed-language duel. */
+export interface PartnerAnswer {
+  name: string;
+  language: LearningLanguage;
+  text: string;
+  /** Null when the round's result isn't known, such as after a page reload. */
+  isCorrect: boolean | null;
+}
+
+/**
+ * The partner's answer at a position, or null while it is hidden or when both
+ * players learn the same language.
+ */
+export function getPartnerAnswer(
+  duel: Pick<ViewerSafeDuel, "partnerAnswers" | "partnerLanguage" | "itemOrder">,
+  position: number,
+  partnerName: string,
+  isCorrect: boolean | null
+): PartnerAnswer | null {
+  const text = duel.partnerAnswers?.[duel.itemOrder[position]];
+  if (!text) return null;
+  return { name: partnerName, language: duel.partnerLanguage, text, isCorrect };
+}
 
 /**
  * Narrow a polymorphic duel question to its word variant. Throws if the

@@ -24,6 +24,7 @@ export default function LearnPhasePage() {
   const {
     status,
     statusMessage,
+    language,
     sessionItems,
     requestedThemeIds,
     soloPracticeSessionId,
@@ -82,6 +83,7 @@ export default function LearnPhasePage() {
       soloPracticeSessionId,
       weeklyGoalId,
       themeIds: requestedThemeIds,
+      language,
       returnTo,
       returnLabel,
     });
@@ -90,6 +92,7 @@ export default function LearnPhasePage() {
     return `/solo/${sessionId}?${urlParams.toString()}`;
   }, [
     getConfidence,
+    language,
     requestedThemeIds,
     returnLabel,
     returnTo,
@@ -108,8 +111,8 @@ export default function LearnPhasePage() {
   }, [buildPracticeUrl, timeRemaining, isSessionReady, router]);
 
   const playWordTTS = useCallback(
-    (wordIndex: number, spanishWord: string, storageId?: string, themeId?: string) => {
-      void playTTS(`solo-learn-${wordIndex}`, spanishWord, { storageId, themeId });
+    (wordIndex: number, answer: string, storageId?: string, themeId?: string) => {
+      void playTTS(`solo-learn-${wordIndex}`, answer, { storageId, themeId });
     },
     [playTTS]
   );

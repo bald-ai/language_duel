@@ -1,17 +1,23 @@
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { LEARNING_LANGUAGES } from "../../lib/languages";
+import { getThemeItems, type LanguageVersions } from "../../lib/themes/languageVersions";
 
 type CtxWithDb = QueryCtx | MutationCtx;
-type WordWithOptionalTts = { ttsStorageId?: Id<"_storage"> };
+type ItemWithRecordings = {
+  versions: LanguageVersions<{ ttsStorageId?: Id<"_storage"> }>;
+};
 
+/** Every recording on these theme items, in every language. */
 export function collectTtsStorageIds(
-  words: WordWithOptionalTts[]
+  items: readonly ItemWithRecordings[]
 ): Set<Id<"_storage">> {
   const storageIds = new Set<Id<"_storage">>();
 
-  for (const word of words) {
-    if (word.ttsStorageId) {
-      storageIds.add(word.ttsStorageId);
+  for (const item of items) {
+    for (const language of LEARNING_LANGUAGES) {
+      const storageId = item.versions[language]?.ttsStorageId;
+      if (storageId) storageIds.add(storageId);
     }
   }
 
@@ -30,13 +36,7 @@ export async function getSnapshotReferencedStorageIdsForTheme(
   const referencedStorageIds = new Set<Id<"_storage">>();
 
   for (const snapshot of snapshots) {
-    // Both content types carry per-row TTS: word snapshots on `words`,
-    // sentence snapshots on `sentenceRounds`.
-    const snapshotStorageIds =
-      snapshot.contentType === "word"
-        ? collectTtsStorageIds(snapshot.words)
-        : collectTtsStorageIds(snapshot.sentenceRounds);
-    for (const storageId of snapshotStorageIds) {
+    for (const storageId of collectTtsStorageIds(getThemeItems(snapshot))) {
       referencedStorageIds.add(storageId);
     }
   }
@@ -55,11 +55,7 @@ async function getActiveReferencedStorageIdsForTheme(
   const liveTheme = await ctx.db.get(themeId);
 
   if (liveTheme) {
-    const liveStorageIds =
-      liveTheme.contentType === "word"
-        ? collectTtsStorageIds(liveTheme.words)
-        : collectTtsStorageIds(liveTheme.sentenceRounds);
-    for (const storageId of liveStorageIds) {
+    for (const storageId of collectTtsStorageIds(getThemeItems(liveTheme))) {
       referencedStorageIds.add(storageId);
     }
   }

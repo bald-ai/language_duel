@@ -20,6 +20,7 @@ import {
   loadThemesByIds,
 } from "./helpers/sessionItems";
 import { loadWeeklyGoalSessionThemesByThemeIds } from "./helpers/weeklyGoalSnapshots";
+import { requireThemesReadyForLanguages } from "./helpers/languageReadiness";
 import { resolveAccessibleThemes } from "./helpers/resolveAccessibleThemes";
 import { areUsersFriendsInDb } from "./helpers/relationshipPolicy";
 import { SELF_DUEL_FORCED_MODE } from "../lib/duel/selfDuel";
@@ -31,17 +32,24 @@ import {
   requireCallerOwnedNotificationPayload,
 } from "./notificationHelpers";
 import { CHALLENGE_INVITE_TTL_MS } from "./constants";
-import { duelModeValidator } from "./schema";
+import {
+  duelModeValidator,
+  learningLanguageValidator,
+  playerLanguagesValidator,
+} from "./schema";
 import { isSentenceTheme } from "../lib/themes/themeContent";
 import { isCreatedAtExpired } from "../lib/cleanupExpiry";
-import { buildSessionItems, summarizeThemes } from "../lib/sessionItems";
+import { summarizeThemes } from "../lib/sessionItems";
+import type { PlayerLanguages } from "../lib/duel/decks";
+import { LEARNING_LANGUAGES, type LearningLanguage } from "../lib/languages";
+import { isThemeReadyForLanguage } from "../lib/themes/languageVersions";
 import { calculateStartingLives } from "../lib/limitedLives";
 import { toUserSummary } from "./helpers/userSummary";
 import { DUEL_MODE_LABELS } from "../lib/duelMode";
 
 type CtxWithDb = QueryCtx | MutationCtx;
 
-async function buildChallengeSessionItems(
+async function loadChallengeThemes(
   ctx: CtxWithDb,
   challenge: Doc<"challenges">
 ) {
@@ -53,11 +61,31 @@ async function buildChallengeSessionItems(
       )
     : await loadThemesByIds(ctx, challenge.themeIds);
 
-  const sessionItems = buildSessionItems(themes);
-  if (sessionItems.length === 0) {
+  if (themes.length === 0) {
     throw new ConvexError({ code: "INTERNAL_ERROR", message: "Challenge has no playable content" });
   }
-  return sessionItems;
+  return themes;
+}
+
+/**
+ * The languages a duel starts with. The invitee may answer a normal invite in
+ * another language than the challenger suggested. Weekly goal duels keep the
+ * languages the goal was locked with, because both players study those words.
+ */
+function resolveAcceptedLanguages(
+  challenge: Doc<"challenges">,
+  inviteeLanguage: LearningLanguage | undefined
+): PlayerLanguages {
+  if (inviteeLanguage === undefined || inviteeLanguage === challenge.languages.opponent) {
+    return challenge.languages;
+  }
+  if (challenge.sourceType !== "normal") {
+    throw new ConvexError({
+      code: "INVALID_INPUT",
+      message: "Weekly goal duels keep the goal's languages",
+    });
+  }
+  return { ...challenge.languages, opponent: inviteeLanguage };
 }
 
 async function loadWeeklyGoalForSession(
@@ -74,9 +102,10 @@ async function loadWeeklyGoalForSession(
 async function insertDuelSessionForChallenge(
   ctx: MutationCtx,
   challenge: Doc<"challenges">,
+  languages: PlayerLanguages,
   now: number
 ): Promise<Id<"duels">> {
-  const sessionItems = await buildChallengeSessionItems(ctx, challenge);
+  const themes = await loadChallengeThemes(ctx, challenge);
   const livesTotal = challenge.sourceType === "boss"
     ? await resolveBossChallengeLives(ctx, challenge)
     : challenge.sourceType === "spaced_repetition"
@@ -87,7 +116,8 @@ async function insertDuelSessionForChallenge(
     challengeId: challenge._id,
     challengerId: challenge.challengerId,
     opponentId: challenge.opponentId,
-    sessionItems,
+    themes,
+    languages,
     livesTotal,
     livesRemaining: livesTotal,
     duelDifficultyPreset: challenge.duelDifficultyPreset,
@@ -100,11 +130,14 @@ async function insertDuelSessionForChallenge(
 async function acceptChallengeCore(
   ctx: MutationCtx,
   challenge: Doc<"challenges">,
+  inviteeLanguage: LearningLanguage | undefined,
   now: number
 ) {
-  const duelId = await insertDuelSessionForChallenge(ctx, challenge, now);
+  const languages = resolveAcceptedLanguages(challenge, inviteeLanguage);
+  const duelId = await insertDuelSessionForChallenge(ctx, challenge, languages, now);
   await ctx.db.patch(challenge._id, {
     status: "accepted",
+    languages,
     acceptedAt: now,
     resolvedAt: now,
     duelId,
@@ -178,6 +211,8 @@ export const createChallenge = mutation({
   args: {
     opponentId: v.id("users"),
     themeIds: v.array(v.id("themes")),
+    // What each player answers in. The invitee can still switch when accepting.
+    languages: playerLanguagesValidator,
     duelDifficultyPreset: v.optional(
       v.union(
         v.literal("easy"),
@@ -187,7 +222,7 @@ export const createChallenge = mutation({
     ),
     duelMode: duelModeValidator,
   },
-  handler: async (ctx, { opponentId, themeIds, duelDifficultyPreset, duelMode }) => {
+  handler: async (ctx, { opponentId, themeIds, languages, duelDifficultyPreset, duelMode }) => {
     const { user: challenger } = await getAuthenticatedUser(ctx);
 
     if (opponentId === challenger._id) {
@@ -213,6 +248,8 @@ export const createChallenge = mutation({
       });
     }
 
+    requireThemesReadyForLanguages(resolvedThemes, languages);
+
     const orderedThemeIds = resolvedThemes.map((theme) => theme._id);
 
     const now = Date.now();
@@ -221,6 +258,7 @@ export const createChallenge = mutation({
       challengerId: challenger._id,
       opponentId,
       themeIds: orderedThemeIds,
+      languages,
       sourceType: "normal",
       duelDifficultyPreset: resolvedDifficultyPreset,
       duelMode,
@@ -234,6 +272,7 @@ export const createChallenge = mutation({
       opponentId,
       challengeId,
       themeName: themeSummary,
+      languages,
       duelDifficultyPreset: resolvedDifficultyPreset,
       duelMode,
       createdAt: now,
@@ -246,6 +285,7 @@ export const createChallenge = mutation({
 export const createSelfDuel = mutation({
   args: {
     themeIds: v.array(v.id("themes")),
+    language: learningLanguageValidator,
     duelDifficultyPreset: v.optional(
       v.union(
         v.literal("easy"),
@@ -254,19 +294,12 @@ export const createSelfDuel = mutation({
       )
     ),
   },
-  handler: async (ctx, { themeIds, duelDifficultyPreset }) => {
+  handler: async (ctx, { themeIds, language, duelDifficultyPreset }) => {
     const { user } = await getAuthenticatedUser(ctx);
 
     // Access and words come from the same load: pass resolveAccessibleThemes' result
-    // straight to buildSessionItems so theme-access checks and word sourcing stay in sync.
+    // straight to buildDuelSession so theme-access checks and word sourcing stay in sync.
     const themes = await resolveAccessibleThemes(ctx, user._id, themeIds);
-    const sessionItems = buildSessionItems(themes);
-    if (sessionItems.length === 0) {
-      throw new ConvexError({
-        code: "INTERNAL_ERROR",
-        message: "Self-duel has no playable content",
-      });
-    }
 
     const now = Date.now();
     const duelId = await ctx.db.insert(
@@ -276,7 +309,9 @@ export const createSelfDuel = mutation({
         challengeId: undefined,
         challengerId: user._id,
         opponentId: user._id,
-        sessionItems,
+        themes,
+        // One person plays both roles, so both roles answer in one language.
+        languages: { challenger: language, opponent: language },
         duelMode: SELF_DUEL_FORCED_MODE,
         duelDifficultyPreset: duelDifficultyPreset as DuelDifficultyPreset | undefined,
         createdAt: now,
@@ -299,6 +334,41 @@ export const getChallenge = query({
       return null;
     }
     return { challenge };
+  },
+});
+
+/**
+ * The languages a pending invite can be accepted in. Goal duels keep the goal's
+ * languages, so they offer the invitee only the one on the invite.
+ */
+export const getInviteLanguageOptions = query({
+  args: { challengeId: v.id("challenges") },
+  handler: async (ctx, { challengeId }) => {
+    const auth = await getAuthenticatedUserOrNull(ctx);
+    if (!auth) return null;
+
+    const challenge = await ctx.db.get(challengeId);
+    if (
+      !challenge ||
+      challenge.opponentId !== auth.user._id ||
+      challenge.status !== "pending"
+    ) {
+      return null;
+    }
+
+    if (challenge.sourceType !== "normal") {
+      return {
+        languages: challenge.languages,
+        inviteeLanguages: [challenge.languages.opponent],
+      };
+    }
+    const themes = await loadThemesByIds(ctx, challenge.themeIds);
+    return {
+      languages: challenge.languages,
+      inviteeLanguages: LEARNING_LANGUAGES.filter((language) =>
+        themes.every((theme) => isThemeReadyForLanguage(theme, language))
+      ),
+    };
   },
 });
 
@@ -329,14 +399,18 @@ export const getPendingChallenges = query({
 });
 
 export const acceptChallenge = mutation({
-  args: { challengeId: v.id("challenges") },
-  handler: async (ctx, { challengeId }) => {
+  args: {
+    challengeId: v.id("challenges"),
+    // Left out when the invitee keeps the language on the invite.
+    language: v.optional(learningLanguageValidator),
+  },
+  handler: async (ctx, { challengeId, language }) => {
     const { challenge, user } = await getChallengeParticipant(ctx, challengeId);
     assertRespondableByOpponent(challenge, user._id);
 
     const now = Date.now();
     rejectExpiredChallenge(challenge, now);
-    const { duelId } = await acceptChallengeCore(ctx, challenge, now);
+    const { duelId } = await acceptChallengeCore(ctx, challenge, language, now);
     return { duelId };
   },
 });
@@ -371,6 +445,8 @@ export const cancelChallenge = mutation({
 export const acceptChallengeFromNotification = mutation({
   args: {
     notificationId: v.id("notifications"),
+    // Left out when the invitee keeps the language on the invite.
+    language: v.optional(learningLanguageValidator),
   },
   handler: async (ctx, args) => {
     const { user } = await getAuthenticatedUser(ctx);
@@ -391,7 +467,7 @@ export const acceptChallengeFromNotification = mutation({
 
     const now = Date.now();
     rejectExpiredChallenge(challenge, now);
-    const { duelId } = await acceptChallengeCore(ctx, challenge, now);
+    const { duelId } = await acceptChallengeCore(ctx, challenge, args.language, now);
 
     return { success: true, duelId };
   },

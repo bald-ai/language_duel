@@ -262,7 +262,7 @@ describe("sendSabotage", () => {
       {
         kind: "sentence",
         englishPrompt: "I want coffee",
-        spanishSentence: "Quiero cafe",
+        targetSentence: "Quiero cafe",
         wordMeanings: ["I want", "coffee"],
         freeWordPositions: [],
         distractors: ["leche"],
@@ -274,7 +274,7 @@ describe("sendSabotage", () => {
       {
         kind: "sentence",
         englishPrompt: "I want coffee",
-        spanishSentence: "Quiero cafe",
+        targetSentence: "Quiero cafe",
         tilePool: ["Quiero", "cafe", "leche"],
         tileMeanings: [null, null, null],
       },

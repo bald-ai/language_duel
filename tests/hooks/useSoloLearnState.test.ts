@@ -5,7 +5,7 @@ import type { SessionItem } from "@/lib/sessionItems";
 import { useSoloLearnState } from "@/app/solo/learn/[sessionId]/hooks/useSoloLearnState";
 const sessionItems: SessionItem[] = [
   { kind: "word", word: "cat", answer: "gato", wrongAnswers: ["perro"], themeId: "theme" as Id<"themes">, themeName: "Basics" },
-  { kind: "sentence", englishPrompt: "I eat", spanishSentence: "Yo como", wordMeanings: ["I", "eat"], freeWordPositions: [], distractors: ["bebo"], themeId: "theme" as Id<"themes">, themeName: "Basics" },
+  { kind: "sentence", englishPrompt: "I eat", targetSentence: "Yo como", wordMeanings: ["I", "eat"], freeWordPositions: [], distractors: ["bebo"], themeId: "theme" as Id<"themes">, themeName: "Basics" },
 ];
 const params = { sessionItems, sessionSourceKey: "source", sessionId: "session" };
 beforeEach(() => sessionStorage.clear());

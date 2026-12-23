@@ -1,6 +1,6 @@
 "use client";
 
-import type { Doc } from "@/convex/_generated/dataModel";
+import type { ViewerSafeDuel } from "@/convex/helpers/viewerSafeDuel";
 import { DuelView } from "./components/DuelView";
 import { RelayDuelView } from "./components/RelayDuelView";
 import { TurnByTurnView } from "./components/TurnByTurnView";
@@ -10,16 +10,11 @@ import {
   useDuelSessionViewModel,
   type DuelPlayerSummary,
 } from "./hooks/useDuelSessionViewModel";
-import {
-  isSentenceQuestion,
-  type ViewerSafeDuelQuestion,
-  type ViewerSafeSentenceSessionItem,
-} from "./hooks/duelSessionTypes";
-import type { RelaySafeDuel } from "./hooks/relaySessionTypes";
+import { isSentenceQuestion } from "./hooks/duelSessionTypes";
 import { useCrossKindRoundTransition } from "./hooks/useCrossKindRoundTransition";
 
 interface DuelSessionProps {
-  duel: Doc<"duels">;
+  duel: ViewerSafeDuel;
   challenger: DuelPlayerSummary | null;
   opponent: DuelPlayerSummary | null;
   viewerRole: "challenger" | "opponent";
@@ -32,7 +27,7 @@ export default function DuelSession(props: DuelSessionProps) {
   if (props.duel.duelMode === "relay") {
     return (
       <RelayDuelView
-        duel={props.duel as RelaySafeDuel}
+        duel={props.duel}
         viewerRole={props.viewerRole}
         challenger={props.challenger}
         opponent={props.opponent}
@@ -105,9 +100,7 @@ function NonRelayDuelSession(props: DuelSessionProps) {
     );
   }
 
-  const currentQuestion = props.duel.duelQuestions[props.duel.currentItemIndex] as
-    | ViewerSafeDuelQuestion
-    | undefined;
+  const currentQuestion = props.duel.duelQuestions[props.duel.currentItemIndex];
   const currentItem = props.duel.sessionItems[
     props.duel.itemOrder[props.duel.currentItemIndex]
   ];
@@ -127,7 +120,7 @@ function NonRelayDuelSession(props: DuelSessionProps) {
         challenger={props.challenger}
         opponent={props.opponent}
         viewerRole={props.viewerRole}
-        sessionItem={currentItem as ViewerSafeSentenceSessionItem}
+        sessionItem={currentItem}
         question={currentQuestion}
       />
     );

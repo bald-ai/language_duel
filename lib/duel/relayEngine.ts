@@ -11,13 +11,15 @@
 
 import type { Doc } from "../../convex/_generated/dataModel";
 import type { DuelRole } from "../duelRole";
-import { buildRelayQuestionSet, type DuelQuestionSnapshot } from "../answerShuffle";
 import { RELAY_ANSWER_TIMEOUT_MS, RELAY_HARD_BUDGET_DIVISOR } from "../duelConstants";
 import { SENTENCE_RELAY_TIMEOUT_MS } from "../themes/sentenceConstants";
-import type { SessionItem } from "../sessionItems";
+import { getPlayerDeck } from "./decks";
 import { requireRelayValue } from "./relayState";
 
-type RelayQuestion = NonNullable<Doc<"duels">["duelQuestions"]>[number];
+type RelayServedPosition = Pick<
+  Doc<"duels">,
+  "relayPicker" | "relayAssignedIndex" | "relayHardUpgradeIndices" | "languages" | "decks"
+>;
 
 export interface RelayInitialState {
   relayPicker: DuelRole;
@@ -25,7 +27,6 @@ export interface RelayInitialState {
   relayResolvedIndices: number[];
   relayHardUpgradeIndices: number[];
   relayHardBudget: { challenger: number; opponent: number };
-  relayHardQuestions: DuelQuestionSnapshot[];
 }
 
 /** Each player's hard-upgrade tokens = ceil(poolSize / divisor) (decision #13). */
@@ -34,11 +35,8 @@ export function relayHardBudgetForPool(poolSize: number): number {
 }
 
 /** Relay-specific fields set once at duel creation. The challenger picks first. */
-export function buildInitialRelayState(
-  items: SessionItem[],
-  itemOrder: number[]
-): RelayInitialState {
-  const budget = relayHardBudgetForPool(itemOrder.length);
+export function buildInitialRelayState(poolSize: number): RelayInitialState {
+  const budget = relayHardBudgetForPool(poolSize);
   // Mixed word + sentence decks are allowed. Every position is playable on its
   // own answer surface (MC grid for words, tile board for sentences), so no
   // pre-resolution is needed.
@@ -48,7 +46,6 @@ export function buildInitialRelayState(
     relayResolvedIndices: [],
     relayHardUpgradeIndices: [],
     relayHardBudget: { challenger: budget, opponent: budget },
-    relayHardQuestions: buildRelayQuestionSet(items, itemOrder, "hard"),
   };
 }
 
@@ -82,19 +79,19 @@ export function relayRemainingPositions(
   return remaining;
 }
 
-/** The snapshot served for the assigned position, hard variant when upgraded. */
-export function relayServedQuestion(
-  duel: Pick<
-    Doc<"duels">,
-    "relayAssignedIndex" | "relayHardUpgradeIndices" | "duelQuestions" | "relayHardQuestions"
-  >
-): RelayQuestion | undefined {
+/**
+ * The snapshot served for the assigned position, hard variant when upgraded. It
+ * comes from the answerer's deck: the picker hands over an English item and the
+ * rival answers it in their own language.
+ */
+export function relayServedQuestion(duel: RelayServedPosition) {
   const position = duel.relayAssignedIndex;
   if (position === undefined) return undefined;
+  const deck = getPlayerDeck(duel, relayAnswerer(duel));
   const upgraded = (requireRelayValue(duel.relayHardUpgradeIndices, "relayHardUpgradeIndices")).includes(position);
   const set = upgraded
-    ? requireRelayValue(duel.relayHardQuestions, "relayHardQuestions")
-    : duel.duelQuestions;
+    ? requireRelayValue(deck.relayHardQuestions, "relayHardQuestions")
+    : deck.duelQuestions;
   const question = set[position];
   if (!question) throw new Error("Relay assigned position is missing its question");
   return question;
@@ -105,12 +102,7 @@ export function relayServedQuestion(
  * 60s window, words keep the 21s window. Single source used by the scheduler
  * delay, the stale-timeout check, and (mirrored client-side) the countdown.
  */
-export function relayAnswerWindowMs(
-  duel: Pick<
-    Doc<"duels">,
-    "relayAssignedIndex" | "relayHardUpgradeIndices" | "duelQuestions" | "relayHardQuestions"
-  >
-): number {
+export function relayAnswerWindowMs(duel: RelayServedPosition): number {
   const served = relayServedQuestion(duel);
   return served?.kind === "sentence" ? SENTENCE_RELAY_TIMEOUT_MS : RELAY_ANSWER_TIMEOUT_MS;
 }

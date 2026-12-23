@@ -1,23 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
-import type { Doc } from "@/convex/_generated/dataModel";
-import {
-  TBT_QUESTION_TIMEOUT_MS,
-  TBT_QUESTION_TIMEOUT_SECONDS,
-} from "@/lib/duelConstants";
+import type { ViewerSafeDuel } from "@/convex/helpers/viewerSafeDuel";
+import { getTbtQuestionTimeoutSeconds } from "@/lib/duel/tbtEngine";
 import {
   clampTimerSeconds,
   getEffectiveQuestionStartTime,
 } from "@/lib/duelTiming";
 
 /** Shared sentence clock; either participant can notify the idempotent server timeout. */
-export function useTbtQuestionClock(duel: Doc<"duels">) {
+export function useTbtQuestionClock(duel: ViewerSafeDuel) {
   const questionTimeout = useMutation(api.tbtDuel.tbtQuestionTimeout);
   const isCompleted = duel.status === "completed";
   const questionIndex = duel.currentItemIndex;
   const questionStartTime = duel.questionStartTime;
-  const [secondsLeft, setSecondsLeft] = useState(TBT_QUESTION_TIMEOUT_SECONDS);
+  const timeoutSeconds = getTbtQuestionTimeoutSeconds(
+    duel.viewerLanguage !== duel.partnerLanguage,
+  );
+  const [secondsLeft, setSecondsLeft] = useState(timeoutSeconds);
   const firedForRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -27,12 +27,9 @@ export function useTbtQuestionClock(duel: Doc<"duels">) {
         questionStartTime,
         questionIndex,
       );
-      const remainingMs = effectiveStart + TBT_QUESTION_TIMEOUT_MS - Date.now();
+      const remainingMs = effectiveStart + timeoutSeconds * 1000 - Date.now();
       setSecondsLeft(
-        clampTimerSeconds(
-          Math.ceil(remainingMs / 1000),
-          TBT_QUESTION_TIMEOUT_SECONDS,
-        ),
+        clampTimerSeconds(Math.ceil(remainingMs / 1000), timeoutSeconds),
       );
       if (remainingMs <= 0 && firedForRef.current !== questionIndex) {
         firedForRef.current = questionIndex;
@@ -48,6 +45,7 @@ export function useTbtQuestionClock(duel: Doc<"duels">) {
   }, [
     questionStartTime,
     questionIndex,
+    timeoutSeconds,
     isCompleted,
     duel._id,
     questionTimeout,

@@ -15,13 +15,14 @@ import {
   GRACE_PERIOD_MS,
   WEEKLY_GOAL_DRAFT_TTL_MS,
 } from "./constants";
-import { duelModeValidator } from "./schema";
+import { duelModeValidator, learningLanguageValidator } from "./schema";
 import type { GoalWithUsers } from "./weeklyGoals/types";
 import {
   getBossLaunchPreviewForViewer,
   getBossPracticeSessionForViewer,
   getEligibleThemesForViewer,
   getGoalForViewer,
+  getGoalLanguageGapsForViewer,
   getVisibleGoalsForViewer,
   getWeeklyGoalPracticeThemesForViewer,
 } from "./weeklyGoals/queries";
@@ -32,6 +33,7 @@ import {
   handleLockGoal,
   handleRemoveTheme,
   handleSetGoalEndDate,
+  handleSetGoalLanguage,
   handleToggleCompletion,
 } from "./weeklyGoals/mutations";
 import {
@@ -113,6 +115,16 @@ export const getWeeklyGoalPracticeThemes = query({
   },
 });
 
+export const getGoalLanguageGaps = query({
+  args: { goalId: v.id("weeklyGoals") },
+  handler: async (ctx, { goalId }) => {
+    const auth = await getAuthenticatedUserOrNull(ctx);
+    if (!auth) return [];
+
+    return await getGoalLanguageGapsForViewer(ctx, auth.user._id, goalId);
+  },
+});
+
 export const getEligibleThemes = query({
   args: { goalId: v.id("weeklyGoals") },
   handler: async (ctx, { goalId }) => {
@@ -134,6 +146,13 @@ export const createSoloGoal = mutation({
   args: {},
   handler: async (ctx) => {
     return await handleCreateSoloGoal(ctx);
+  },
+});
+
+export const setGoalLanguage = mutation({
+  args: { goalId: v.id("weeklyGoals"), language: learningLanguageValidator },
+  handler: async (ctx, { goalId, language }) => {
+    return await handleSetGoalLanguage(ctx, goalId, language);
   },
 });
 

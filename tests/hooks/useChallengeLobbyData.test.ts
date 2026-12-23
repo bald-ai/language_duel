@@ -30,7 +30,7 @@ describe("challenge lobby data", () => {
     const pending = [{ challenge: { _id: "challenge" } }];
     state.rows = {
       "friends:getFriends": [{ friendId: "friend", name: "Bob", imageUrl: "https://example.test/avatar.png", nickname: "B", discriminator: "4321", isOnline: true }],
-      "themes:getThemes": [{ _id: "words", name: "Animals", contentType: "word", words: [{ word: "cat" }, { word: "dog" }] }, { _id: "sentences", name: "Food", contentType: "sentence", sentenceRounds: [{ spanishSentence: "Yo como" }] }],
+      "themes:getThemes": [{ _id: "words", name: "Animals", contentType: "word", words: [{ word: "cat" }, { word: "dog" }] }, { _id: "sentences", name: "Food", contentType: "sentence", sentenceRounds: [{ targetSentence: "Yo como" }] }],
       "challenges:getPendingChallenges": pending,
       "users:getCurrentUser": { ...viewer, email: "private@example.test" },
     };

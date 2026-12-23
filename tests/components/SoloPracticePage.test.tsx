@@ -124,7 +124,7 @@ type HookReturnMock = {
     | {
         kind: "sentence";
         englishPrompt: string;
-        spanishSentence: string;
+        targetSentence: string;
         wordMeanings: string[];
         freeWordPositions: number[];
         distractors: string[];
@@ -290,7 +290,7 @@ describe("SoloPracticePage", () => {
         currentItem: {
           kind: "sentence",
           englishPrompt: "I eat",
-          spanishSentence: "Yo como",
+          targetSentence: "Yo como",
           wordMeanings: ["I", "eat"],
           freeWordPositions: [1],
           distractors: ["bebo", "leo", "duermo"],
@@ -329,7 +329,7 @@ describe("SoloPracticePage", () => {
         currentItem: {
           kind: "sentence",
           englishPrompt: "I eat",
-          spanishSentence: "Yo como",
+          targetSentence: "Yo como",
           wordMeanings: ["I", "eat"],
           freeWordPositions: [1],
           distractors: ["bebo", "leo", "duermo"],
@@ -356,7 +356,7 @@ describe("SoloPracticePage", () => {
       currentItem: {
         kind: "sentence",
         englishPrompt: "I eat",
-        spanishSentence: "Yo como",
+        targetSentence: "Yo como",
         wordMeanings: ["I", "eat"],
         freeWordPositions: [],
         distractors: ["bebo", "leo", "duermo"],
@@ -396,7 +396,7 @@ describe("SoloPracticePage", () => {
         currentItem: {
           kind: "sentence",
           englishPrompt: "I eat",
-          spanishSentence: "Yo como",
+          targetSentence: "Yo como",
           wordMeanings: ["I", "eat"],
           freeWordPositions: [],
           distractors: ["bebo", "leo", "duermo"],

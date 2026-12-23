@@ -1,6 +1,7 @@
 import type { FunctionReturnType } from "convex/server";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import type { LearningLanguage } from "@/lib/languages";
 
 // The notification shape exactly as the server query returns it (enriched with
 // `fromUser` and the real discriminated `payload` union). Single-sourced so no
@@ -15,7 +16,7 @@ export type EnrichedNotification =
 export interface NotificationCardActions {
   acceptFriendRequest: (notificationId: Id<"notifications">) => void;
   rejectFriendRequest: (notificationId: Id<"notifications">) => void;
-  acceptChallenge: (notificationId: Id<"notifications">) => void;
+  acceptChallenge: (notificationId: Id<"notifications">, language: LearningLanguage) => void;
   declineChallenge: (notificationId: Id<"notifications">) => void;
   viewWeeklyGoal: () => void;
   declineWeeklyGoal: (notificationId: Id<"notifications">) => void;

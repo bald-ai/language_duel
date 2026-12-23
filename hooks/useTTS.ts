@@ -7,7 +7,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { toast } from "sonner";
 import { getResponseErrorMessage } from "@/lib/api/errors";
 import { normalizePlainErrorMessage } from "@/lib/userFacingErrors";
-import { stripIrr } from "@/lib/stringUtils";
+import { stripAnswerMarker } from "@/lib/stringUtils";
 import { DEFAULT_TTS_PROVIDER, type TtsProvider } from "@/lib/tts/providers";
 
 /**
@@ -72,7 +72,7 @@ export function useTTS() {
 
       setPlayingWordKey(wordKey);
 
-      const cleanText = stripIrr(text);
+      const cleanText = stripAnswerMarker(text);
       const cacheKey = ttsCacheKey(cleanText, provider, options);
 
       try {

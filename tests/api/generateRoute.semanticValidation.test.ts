@@ -180,31 +180,31 @@ const randomWordsValidWords = [
 const sentenceThemeRounds = [
   {
     englishPrompt: "I eat bread",
-    spanishSentence: "Yo como pan",
+    targetSentence: "Yo como pan",
     wordMeanings: ["I", "eat", "bread"],
     distractors: ["bebo", "libro", "rojo"],
   },
   {
     englishPrompt: "You drink water",
-    spanishSentence: "Tu bebes agua",
+    targetSentence: "Tu bebes agua",
     wordMeanings: ["you", "drink", "water"],
     distractors: ["como", "pan", "verde"],
   },
   {
     englishPrompt: "The cat sleeps",
-    spanishSentence: "El gato duerme",
+    targetSentence: "El gato duerme",
     wordMeanings: ["the", "cat", "sleeps"],
     distractors: ["perro", "come", "salta"],
   },
   {
     englishPrompt: "We read books",
-    spanishSentence: "Nosotros leemos libros",
+    targetSentence: "Nosotros leemos libros",
     wordMeanings: ["we", "read", "books"],
     distractors: ["ellos", "corren", "cartas"],
   },
   {
     englishPrompt: "She opens doors",
-    spanishSentence: "Ella abre puertas",
+    targetSentence: "Ella abre puertas",
     wordMeanings: ["she", "opens", "doors"],
     distractors: ["cierra", "ventanas", "lento"],
   },
@@ -213,13 +213,13 @@ const sentenceThemeRounds = [
 const generateMoreSentenceRounds = [
   {
     englishPrompt: "He walks home",
-    spanishSentence: "El camina casa",
+    targetSentence: "El camina casa",
     wordMeanings: ["he", "walks", "home"],
     distractors: ["corre", "calle", "azul"],
   },
   {
     englishPrompt: "They cook rice",
-    spanishSentence: "Ellos cocinan arroz",
+    targetSentence: "Ellos cocinan arroz",
     wordMeanings: ["they", "cook", "rice"],
     distractors: ["comen", "pan", "rapido"],
   },
@@ -593,7 +593,7 @@ const branchCases: BranchCase[] = [
       themeName: "Daily life",
       englishPrompt: "The cat sleeps",
       existingEnglishPrompts: ["I eat bread"],
-      existingSpanishSentences: ["Yo como pan"],
+      existingTargetSentences: ["Yo como pan"],
     },
     validOutput: { rounds: [sentenceThemeRounds[2]!] },
     responseData: { ...sentenceThemeRounds[2]!, freeWordPositions: [] },
@@ -621,7 +621,7 @@ const branchCases: BranchCase[] = [
       type: "generate-more-sentence-rounds",
       themeName: "Daily life",
       roundCount: 2,
-      existingSpanishSentences: ["Yo como pan"],
+      existingTargetSentences: ["Yo como pan"],
     },
     validOutput: { rounds: generateMoreSentenceRounds },
     responseData: generateMoreSentenceRounds,
@@ -796,7 +796,7 @@ describe("/api/generate semantic validation", () => {
       themeName: "Daily life",
       englishPrompt: "the CAT sleeps",
       existingEnglishPrompts: ["The cat sleeps"],
-      existingSpanishSentences: [],
+      existingTargetSentences: [],
     });
     const payload = (await response.json()) as {
       success: boolean;

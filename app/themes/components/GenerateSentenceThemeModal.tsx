@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { FormError } from "@/app/components/FormError";
+import { LanguagePicker } from "@/app/components/LanguagePicker";
+import { getLanguageName, type LearningLanguage } from "@/lib/languages";
+import type { SentenceThemeGenerationInput } from "../hooks/useSentenceThemeController";
 import {
   THEME_NAME_MAX_LENGTH,
   THEME_PROMPT_MAX_LENGTH,
@@ -24,12 +27,10 @@ interface GenerateSentenceThemeModalProps {
   isOpen: boolean;
   isGenerating: boolean;
   error: string | null;
+  /** Used unless another language is picked. */
+  learningLanguage: LearningLanguage;
   onClose: () => void;
-  onGenerate: (params: {
-    themeName: string;
-    themePrompt: string;
-    targetRoundCount: number;
-  }) => void;
+  onGenerate: (params: SentenceThemeGenerationInput) => void;
 }
 
 /**
@@ -42,6 +43,7 @@ export function GenerateSentenceThemeModal({
   isOpen,
   isGenerating,
   error,
+  learningLanguage,
   onClose,
   onGenerate,
 }: GenerateSentenceThemeModalProps) {
@@ -52,6 +54,9 @@ export function GenerateSentenceThemeModal({
     DEFAULT_SENTENCE_GENERATION_ROUND_COUNT
   );
 
+  const [pickedLanguage, setPickedLanguage] = useState<LearningLanguage | null>(null);
+  const language = pickedLanguage ?? learningLanguage;
+
   // Over-generation: always 2× the user's target so the editor has a buffer to
   // prune from (mirrors the word Pick & Prune 100% over-generation).
   const generationRoundCount = targetRoundCount * 2;
@@ -61,6 +66,13 @@ export function GenerateSentenceThemeModal({
   return (
     <ModalShell title="New Sentence Theme" dataTestId="sentence-theme-generate-modal">
       <div className="mb-6 space-y-4">
+        <LanguagePicker
+          label="Sentences in"
+          value={language}
+          onChange={setPickedLanguage}
+          disabled={isGenerating}
+          testIdPrefix="sentence-theme-generate-language"
+        />
         <div>
           <input
             type="text"
@@ -144,7 +156,7 @@ export function GenerateSentenceThemeModal({
         </div>
 
         <div className="text-xs" style={{ color: colors.text.muted }}>
-          We&apos;ll generate {generationRoundCount} short Spanish sentences (target {targetRoundCount} kept). Edit any field before saving.
+          We&apos;ll generate {generationRoundCount} short {getLanguageName(language)} sentences (target {targetRoundCount} kept). Edit any field before saving.
         </div>
       </div>
 
@@ -166,7 +178,7 @@ export function GenerateSentenceThemeModal({
 
       <div className="flex gap-3">
         <button
-          onClick={() => onGenerate({ themeName, themePrompt, targetRoundCount })}
+          onClick={() => onGenerate({ themeName, themePrompt, targetRoundCount, language })}
           disabled={!themeName.trim() || isGenerating}
           className={themeActionButtonClassName}
           style={getThemeActionButtonStyle("cta", colors)}

@@ -14,7 +14,7 @@ export async function startRepetitionSoloPracticeForCurrentUser(
 ): Promise<Id<"soloPracticeSessions">> {
   const { user } = await getAuthenticatedUser(ctx);
   const now = Date.now();
-  const { content, step } = await loadReadyRepetitionContext({
+  const { language, content, step } = await loadReadyRepetitionContext({
     ctx,
     weeklyGoalId,
     userId: user._id,
@@ -25,6 +25,7 @@ export async function startRepetitionSoloPracticeForCurrentUser(
     "soloPracticeSessions",
     buildSoloPracticeSession({
       userId: user._id,
+      language,
       sessionItems: content.sessionItems,
       sourceType: "spaced_repetition",
       weeklyGoalId,

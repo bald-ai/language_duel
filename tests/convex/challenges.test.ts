@@ -28,7 +28,7 @@ type ThemeDoc = Pick<
   words: Array<{ word: string; answer: string; wrongAnswers: string[] }>;
   sentenceRounds?: Array<{
     englishPrompt: string;
-    spanishSentence: string;
+    targetSentence: string;
     distractors: string[];
   }>;
 };
@@ -339,7 +339,7 @@ describe("challenge backend", () => {
       sentenceRounds: [
         {
           englishPrompt: "I eat bread",
-          spanishSentence: "Yo como pan",
+          targetSentence: "Yo como pan",
           distractors: ["tú", "bebes"],
         },
       ],
@@ -370,7 +370,7 @@ describe("challenge backend", () => {
       sentenceRounds: [
         {
           englishPrompt: "I eat bread",
-          spanishSentence: "Yo como pan",
+          targetSentence: "Yo como pan",
           distractors: ["tú", "bebes"],
         },
       ],
@@ -475,7 +475,7 @@ describe("challenge backend", () => {
       sentenceRounds: [
         {
           englishPrompt: "I eat bread",
-          spanishSentence: "Yo como pan",
+          targetSentence: "Yo como pan",
           distractors: ["tú", "bebes"],
         },
       ],
@@ -503,7 +503,7 @@ describe("challenge backend", () => {
       sentenceRounds: [
         {
           englishPrompt: "I eat bread",
-          spanishSentence: "Yo como pan",
+          targetSentence: "Yo como pan",
           distractors: ["tú", "bebes"],
         },
       ],

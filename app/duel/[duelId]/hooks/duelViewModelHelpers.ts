@@ -1,11 +1,11 @@
-import type { Doc } from "@/convex/_generated/dataModel";
+import type { ViewerSafeDuel } from "@/convex/helpers/viewerSafeDuel";
 import { NONE_OF_ABOVE } from "@/lib/answerShuffle";
 import { formatVisibleUser } from "@/lib/userDisplay";
 import { PVP_HINT_ELIMINATION_PICKS } from "@/lib/hintPool/constants";
 import {
+  getPartnerAnswer,
   requireWordQuestion,
   requireWordSessionItem,
-  type ViewerSafeDuelQuestion,
 } from "./duelSessionTypes";
 import type { DuelPlayerSummary } from "./useDuelSessionViewModel";
 import type { FrozenData } from "../components/DuelView";
@@ -82,6 +82,18 @@ export function deriveScoreNames(
 }
 
 /**
+ * The opponent's pick, to mark on the viewer's own options. With different
+ * languages it came from other options, so there is nothing to mark here and
+ * `partnerAnswer` tells the story instead.
+ */
+export function getOpponentPickOnMyBoard(
+  duel: Pick<ViewerSafeDuel, "viewerLanguage" | "partnerLanguage">,
+  theirLastAnswer: string | null | undefined
+): string | null {
+  return duel.viewerLanguage === duel.partnerLanguage ? (theirLastAnswer ?? null) : null;
+}
+
+/**
  * Reconstruct the "frozen" snapshot of the just-answered word question shown
  * during the reveal/transition phase. Pure on purpose: the phase machine
  * (`useDuelPhaseState`) owns *when* to freeze; this owns *what* the frozen card
@@ -89,20 +101,19 @@ export function deriveScoreNames(
  * the narrowing helpers rather than silently rendering an empty grid.
  */
 export function buildFrozenData(args: {
-  duel: Doc<"duels">;
+  duel: ViewerSafeDuel;
   prevIndex: number;
   lockedAnswer: string | null;
   theirLastAnswer: string | null | undefined;
+  theirName: string;
 }): FrozenData {
-  const { duel, prevIndex, lockedAnswer, theirLastAnswer } = args;
+  const { duel, prevIndex, lockedAnswer, theirLastAnswer, theirName } = args;
 
   const prevActualIndex = duel.itemOrder[prevIndex];
   const rawPrev = duel.sessionItems[prevActualIndex];
   if (!rawPrev) throw new Error("Frozen round is missing its session item");
   const prevWord = requireWordSessionItem(rawPrev);
-  const prevQuestion = requireWordQuestion(
-    duel.duelQuestions[prevIndex] as ViewerSafeDuelQuestion
-  );
+  const prevQuestion = requireWordQuestion(duel.duelQuestions[prevIndex]);
   const prevCorrectOption = prevQuestion.correctOption ?? null;
 
   return {
@@ -111,7 +122,13 @@ export function buildFrozenData(args: {
       prevQuestion.answerRevealedToViewer === true ? prevWord.answer : null,
     shuffledAnswers: prevQuestion.options,
     selectedAnswer: lockedAnswer,
-    opponentAnswer: theirLastAnswer || null,
+    opponentAnswer: getOpponentPickOnMyBoard(duel, theirLastAnswer),
+    partnerAnswer: getPartnerAnswer(
+      duel,
+      prevIndex,
+      theirName,
+      duel.partnerLastAnswerCorrect
+    ),
     itemIndex: prevIndex,
     hasNoneOption:
       prevCorrectOption === null ? null : prevCorrectOption === NONE_OF_ABOVE,

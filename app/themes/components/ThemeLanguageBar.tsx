@@ -1,0 +1,142 @@
+"use client";
+
+import { cssVarColors as colors } from "@/app/components/themeCssVars";
+import { MAX_ADD_LANGUAGE_ITEM_COUNT } from "@/lib/generate/constants";
+import { getLanguageName, type LearningLanguage } from "@/lib/languages";
+import type { ThemeLanguageProgress } from "../lib/themeLanguages";
+
+export interface ThemeLanguageBarProps {
+  /** The language open in the editor. */
+  language: LearningLanguage;
+  /** Null while the theme is an unsaved draft in one language. */
+  progress: ThemeLanguageProgress[] | null;
+  hasUnsavedChanges: boolean;
+  canEdit: boolean;
+  itemLabel: "words" | "sentences";
+  onSelectLanguage: (language: LearningLanguage) => void;
+  /** Items still to be written in the open language. */
+  missingCount: number;
+  isAddingLanguage: boolean;
+  addLanguageError: string | null;
+  creditsPerBatch: number;
+  onAddNextBatch: () => void;
+}
+
+function getTabLabel({ language, writtenCount, itemCount }: ThemeLanguageProgress): string {
+  const name = getLanguageName(language);
+  if (writtenCount === 0) return `+ ${name}`;
+  return writtenCount === itemCount ? name : `${name} ${writtenCount}/${itemCount}`;
+}
+
+/**
+ * Which language of the theme is being edited, and what is still missing from
+ * it. Everyone who plays the theme shares its items, each in their own language.
+ */
+export function ThemeLanguageBar({
+  language,
+  progress,
+  hasUnsavedChanges,
+  canEdit,
+  itemLabel,
+  onSelectLanguage,
+  missingCount,
+  isAddingLanguage,
+  addLanguageError,
+  creditsPerBatch,
+  onAddNextBatch,
+}: ThemeLanguageBarProps) {
+  if (!progress) {
+    return (
+      <p
+        className="mb-3 text-center text-xs"
+        style={{ color: colors.text.muted }}
+        data-testid="theme-language-draft-note"
+      >
+        This theme starts in {getLanguageName(language)}. Save it to add more languages.
+      </p>
+    );
+  }
+
+  const batchSize = Math.min(missingCount, MAX_ADD_LANGUAGE_ITEM_COUNT);
+  return (
+    <div className="mb-3 space-y-2" data-testid="theme-language-bar">
+      <div role="group" aria-label="Theme language" className="grid grid-cols-3 gap-2">
+        {progress.map((entry) => {
+          const isOpen = entry.language === language;
+          const isUnavailable = entry.writtenCount === 0 && !canEdit;
+          return (
+            <button
+              key={entry.language}
+              type="button"
+              onClick={() => onSelectLanguage(entry.language)}
+              disabled={!isOpen && (hasUnsavedChanges || isAddingLanguage || isUnavailable)}
+              aria-pressed={isOpen}
+              className="min-h-10 rounded-xl border-2 px-1.5 py-1.5 text-xs font-bold transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
+              style={{
+                backgroundColor: isOpen
+                  ? `color-mix(in srgb, ${colors.primary.DEFAULT} 18%, ${colors.background.elevated})`
+                  : colors.background.elevated,
+                borderColor: isOpen ? colors.primary.DEFAULT : colors.primary.dark,
+                color: colors.text.DEFAULT,
+              }}
+              data-testid={`theme-language-${entry.language}`}
+            >
+              {getTabLabel(entry)}
+            </button>
+          );
+        })}
+      </div>
+
+      {hasUnsavedChanges && (
+        <p className="text-center text-xs" style={{ color: colors.text.muted }}>
+          Save to switch language.
+        </p>
+      )}
+
+      {missingCount > 0 && (
+        <div
+          className="rounded-xl border-2 p-3 text-center"
+          style={{
+            backgroundColor: colors.background.elevated,
+            borderColor: colors.status.warning.DEFAULT,
+          }}
+          data-testid="theme-language-gap"
+        >
+          <p className="text-sm" style={{ color: colors.text.DEFAULT }}>
+            {missingCount} {itemLabel} still need {getLanguageName(language)} before anyone can play
+            this theme in it.
+          </p>
+          {canEdit && (
+            <>
+              <button
+                type="button"
+                onClick={onAddNextBatch}
+                disabled={isAddingLanguage}
+                className="mt-2 min-h-10 rounded-xl px-4 py-2 text-sm font-bold transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+                style={{ backgroundColor: colors.cta.DEFAULT, color: "#ffffff" }}
+                data-testid="theme-language-add-batch"
+              >
+                {isAddingLanguage
+                  ? "Writing..."
+                  : `Write ${batchSize === missingCount ? "them" : `the next ${batchSize}`} with AI (${creditsPerBatch} credits)`}
+              </button>
+              <p className="mt-2 text-xs" style={{ color: colors.text.muted }}>
+                Check them here, then save.
+              </p>
+            </>
+          )}
+          {addLanguageError && (
+            <p
+              className="mt-2 text-xs font-semibold"
+              style={{ color: colors.status.danger.DEFAULT }}
+              role="alert"
+              data-testid="theme-language-add-error"
+            >
+              {addLanguageError}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

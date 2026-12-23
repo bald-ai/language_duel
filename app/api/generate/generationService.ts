@@ -3,6 +3,10 @@ import { ConvexHttpClient } from "convex/browser";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import {
+  buildAddLanguageSentenceRoundsPrompt,
+  buildAddLanguageSentenceRoundsUserMessage,
+  buildAddLanguageWordsPrompt,
+  buildAddLanguageWordsUserMessage,
   buildAddSentenceRoundPrompt,
   buildAddSentenceRoundUserMessage,
   buildAddWordPrompt,
@@ -29,6 +33,8 @@ import {
 } from "@/lib/generate/schemas";
 import { WRONG_ANSWER_COUNT } from "@/lib/generate/constants";
 import {
+  LLM_ADD_LANGUAGE_SENTENCES_CREDITS,
+  LLM_ADD_LANGUAGE_WORDS_CREDITS,
   LLM_ADD_WORD_CREDITS,
   LLM_ADD_SENTENCE_CREDITS,
   LLM_FIELD_REGEN_CREDITS,
@@ -40,6 +46,7 @@ import {
 } from "@/lib/credits/constants";
 import { type GenerateRequest } from "@/lib/generate/requestValidation";
 import { getAuthedConvexClient } from "@/lib/api/convexClient";
+import { getLanguageName, type LearningLanguage } from "@/lib/languages";
 import type { WordType } from "@/lib/themes/wordTypes";
 import type { ThemeWordInput } from "@/lib/themes/serverValidation";
 import type { SentenceRoundInput } from "@/lib/themes/sentenceTypes";
@@ -66,6 +73,7 @@ import {
   validateGeneratedWordEntry,
   validateGeneratedWordsAgainstExisting,
   validateGeneratedWrongAnswer,
+  validateItemsMatchReferences,
 } from "@/lib/generate/semanticValidation";
 import { normalizeForComparison } from "@/lib/stringUtils";
 
@@ -222,19 +230,21 @@ function buildWordEntrySpec(params: {
   systemPrompt: string;
   newWord: string;
   wordType: WordType;
+  language: LearningLanguage;
   toResponseData: (parsed: AnswerAndWrongs) => unknown;
 }): GenerationSpec<AnswerAndWrongs> {
-  const { systemPrompt, newWord, wordType, toResponseData } = params;
+  const { systemPrompt, newWord, wordType, language, toResponseData } = params;
   const wordLabel = `Word "${newWord}"`;
   return {
     systemPrompt,
-    userMessage: `Generate the Spanish translation and ${WRONG_ANSWER_COUNT} wrong answers for "${newWord}".`,
+    userMessage: `Generate the ${getLanguageName(language)} translation and ${WRONG_ANSWER_COUNT} wrong answers for "${newWord}".`,
     schemaName: "answer_and_wrongs",
     schema: answerAndWrongsSchema,
     validate: (parsed) =>
       validateGeneratedWordEntry(
         { word: newWord, answer: parsed.answer, wrongAnswers: parsed.wrongAnswers },
         wordType,
+        language,
         wordLabel
       ),
     toResponseData,
@@ -250,6 +260,7 @@ function buildFieldSpec(
     fieldType,
     themeName,
     wordType,
+    language,
     currentWord,
     currentAnswer,
     currentWrongAnswers,
@@ -267,6 +278,7 @@ function buildFieldSpec(
     currentAnswer,
     currentWrongAnswers,
     wordType,
+    language,
     fieldIndex,
     existingWords,
     rejectedWords,
@@ -298,7 +310,7 @@ function buildFieldSpec(
       if (fieldType === "word") {
         const generatedWord = data as WordWithChoices;
         return [
-          ...validateGeneratedWordEntry(generatedWord, wordType),
+          ...validateGeneratedWordEntry(generatedWord, wordType, language),
           ...validateGeneratedWordsAgainstExisting(
             [generatedWord.word],
             existingWords || [],
@@ -316,7 +328,8 @@ function buildFieldSpec(
           currentWord,
           (data as AnswerOnly).answer,
           currentWrongAnswers,
-          wordType
+          wordType,
+          language
         );
       }
       return validateGeneratedWrongAnswer(
@@ -325,7 +338,8 @@ function buildFieldSpec(
         currentWrongAnswers,
         fieldIndex as number,
         (data as WrongAnswerOnly).wrongAnswer,
-        wordType
+        wordType,
+        language
       );
     },
     toResponseData: (data) => data,
@@ -341,13 +355,14 @@ function buildThemeSpec(
       body.themeName,
       body.wordCount,
       body.wordType,
+      body.language,
       body.themePrompt
     ),
-    userMessage: buildGenerateThemeUserMessage(body.themeName, body.wordCount, body.wordType),
+    userMessage: buildGenerateThemeUserMessage(body.themeName, body.wordCount, body.wordType, body.language),
     history: body.history,
     schemaName: "theme_words",
     schema: buildThemeSchema(body.wordCount),
-    validate: (parsed) => validateGeneratedTheme(parsed.words, body.wordType),
+    validate: (parsed) => validateGeneratedTheme(parsed.words, body.wordType, body.language),
     toResponseData: (parsed) => parsed.words,
     retryInstruction:
       "The previous result is invalid. Regenerate the full theme and fix these issues:",
@@ -358,9 +373,15 @@ function buildRegenerateForWordSpec(
   body: Extract<GenerateRequest, { type: "regenerate-for-word" }>
 ): GenerationSpec<AnswerAndWrongs> {
   return buildWordEntrySpec({
-    systemPrompt: buildRegenerateForWordPrompt(body.themeName, body.newWord, body.wordType),
+    systemPrompt: buildRegenerateForWordPrompt(
+      body.themeName,
+      body.newWord,
+      body.wordType,
+      body.language
+    ),
     newWord: body.newWord,
     wordType: body.wordType,
+    language: body.language,
     toResponseData: (parsed) => parsed,
   });
 }
@@ -373,6 +394,7 @@ function buildAddWordSpec(
     systemPrompt,
     newWord: body.newWord,
     wordType: body.wordType,
+    language: body.language,
     toResponseData: (parsed) => ({
       word: body.newWord,
       answer: parsed.answer,
@@ -385,8 +407,13 @@ function buildSentenceThemeSpec(
   body: Extract<GenerateRequest, { type: "sentence-theme" }>
 ): GenerationSpec<{ rounds: SentenceRoundInput[] }> {
   return {
-    systemPrompt: buildSentenceThemeSystemPrompt(body.themeName, body.roundCount, body.themePrompt),
-    userMessage: buildSentenceThemeUserMessage(body.themeName, body.roundCount),
+    systemPrompt: buildSentenceThemeSystemPrompt(
+      body.themeName,
+      body.language,
+      body.roundCount,
+      body.themePrompt
+    ),
+    userMessage: buildSentenceThemeUserMessage(body.themeName, body.language, body.roundCount),
     history: body.history,
     schemaName: "sentence_theme_rounds",
     schema: buildSentenceThemeSchema(body.roundCount),
@@ -406,16 +433,21 @@ function buildGenerateMoreSentenceRoundsSpec(
   return {
     systemPrompt: buildGenerateMoreSentenceRoundsPrompt(
       body.themeName,
+      body.language,
       body.roundCount,
-      body.existingSpanishSentences
+      body.existingTargetSentences
     ),
-    userMessage: buildGenerateMoreSentenceRoundsUserMessage(body.themeName, body.roundCount),
+    userMessage: buildGenerateMoreSentenceRoundsUserMessage(
+      body.themeName,
+      body.language,
+      body.roundCount
+    ),
     schemaName: "more_sentence_rounds",
     schema: buildGenerateMoreSentenceRoundsSchema(body.roundCount),
     validate: (parsed) => {
-      const existingRounds = body.existingSpanishSentences.map((sentence) => ({
+      const existingRounds = body.existingTargetSentences.map((sentence) => ({
         englishPrompt: "(existing)",
-        spanishSentence: sentence,
+        targetSentence: sentence,
         distractors: ["x", "y", "z"],
       }));
       return [
@@ -437,10 +469,15 @@ function buildAddSentenceRoundSpec(
   return {
     systemPrompt: buildAddSentenceRoundPrompt(
       body.themeName,
+      body.language,
       body.englishPrompt,
-      body.existingSpanishSentences
+      body.existingTargetSentences
     ),
-    userMessage: buildAddSentenceRoundUserMessage(body.themeName, body.englishPrompt),
+    userMessage: buildAddSentenceRoundUserMessage(
+      body.themeName,
+      body.language,
+      body.englishPrompt
+    ),
     schemaName: "add_sentence_round",
     schema: buildSentenceThemeSchema(1),
     validate: (parsed) => {
@@ -452,9 +489,9 @@ function buildAddSentenceRoundSpec(
         englishPrompt: body.englishPrompt,
         freeWordPositions: [],
       };
-      const existingRounds = body.existingSpanishSentences.map((sentence) => ({
+      const existingRounds = body.existingTargetSentences.map((sentence) => ({
         englishPrompt: "(existing)",
-        spanishSentence: sentence,
+        targetSentence: sentence,
         distractors: ["x", "y", "z"],
       }));
 
@@ -487,13 +524,14 @@ function buildGenerateMoreSpec(
       body.themeName,
       body.count,
       body.existingWords,
-      body.wordType
+      body.wordType,
+      body.language
     ),
-    userMessage: buildGenerateMoreWordsUserMessage(body.themeName, body.count, body.wordType),
+    userMessage: buildGenerateMoreWordsUserMessage(body.themeName, body.count, body.wordType, body.language),
     schemaName: "more_words",
     schema: createGenerateMoreWordsSchema(body.count),
     validate: (parsed) => [
-      ...validateGeneratedTheme(parsed.words, body.wordType),
+      ...validateGeneratedTheme(parsed.words, body.wordType, body.language),
       ...validateGeneratedWordsAgainstExisting(
         parsed.words.map((word) => word.word),
         body.existingWords,
@@ -506,6 +544,74 @@ function buildGenerateMoreSpec(
   };
 }
 
+function buildAddLanguageWordsSpec(
+  body: Extract<GenerateRequest, { type: "add-language-words" }>
+): GenerationSpec<{ words: ThemeWordInput[] }> {
+  return {
+    systemPrompt: buildAddLanguageWordsPrompt(
+      body.themeName,
+      body.references,
+      body.wordType,
+      body.language
+    ),
+    userMessage: buildAddLanguageWordsUserMessage(
+      body.themeName,
+      body.references.length,
+      body.language
+    ),
+    schemaName: "language_words",
+    schema: buildThemeSchema(body.references.length),
+    validate: (parsed) => [
+      ...validateItemsMatchReferences(
+        parsed.words.map((word) => word.word),
+        body.references.map((reference) => reference.english),
+        "Word"
+      ),
+      ...validateGeneratedTheme(parsed.words, body.wordType, body.language),
+    ],
+    toResponseData: (parsed) =>
+      parsed.words.map((word, index) => ({ ...word, word: body.references[index].english })),
+    retryInstruction:
+      "The previous result is invalid. Regenerate all words and fix these issues:",
+  };
+}
+
+function buildAddLanguageSentenceRoundsSpec(
+  body: Extract<GenerateRequest, { type: "add-language-sentence-rounds" }>
+): GenerationSpec<{ rounds: SentenceRoundInput[] }> {
+  return {
+    systemPrompt: buildAddLanguageSentenceRoundsPrompt(
+      body.themeName,
+      body.references,
+      body.language
+    ),
+    userMessage: buildAddLanguageSentenceRoundsUserMessage(
+      body.themeName,
+      body.references.length,
+      body.language
+    ),
+    schemaName: "language_sentence_rounds",
+    schema: buildSentenceThemeSchema(body.references.length),
+    validate: (parsed) => [
+      ...validateItemsMatchReferences(
+        parsed.rounds.map((round) => round.englishPrompt),
+        body.references.map((reference) => reference.english),
+        "Sentence"
+      ),
+      ...collectSentenceRoundIssues(parsed.rounds, { requireWordMeanings: true }).map(
+        formatSentenceRoundIssue
+      ),
+    ],
+    toResponseData: (parsed) =>
+      parsed.rounds.map((round, index) => ({
+        ...round,
+        englishPrompt: body.references[index].english,
+      })),
+    retryInstruction:
+      "The previous result is invalid. Regenerate all sentence rounds and fix these issues:",
+  };
+}
+
 const GENERATION_CREDIT_COSTS: Record<GenerateRequest["type"], number> = {
   theme: LLM_WORD_THEME_CREDITS,
   "sentence-theme": LLM_SENTENCE_THEME_CREDITS,
@@ -515,6 +621,8 @@ const GENERATION_CREDIT_COSTS: Record<GenerateRequest["type"], number> = {
   field: LLM_FIELD_REGEN_CREDITS,
   "regenerate-for-word": LLM_SINGLE_WORD_REGEN_CREDITS,
   "add-word": LLM_ADD_WORD_CREDITS,
+  "add-language-words": LLM_ADD_LANGUAGE_WORDS_CREDITS,
+  "add-language-sentence-rounds": LLM_ADD_LANGUAGE_SENTENCES_CREDITS,
 };
 
 export function getGenerateRequestCreditCost(body: GenerateRequest): number {
@@ -522,9 +630,22 @@ export function getGenerateRequestCreditCost(body: GenerateRequest): number {
 }
 
 type SentenceGenerateRequest = Extract<GenerateRequest, {
-  type: "sentence-theme" | "generate-more-sentence-rounds" | "add-sentence-round"
+  type:
+    | "sentence-theme"
+    | "generate-more-sentence-rounds"
+    | "add-sentence-round"
+    | "add-language-sentence-rounds"
 }>;
 type WordGenerateRequest = Exclude<GenerateRequest, SentenceGenerateRequest>;
+
+function isSentenceGenerateRequest(body: GenerateRequest): body is SentenceGenerateRequest {
+  return (
+    body.type === "sentence-theme" ||
+    body.type === "generate-more-sentence-rounds" ||
+    body.type === "add-sentence-round" ||
+    body.type === "add-language-sentence-rounds"
+  );
+}
 
 function generateSentenceRequest(
   body: SentenceGenerateRequest, openai: OpenAIClient,
@@ -543,10 +664,20 @@ function generateSentenceRequest(
     );
   }
 
+  if (body.type === "add-language-sentence-rounds") {
+    return generateAndRespond(
+      openai,
+      convexClient,
+      creditCost,
+      buildAddLanguageSentenceRoundsSpec(body)
+    );
+  }
+
   const systemPrompt = buildAddSentenceRoundPrompt(
     body.themeName,
+    body.language,
     body.englishPrompt,
-    body.existingSpanishSentences
+    body.existingTargetSentences
   );
   const duplicateEnglishIssues = validateEnglishPromptAgainstExisting(
     body.englishPrompt,
@@ -575,6 +706,10 @@ function generateWordRequest(
     return generateAndRespond(openai, convexClient, creditCost, buildFieldSpec(body));
   }
 
+  if (body.type === "add-language-words") {
+    return generateAndRespond(openai, convexClient, creditCost, buildAddLanguageWordsSpec(body));
+  }
+
   if (body.type === "regenerate-for-word") {
     return generateAndRespond(openai, convexClient, creditCost, buildRegenerateForWordSpec(body));
   }
@@ -585,7 +720,8 @@ function generateWordRequest(
       body.themeName,
       body.newWord,
       body.existingWords,
-      body.wordType
+      body.wordType,
+      body.language
     );
     const duplicateWordIssues = validateGeneratedWordsAgainstExisting(
       [body.newWord],
@@ -620,7 +756,7 @@ export async function handleGenerateRequest(body: GenerateRequest) {
 
   const openai = createOpenAIClient();
 
-  if (body.type === "sentence-theme" || body.type === "generate-more-sentence-rounds" || body.type === "add-sentence-round") {
+  if (isSentenceGenerateRequest(body)) {
     return generateSentenceRequest(body, openai, convexClient, creditCost);
   }
   return generateWordRequest(body, openai, convexClient, creditCost);

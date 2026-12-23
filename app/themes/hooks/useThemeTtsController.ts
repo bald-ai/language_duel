@@ -5,6 +5,8 @@ import {
 } from "react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "@/convex/_generated/api";
+import type { LearningLanguage } from "@/lib/languages";
+import { projectThemeWords, toEditedRows, type EditedRow } from "@/lib/themes/languageVersions";
 import type { WordEntry } from "@/lib/types";
 import type { ThemeDetailTheme } from "../components/ThemeDetail";
 import { useTTS } from "@/hooks/useTTS";
@@ -16,7 +18,8 @@ type UseThemeTtsControllerParams = {
   selectedTheme: ThemeDetailTheme | null;
   selectedThemeState: SelectedThemeState;
   setSelectedThemeState: Dispatch<SetStateAction<SelectedThemeState>>;
-  setLocalWords: Dispatch<SetStateAction<WordEntry[]>>;
+  language: LearningLanguage;
+  setLocalWords: Dispatch<SetStateAction<EditedRow<WordEntry>[]>>;
   hasUnsavedThemeChanges: boolean;
 };
 
@@ -24,6 +27,7 @@ export function useThemeTtsController(params: UseThemeTtsControllerParams) {
   const { playTTS, playingWordKey } = useTTS();
   const { isGeneratingTTS, generate: handleGenerateThemeTTS } = useThemeTtsGeneration({
     themeId: params.selectedThemeState?.kind === "saved" ? params.selectedThemeState.theme._id : null,
+    language: params.language,
     canGenerate: Boolean(params.selectedTheme && params.selectedThemeState && params.selectedTheme.canEdit !== false),
     hasUnsavedChanges: params.hasUnsavedThemeChanges,
     itemLabel: "words",
@@ -65,7 +69,7 @@ function applyRefreshedTheme(
   if (refreshedTheme.contentType !== "word") throw new Error("Word editor refresh requires a word theme");
   params.setSelectedThemeState((prev) => {
     if (!prev || prev.kind !== "saved") return prev;
-    return { kind: "saved", theme: { ...prev.theme, ...refreshedTheme } };
+    return { ...prev, theme: { ...prev.theme, ...refreshedTheme } };
   });
-  params.setLocalWords([...refreshedTheme.words]);
+  params.setLocalWords(toEditedRows(projectThemeWords(refreshedTheme.words, params.language)));
 }

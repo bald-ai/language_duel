@@ -3,6 +3,8 @@ import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { WordEntry } from "@/lib/types";
+import type { LearningLanguage } from "@/lib/languages";
+import type { EditedRow } from "@/lib/themes/languageVersions";
 import type { WordType } from "@/lib/themes/wordTypes";
 import { getErrorMessage } from "@/lib/errors";
 
@@ -12,6 +14,25 @@ interface ThemeActionsState {
   isDeleting: boolean;
   isDuplicating: boolean;
   error: string | null;
+}
+
+export interface NewWordTheme {
+  name: string;
+  description: string;
+  language: LearningLanguage;
+  words: WordEntry[];
+  wordType: WordType;
+  saveRequestId?: string;
+  visibility?: "private" | "shared";
+  friendsCanEdit?: boolean;
+}
+
+export interface WordThemeChanges {
+  name: string;
+  language: LearningLanguage;
+  words: EditedRow<WordEntry>[];
+  /** Set once the player has said what happens to the other languages. */
+  keepOtherLanguagesOnRename?: boolean;
 }
 
 interface ActionResult {
@@ -40,20 +61,12 @@ export function useThemeActions() {
   const updateInFlightRef = useRef(false);
 
   const create = useCallback(
-    async (
-      name: string,
-      description: string,
-      words: WordEntry[],
-      wordType: WordType,
-      saveRequestId?: string,
-      visibility?: "private" | "shared",
-      friendsCanEdit?: boolean
-    ): Promise<ActionResult> => {
+    async (theme: NewWordTheme): Promise<ActionResult> => {
       if (createInFlightRef.current) return { ok: false, error: "Already creating" };
       createInFlightRef.current = true;
       setState((prev) => ({ ...prev, isCreating: true, error: null }));
       try {
-        const themeId = await createTheme({ name, description, contentType: "word", words, wordType, saveRequestId, visibility, friendsCanEdit });
+        const themeId = await createTheme({ ...theme, contentType: "word" });
         setState((prev) => ({ ...prev, isCreating: false }));
         return { ok: true, themeId };
       } catch (e) {
@@ -68,16 +81,12 @@ export function useThemeActions() {
   );
 
   const update = useCallback(
-    async (
-      themeId: Id<"themes">,
-      name: string,
-      words: WordEntry[]
-    ): Promise<ActionResult> => {
+    async (themeId: Id<"themes">, changes: WordThemeChanges): Promise<ActionResult> => {
       if (updateInFlightRef.current) return { ok: false, error: "Already saving" };
       updateInFlightRef.current = true;
       setState((prev) => ({ ...prev, isUpdating: true, error: null }));
       try {
-        await updateTheme({ themeId, name, words });
+        await updateTheme({ themeId, ...changes });
         setState((prev) => ({ ...prev, isUpdating: false }));
         return { ok: true };
       } catch (e) {

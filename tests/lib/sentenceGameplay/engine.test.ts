@@ -11,13 +11,13 @@ describe("buildSentenceQuestionSnapshot", () => {
   it("produces a tile pool containing every correct word and every distractor", () => {
     const snapshot = buildSentenceQuestionSnapshot({
       englishPrompt: "I want coffee",
-      spanishSentence: "Quiero cafe.",
+      targetSentence: "Quiero cafe.",
       distractors: ["Tengo", "agua", "pan"],
       questionIndex: 0,
     });
     expect(snapshot.kind).toBe("sentence");
     expect(snapshot.englishPrompt).toBe("I want coffee");
-    expect(snapshot.spanishSentence).toBe("Quiero cafe.");
+    expect(snapshot.targetSentence).toBe("Quiero cafe.");
     // 2 correct + 3 distractors = 5 tiles, identical-text tiles allowed
     expect(snapshot.tilePool).toHaveLength(5);
     expect(snapshot.tileMeanings).toHaveLength(5);
@@ -27,13 +27,13 @@ describe("buildSentenceQuestionSnapshot", () => {
   it("is deterministic for the same sentence + questionIndex seed", () => {
     const a = buildSentenceQuestionSnapshot({
       englishPrompt: "x",
-      spanishSentence: "uno dos tres",
+      targetSentence: "uno dos tres",
       distractors: ["a", "b", "c"],
       questionIndex: 3,
     });
     const b = buildSentenceQuestionSnapshot({
       englishPrompt: "x",
-      spanishSentence: "uno dos tres",
+      targetSentence: "uno dos tres",
       distractors: ["a", "b", "c"],
       questionIndex: 3,
     });
@@ -43,7 +43,7 @@ describe("buildSentenceQuestionSnapshot", () => {
   it("attaches free-word meanings to the matching shuffled correct tiles only", () => {
     const snapshot = buildSentenceQuestionSnapshot({
       englishPrompt: "I want coffee",
-      spanishSentence: "Quiero cafe.",
+      targetSentence: "Quiero cafe.",
       wordMeanings: ["I want", "coffee"],
       freeWordPositions: [1],
       distractors: ["Tengo", "agua", "pan"],
@@ -62,7 +62,7 @@ describe("buildSentenceQuestionSnapshot", () => {
   it("does not expose placeholder free-word meanings as tile hints", () => {
     const snapshot = buildSentenceQuestionSnapshot({
       englishPrompt: "I want coffee",
-      spanishSentence: "Quiero cafe.",
+      targetSentence: "Quiero cafe.",
       wordMeanings: ["I want", SENTENCE_WORD_MEANING_PLACEHOLDER],
       freeWordPositions: [1],
       distractors: ["Tengo", "agua", "pan"],
@@ -79,7 +79,7 @@ describe("buildSentenceQuestionSnapshot distractorCount (sentence difficulty)", 
   // 2 correct tokens ("Quiero", "cafe.") + 3 stored decoys.
   const baseArgs = {
     englishPrompt: "I want coffee",
-    spanishSentence: "Quiero cafe.",
+    targetSentence: "Quiero cafe.",
     distractors: ["Tengo", "agua", "pan"],
     questionIndex: 0,
   };

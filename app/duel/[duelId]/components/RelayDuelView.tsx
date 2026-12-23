@@ -13,19 +13,22 @@ import { useMutation } from "convex/react";
 import { toast } from "sonner";
 import { api } from "@/convex/_generated/api";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
-import { Scoreboard } from "@/app/game/components/duel/Scoreboard";
+import { Scoreboard, getScoreboardLanguages } from "@/app/game/components/duel/Scoreboard";
 import { FinalResultsPanel } from "@/app/game/components/duel/FinalResultsPanel";
 import { formatVisibleUser } from "@/lib/userDisplay";
 import { getErrorMessage } from "@/lib/errors";
 import type { DuelPlayerSummary } from "../hooks/useDuelSessionViewModel";
-import type { RelaySafeDuel } from "../hooks/relaySessionTypes";
+import type { ViewerSafeDuel } from "@/convex/helpers/viewerSafeDuel";
 
+import { LanguageComparison } from "@/app/game/components/duel/LanguageComparison";
+import { getRelayHandOffLabel } from "../hooks/relaySessionTypes";
+import { RelayOtherLanguageLine } from "./RelayOtherLanguageLine";
 import { RelaySentenceAnswer } from "./RelaySentenceAnswer";
 import { buildRelayStyles } from "./relayStyles";
 import { RelayAnswerArea } from "./RelayAnswerArea";
 
 interface RelayDuelViewProps {
-  duel: RelaySafeDuel;
+  duel: ViewerSafeDuel;
   viewerRole: "challenger" | "opponent";
   challenger: DuelPlayerSummary | null;
   opponent: DuelPlayerSummary | null;
@@ -110,6 +113,7 @@ export function RelayDuelView({
             theirName={theirName}
             myScore={myScore}
             theirScore={theirScore}
+            languages={getScoreboardLanguages(duel)}
           />
           {!finished && (
             <button
@@ -132,6 +136,7 @@ export function RelayDuelView({
               theirScore={theirScore}
               onBackToHome={() => router.push("/")}
               dataTestIdBack="relay-back-home"
+              comparison={<LanguageComparison duel={duel} theirName={theirName} />}
             />
           ) : (
             <RelayActiveRound
@@ -155,15 +160,13 @@ function RelayWordHeader({
   prompt,
   index,
   total,
-  amAnswerer,
-  theirName,
+  handOffLabel,
   colors,
 }: {
   prompt: string;
   index: number;
   total: number;
-  amAnswerer: boolean;
-  theirName: string;
+  handOffLabel: string;
   colors: Colors;
 }) {
   return (
@@ -175,7 +178,7 @@ function RelayWordHeader({
         className="text-xs uppercase tracking-[0.25em] mb-2"
         style={{ color: colors.text.muted }}
       >
-        {amAnswerer ? `from ${theirName}` : `to ${theirName}`}
+        {handOffLabel}
       </div>
       <div className="text-2xl md:text-3xl font-bold">{prompt}</div>
     </div>
@@ -186,7 +189,7 @@ interface RelayPickListProps {
   remaining: number[];
   promptAt: (position: number) => string;
   isSentenceAt: (position: number) => boolean;
-  theirName: string;
+  handOffLabel: string;
   budget: number;
   onPick: (position: number, hardUpgrade: boolean) => void;
   colors: Colors;
@@ -200,7 +203,7 @@ function RelayPickList({
   remaining,
   promptAt,
   isSentenceAt,
-  theirName,
+  handOffLabel,
   budget,
   onPick,
   colors,
@@ -218,7 +221,7 @@ function RelayPickList({
     <div className="w-full max-w-md">
       <div className="flex items-center justify-between mb-3">
         <div className="text-sm" style={{ color: colors.text.muted }}>
-          Hand the next round to {theirName} · {remaining.length} left
+          Hand the next round {handOffLabel} · {remaining.length} left
         </div>
         <span
           className="rounded-full px-3 py-1 text-xs font-bold"
@@ -300,7 +303,7 @@ type RelayActiveRoundProps = Pick<RelayDuelViewProps, "duel" | "viewerRole"> & {
   onAdvance: () => void;
   onTimeout: () => void;
 };
-function getRelayItemLookup(duel: RelaySafeDuel) {
+function getRelayItemLookup(duel: ViewerSafeDuel) {
   // Each position renders its own answer surface based on its kind: word → MC
   // grid, sentence → tile board. The prompt is the word itself or the sentence's
   // English prompt.
@@ -358,14 +361,14 @@ function RelayPickingRound({
       remaining={remaining}
       promptAt={promptAt}
       isSentenceAt={isSentenceAt}
-      theirName={theirName}
+      handOffLabel={getRelayHandOffLabel(duel, false, theirName)}
       budget={budget}
       onPick={onPick}
       colors={colors}
     />
   );
 }
-function getAssignedRelayItem(duel: RelaySafeDuel) {
+function getAssignedRelayItem(duel: ViewerSafeDuel) {
   const { promptAt, themeAt } = getRelayItemLookup(duel);
   if (duel.relayAssignedIndex === undefined)
     return { prompt: "", themeName: "" };
@@ -421,8 +424,7 @@ function RelayAssignedRound({
         prompt={prompt}
         index={resolvedCount + 1}
         total={total}
-        amAnswerer={amAnswerer}
-        theirName={theirName}
+        handOffLabel={getRelayHandOffLabel(duel, amAnswerer, theirName)}
         colors={colors}
       />
       <RelayAnswerArea
@@ -434,6 +436,9 @@ function RelayAssignedRound({
         startedAt={duel.relayAnswerStartedAt}
         onTimeout={onTimeout}
         lastResult={duel.relayLastResult ?? null}
+        otherLanguage={
+          <RelayOtherLanguageLine duel={duel} amAnswerer={amAnswerer} theirName={theirName} />
+        }
         theirName={theirName}
         isLastItem={resolvedCount + 1 >= total}
         onAnswer={onAnswer}

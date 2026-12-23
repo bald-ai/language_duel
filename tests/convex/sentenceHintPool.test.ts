@@ -59,7 +59,7 @@ function duelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
       {
         kind: "sentence" as const,
         englishPrompt: "the cat the dog",
-        spanishSentence: "el gato el perro",
+        targetSentence: "el gato el perro",
         wordMeanings: ["the", "cat", "the", "dog"],
         freeWordPositions: [],
         distractors: ["raton"],
@@ -77,7 +77,7 @@ function duelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
       {
         kind: "sentence" as const,
         englishPrompt: "the cat the dog",
-        spanishSentence: "el gato el perro",
+        targetSentence: "el gato el perro",
         tilePool: ["el", "gato", "el", "perro", "raton"],
         tileMeanings: [null, null, null, null, null],
       },

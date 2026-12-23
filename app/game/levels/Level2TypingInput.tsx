@@ -1,7 +1,12 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { normalizeForComparison, stripIrr } from "@/lib/stringUtils";
+import {
+  formatRevealedAnswer,
+  isAnswerLetter,
+  matchesTypedAnswer,
+  stripAnswerMarker,
+} from "@/lib/stringUtils";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { LevelActions } from "./components/LevelActions";
 import type { Level2TypingProps } from "./types";
@@ -20,18 +25,14 @@ export function Level2TypingInput({
   const [inputValue, setInputValue] = useState("");
   const [submitted, setSubmitted] = useState(false);
 
-  const cleanAnswer = useMemo(() => stripIrr(answer), [answer]);
-  const normalizedCleanAnswer = useMemo(
-    () => normalizeForComparison(cleanAnswer),
-    [cleanAnswer]
-  );
+  const cleanAnswer = useMemo(() => stripAnswerMarker(answer), [answer]);
 
   const handleSubmit = () => {
     const trimmedInput = inputValue.trim();
     if (!trimmedInput) return;
 
     setSubmitted(true);
-    if (normalizeForComparison(trimmedInput) === normalizedCleanAnswer) {
+    if (matchesTypedAnswer(trimmedInput, cleanAnswer)) {
       onCorrect(trimmedInput);
     } else {
       onWrong(trimmedInput);
@@ -47,8 +48,8 @@ export function Level2TypingInput({
   const renderDashes = () => {
     return words.map((word, wordIdx) => (
       <span key={wordIdx} className="inline-flex gap-1">
-        {word.split("").map((_, charIdx) => (
-          <span key={charIdx} style={dashStyle}>_</span>
+        {word.split("").map((char, charIdx) => (
+          <span key={charIdx} style={dashStyle}>{isAnswerLetter(char) ? "_" : char}</span>
         ))}
         {wordIdx < words.length - 1 && (
           <span className="mx-3" style={dotStyle}>•</span>
@@ -100,9 +101,9 @@ export function Level2TypingInput({
           confirmTestId="submit"
         />
       )}
-      {submitted && normalizeForComparison(inputValue.trim()) !== normalizedCleanAnswer && (
+      {submitted && !matchesTypedAnswer(inputValue, cleanAnswer) && (
         <div style={{ color: colors.status.danger.light }}>
-          Wrong! The answer was: <span className="font-bold">{cleanAnswer}</span>
+          Wrong! The answer was: <span className="font-bold">{formatRevealedAnswer(answer)}</span>
         </div>
       )}
     </div>

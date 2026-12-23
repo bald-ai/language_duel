@@ -7,7 +7,6 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { ConvexError, v } from "convex/values";
 import { getDuelParticipant } from "./helpers/auth";
-import { getSessionItems } from "./helpers/sessionItems";
 import { completeBigBoss, completeMiniBoss } from "./weeklyGoals/bossWorkflows";
 import { completeRepetitionDuel } from "./weeklyGoalRepetitions";
 import {
@@ -68,8 +67,7 @@ async function scheduleLifecycleCompletions(
 async function advanceDuelIfBothAnswered(
   ctx: MutationCtx,
   duelId: Id<"duels">,
-  duel: Doc<"duels">,
-  itemCount: number
+  duel: Doc<"duels">
 ): Promise<DuelLifecycleIntent> {
   if (!haveBothPlayersAnswered(duel)) {
     return noLifecycleIntent;
@@ -77,7 +75,7 @@ async function advanceDuelIfBothAnswered(
 
   const nextItemIndex = duel.currentItemIndex + 1;
 
-  if (nextItemIndex >= itemCount) {
+  if (nextItemIndex >= duel.itemOrder.length) {
     const bossWasDefeated = shouldCompleteWeeklyGoalBoss(duel);
 
     await ctx.db.patch(duelId, buildFinalCompletionPatch(duel, nextItemIndex));
@@ -109,8 +107,7 @@ async function finalizeAfterAnswer(
     return noLifecycleIntent;
   }
   if (updatedDuel.status === "active") {
-    const itemCount = getSessionItems(updatedDuel).length;
-    return await advanceDuelIfBothAnswered(ctx, duelId, updatedDuel, itemCount);
+    return await advanceDuelIfBothAnswered(ctx, duelId, updatedDuel);
   }
   if (updatedDuel.status === "completed") {
     return {
@@ -176,7 +173,7 @@ export const timeoutAnswer = mutation({
     // rounds handle their own timeout via `answerSentenceRound` with
     // `completed: false` — guard so a stale tab can't apply word HP rules to a
     // sentence position.
-    requireWordDuelQuestion(duel, questionIndex);
+    requireWordDuelQuestion(duel, playerRole, questionIndex);
 
     const timeoutPatch = buildTimeoutPatch({ duel, playerRole, isChallenger });
     if (Object.keys(timeoutPatch).length > 0) {
@@ -322,7 +319,7 @@ export const answerSentenceRound = mutation({
       "Stale submission: question has changed"
     );
 
-    const question = getDuelQuestionOrThrow(duel, questionIndex);
+    const question = getDuelQuestionOrThrow(duel, playerRole, questionIndex);
     if (question.kind !== "sentence") {
       throw new ConvexError({
         code: "WRONG_QUESTION_KIND",

@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { generateMoreWords, type WordType } from "@/lib/themes/api";
+import type { LearningLanguage } from "@/lib/languages";
 import type { WordEntry } from "@/lib/types";
 import { normalizePlainErrorMessage } from "@/lib/userFacingErrors";
 import { GENERATE_MORE_PICK_AND_PRUNE_WORD_COUNT } from "../constants";
@@ -30,6 +31,7 @@ export function useGenerateMore() {
     async (
       themeName: string,
       wordType: WordType,
+      language: LearningLanguage,
       existingWords: string[]
     ): Promise<WordEntry[] | null> => {
       setState((prev) => ({
@@ -40,6 +42,7 @@ export function useGenerateMore() {
 
       try {
         const result = await generateMoreWords({
+          language,
           themeName,
           wordType,
           count: GENERATE_MORE_PICK_AND_PRUNE_WORD_COUNT,

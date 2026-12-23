@@ -2,7 +2,9 @@
 
 import { memo } from "react";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
+import { LanguageBadge } from "@/app/components/LanguageBadge";
 import { formatScore } from "@/lib/displayFormat";
+import type { LearningLanguage } from "@/lib/languages";
 
 interface ScoreboardProps {
   myName: string;
@@ -10,6 +12,23 @@ interface ScoreboardProps {
   myScore: number;
   theirScore: number;
   livesRemaining?: number;
+  /** Set when the players learn different languages, to badge each name. */
+  languages?: ScoreboardLanguages | null;
+}
+
+export interface ScoreboardLanguages {
+  mine: LearningLanguage;
+  theirs: LearningLanguage;
+}
+
+/** Name badges are only useful when there is a difference to show. */
+export function getScoreboardLanguages(duel: {
+  viewerLanguage: LearningLanguage;
+  partnerLanguage: LearningLanguage;
+}): ScoreboardLanguages | null {
+  return duel.viewerLanguage === duel.partnerLanguage
+    ? null
+    : { mine: duel.viewerLanguage, theirs: duel.partnerLanguage };
 }
 
 /**
@@ -18,7 +37,7 @@ interface ScoreboardProps {
  * - Mobile: compact padding and smaller text
  * - Tablet/Desktop (sm+/md+): larger padding, text, and minimum width
  */
-export const Scoreboard = memo(function Scoreboard({ myName, theirName, myScore, theirScore, livesRemaining }: ScoreboardProps) {
+export const Scoreboard = memo(function Scoreboard({ myName, theirName, myScore, theirScore, livesRemaining, languages }: ScoreboardProps) {
   const colors = useAppearanceColors();
 
   const cardStyle = {
@@ -40,6 +59,7 @@ export const Scoreboard = memo(function Scoreboard({ myName, theirName, myScore,
         <span className="font-medium text-xs sm:text-sm truncate max-w-[80px] sm:max-w-none" style={{ color: myColor }}>
           You ({myName?.split(" ")[0] || "You"})
         </span>
+        {languages && <LanguageBadge language={languages.mine} />}
         <span className="text-lg sm:text-xl md:text-2xl font-bold tabular-nums" style={{ color: myColor }}>
           {formatScore(myScore)}
         </span>
@@ -48,6 +68,7 @@ export const Scoreboard = memo(function Scoreboard({ myName, theirName, myScore,
         <span className="font-medium text-xs sm:text-sm truncate max-w-[80px] sm:max-w-none" style={{ color: theirColor }}>
           {theirName?.split(" ")[0] || "Opponent"}
         </span>
+        {languages && <LanguageBadge language={languages.theirs} />}
         <span className="text-lg sm:text-xl md:text-2xl font-bold tabular-nums" style={{ color: theirColor }}>
           {formatScore(theirScore)}
         </span>

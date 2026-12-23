@@ -1,5 +1,7 @@
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
+import { getReadyLanguages } from "@/lib/themes/languageVersions";
+import { getThemeItemCount } from "@/lib/themes/themeContent";
 
 export function useChallengeData(shouldLoad: boolean) {
   const queryArgs = shouldLoad ? {} : "skip";
@@ -18,6 +20,7 @@ export function useChallengeData(shouldLoad: boolean) {
             name: currentUser.name,
             nickname: currentUser.nickname,
             discriminator: currentUser.discriminator,
+            learningLanguage: currentUser.learningLanguage,
           };
 
   return {
@@ -27,15 +30,16 @@ export function useChallengeData(shouldLoad: boolean) {
       imageUrl: friend.imageUrl,
       nickname: friend.nickname,
       discriminator: friend.discriminator,
+      learningLanguage: friend.learningLanguage,
     })),
-    themes: themes?.map((theme) => ({
+    // Which themes can be picked depends on the viewer's language, so the list
+    // counts as loading until the viewer is known.
+    themes: currentUser === undefined ? undefined : themes?.map((theme) => ({
       _id: theme._id,
       name: theme.name,
       contentType: theme.contentType,
-      itemCount:
-        theme.contentType === "sentence"
-          ? (theme.sentenceRounds.length)
-          : (theme.words.length),
+      itemCount: getThemeItemCount(theme),
+      readyLanguages: getReadyLanguages(theme),
     })),
     pendingChallenges,
     viewer,

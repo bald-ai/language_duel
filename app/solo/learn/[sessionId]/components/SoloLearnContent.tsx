@@ -9,7 +9,9 @@ import { DEFAULT_HINT_STATE, type useSoloLearnState } from "../hooks/useSoloLear
 import type { useSoloLearnTimer } from "../hooks/useSoloLearnTimer";
 import type { useSoloSessionSource } from "@/app/solo/hooks/useSoloSessionSource";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
+import { LanguageBadge } from "@/app/components/LanguageBadge";
 import type { ThemeColors } from "@/lib/appearance";
+import type { LearningLanguage } from "@/lib/languages";
 import { actionButtonClassName, getCtaActionStyle } from "@/app/components/modals/modalButtonStyles";
 import { SoloPageShell } from "@/app/solo/components/SoloPageShell";
 import { SoloExitButton } from "@/app/solo/components/SoloExitButton";
@@ -64,7 +66,7 @@ export function SoloLearnContent({ source, study, timer, sessionSourceKey, playi
   const colors = useAppearanceColors();
   const ctaActionStyle = getCtaActionStyle(colors);
   const listCardStyle = getListCardStyle(colors);
-  const { sessionItems, themeSummary } = source;
+  const { language, sessionItems, themeSummary } = source;
   const {
     hintStates, isConfidenceLegendDismissed, dismissConfidenceLegend, getConfidence,
     setConfidence, revealLetter, revealFullWord, revealAllPositions, resetWord,
@@ -88,7 +90,7 @@ export function SoloLearnContent({ source, study, timer, sessionSourceKey, playi
           }
         />
 
-        <SoloStudyControls themeSummary={themeSummary} hasRevealableItems={sessionItems.length > 0} study={study} timer={timer} />
+        <SoloStudyControls language={language} themeSummary={themeSummary} hasRevealableItems={sessionItems.length > 0} study={study} timer={timer} />
 
         <section
           className="relative z-10 w-full flex-1 min-h-0 rounded-3xl border-2 p-4 pt-6 mb-4 overflow-y-auto backdrop-blur-sm animate-slide-up delay-300"
@@ -176,7 +178,7 @@ export function SoloLearnContent({ source, study, timer, sessionSourceKey, playi
                       onPlayTTS={() =>
                         playWordTTS(
                           originalIndex,
-                          item.spanishSentence,
+                          item.targetSentence,
                           item.ttsStorageId,
                           String(item.themeId)
                         )
@@ -205,7 +207,8 @@ export function SoloLearnContent({ source, study, timer, sessionSourceKey, playi
   );
 }
 
-function SoloStudyControls({ themeSummary, hasRevealableItems, study, timer }: {
+function SoloStudyControls({ language, themeSummary, hasRevealableItems, study, timer }: {
+  language: LearningLanguage;
   themeSummary: string;
   hasRevealableItems: boolean;
   study: SoloLearnContentProps["study"];
@@ -226,6 +229,7 @@ function SoloStudyControls({ themeSummary, hasRevealableItems, study, timer }: {
         Study Session
       </div>
       <div className="mt-1 text-lg font-semibold" style={{ color: colors.text.DEFAULT }}>
+        <span className="mr-2 inline-flex align-middle"><LanguageBadge language={language} /></span>
         {themeSummary}
       </div>
       {shouldShowSoloLearnTimer(timeRemaining) && (

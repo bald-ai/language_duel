@@ -111,7 +111,7 @@ export function PickAndPruneSentenceReview({
                 dataTestId={`theme-sentence-pick-prune-active-row-${index}`}
                 number={entry.originalIndex + 1}
                 english={entry.round.englishPrompt}
-                spanish={entry.round.spanishSentence}
+                targetSentence={entry.round.targetSentence}
                 variant="active"
                 actionLabel="Remove"
                 actionTestId={`theme-sentence-pick-prune-remove-${entry.id}`}
@@ -152,7 +152,7 @@ export function PickAndPruneSentenceReview({
                   dataTestId={`theme-sentence-pick-prune-removed-row-${index}`}
                   number={entry.originalIndex + 1}
                   english={entry.round.englishPrompt}
-                  spanish={entry.round.spanishSentence}
+                  targetSentence={entry.round.targetSentence}
                   variant="removed"
                   actionLabel="Restore"
                   actionTestId={`theme-sentence-pick-prune-restore-${entry.id}`}
@@ -199,7 +199,7 @@ function SentenceRow({
   dataTestId,
   number,
   english,
-  spanish,
+  targetSentence,
   variant,
   actionLabel,
   actionTestId,
@@ -209,7 +209,7 @@ function SentenceRow({
   dataTestId: string;
   number: number;
   english: string;
-  spanish: string;
+  targetSentence: string;
   variant: "active" | "removed";
   actionLabel: string;
   actionTestId: string;
@@ -242,7 +242,7 @@ function SentenceRow({
           {english}
         </p>
         <p className="truncate text-sm italic" style={{ color: colors.text.muted }}>
-          {spanish}
+          {targetSentence}
         </p>
       </div>
       <button

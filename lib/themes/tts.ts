@@ -5,9 +5,9 @@
  * row. They differ only in:
  *   - which field is the stable identity used to match a row across an edit
  *     (words are unique by `word`; sentence rounds are unique by
- *     `spanishSentence` — English prompts may repeat), and
+ *     `targetSentence` — English prompts may repeat), and
  *   - which fields invalidate the audio when they change (word/answer for words,
- *     englishPrompt/spanishSentence for sentences; the rest — wrong answers /
+ *     englishPrompt/targetSentence for sentences; the rest — wrong answers /
  *     distractors — keep the audio).
  *
  * A `ThemeTtsShape` captures those two differences so the engine below stays
@@ -27,7 +27,7 @@ export interface ThemeWordWithTts extends ThemeTtsRow {
 
 export interface SentenceRoundWithTts extends ThemeTtsRow {
   englishPrompt: string;
-  spanishSentence: string;
+  targetSentence: string;
   wordMeanings?: string[];
   freeWordPositions?: number[];
   distractors: string[];
@@ -51,14 +51,14 @@ export const WORD_TTS_SHAPE: ThemeTtsShape<ThemeWordWithTts> = {
   voicedText: (word) => word.answer,
 };
 
-// Sentence themes only enforce uniqueness on `spanishSentence` (English prompts
-// may repeat), so the canonical Spanish sentence is the row identity and the
-// voiced text. English + Spanish both invalidate audio (word-parity decision).
+// Sentence themes only enforce uniqueness on `targetSentence` (English prompts
+// may repeat), so the canonical target sentence is the row identity and the
+// voiced text. English + target sentence both invalidate audio (word-parity decision).
 export const SENTENCE_TTS_SHAPE: ThemeTtsShape<SentenceRoundWithTts> = {
-  identity: (round) => round.spanishSentence,
+  identity: (round) => round.targetSentence,
   invalidationSignature: (round) =>
-    JSON.stringify([round.englishPrompt, round.spanishSentence]),
-  voicedText: (round) => round.spanishSentence,
+    JSON.stringify([round.englishPrompt, round.targetSentence]),
+  voicedText: (round) => round.targetSentence,
 };
 
 function withoutTtsStorageId<TRow extends ThemeTtsRow>(row: TRow): TRow {

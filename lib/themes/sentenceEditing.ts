@@ -9,7 +9,7 @@ function roundArraysEqual(left: SentenceRoundInput, right: SentenceRoundInput): 
 
 function roundsEqual(left: SentenceRoundInput, right: SentenceRoundInput): boolean {
   if (!left || !right) return false;
-  if (left.englishPrompt !== right.englishPrompt || left.spanishSentence !== right.spanishSentence) return false;
+  if (left.englishPrompt !== right.englishPrompt || left.targetSentence !== right.targetSentence) return false;
   if ((left.ttsStorageId ?? undefined) !== (right.ttsStorageId ?? undefined)) return false;
   return roundArraysEqual(left, right);
 }

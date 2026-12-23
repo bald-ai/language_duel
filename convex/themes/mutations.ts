@@ -29,14 +29,35 @@ import type {
   SentenceRoundInput,
   ThemeContentType,
 } from "../../lib/themes/sentenceTypes";
+import type { LearningLanguage } from "../../lib/languages";
+import { THEME_MAX_WORD_COUNT } from "../../lib/themes/constants";
+import { SENTENCE_MAX_ROUND_COUNT } from "../../lib/themes/sentenceConstants";
+import {
+  buildThemeSentenceRounds,
+  buildThemeWords,
+  findRepeatedWord,
+  getLanguagesAffectedByRenames,
+  getThemeItems,
+  mergeThemeSentenceRounds,
+  mergeThemeWords,
+  projectSentenceRounds,
+  projectThemeWords,
+  replaceSentenceVersions,
+  replaceWordVersions,
+  type EditedRow,
+  type SentenceRoundRow,
+  type ThemeSentenceRound,
+  type ThemeWord,
+} from "../../lib/themes/languageVersions";
 import {
   applyGeneratedTts,
   reconcileThemeSentenceTts,
   reconcileThemeWordTts,
 } from "../../lib/themes/tts";
 import {
-  buildDuplicateSentenceThemePayload,
-  buildDuplicateWordThemePayload,
+  buildDuplicateSentenceRounds,
+  buildDuplicateThemeText,
+  buildDuplicateWords,
 } from "./archiveDuplicate";
 import { cleanupThemeTtsAfterContentUpdate } from "./cleanupHelpers";
 import { loadThemeWithViewerAccess } from "../helpers/themeAccess";
@@ -55,6 +76,8 @@ export type CreateThemeArgs = {
   name: string;
   description: string;
   contentType: ThemeContentType;
+  /** The language the words or sentences are in. */
+  language: LearningLanguage;
   words?: ThemeWordWithTts[];
   sentenceRounds?: SentenceRoundInput[];
   wordType?: WordType;
@@ -67,12 +90,20 @@ export type UpdateThemeArgs = {
   themeId: Id<"themes">;
   name?: string;
   description?: string;
-  words?: ThemeWordWithTts[];
-  sentenceRounds?: SentenceRoundInput[];
+  /** The language the words or sentences are in. Needed when either is sent. */
+  language?: LearningLanguage;
+  words?: EditedRow<ThemeWordWithTts>[];
+  sentenceRounds?: EditedRow<SentenceRoundInput>[];
+  /**
+   * Whether a changed English text keeps its other languages. Needed when an
+   * item that has them is renamed. See `mergeThemeWords`.
+   */
+  keepOtherLanguagesOnRename?: boolean;
 };
 
 export type ApplyGeneratedThemeTtsArgs = {
   themeId: Id<"themes">;
+  language: LearningLanguage;
   generated: GeneratedThemeTtsResult[];
 };
 
@@ -85,7 +116,7 @@ export type ApplyGeneratedThemeTtsResult = {
 type SentenceWordMeaningRefreshRound = {
   roundIndex: number;
   englishPrompt: string;
-  spanishSentence: string;
+  targetSentence: string;
 };
 
 function assertCreateContentMatches(
@@ -127,9 +158,9 @@ function withPlaceholderWordMeanings<TRound extends SentenceRoundWithTts>(
 ): TRowWithSentenceFreeWords<TRound> {
   return {
     ...round,
-    wordMeanings: buildPlaceholderSentenceWordMeanings(round.spanishSentence),
+    wordMeanings: buildPlaceholderSentenceWordMeanings(round.targetSentence),
     freeWordPositions: normalizeSentenceFreeWordPositions(
-      round.spanishSentence,
+      round.targetSentence,
       freeWordPositions,
     ),
   };
@@ -151,7 +182,7 @@ function buildSentenceWordMeaningRefreshRounds(
       {
         roundIndex,
         englishPrompt: round.englishPrompt,
-        spanishSentence: round.spanishSentence,
+        targetSentence: round.targetSentence,
       },
     ];
   });
@@ -161,6 +192,7 @@ async function scheduleSentenceWordMeaningRefresh(
   ctx: MutationCtx,
   user: Doc<"users">,
   themeId: Id<"themes">,
+  language: LearningLanguage,
   rounds: readonly TRowWithSentenceFreeWords<SentenceRoundWithTts>[],
   roundIndices: readonly number[],
 ) {
@@ -187,7 +219,7 @@ async function scheduleSentenceWordMeaningRefresh(
   await ctx.scheduler.runAfter(
     0,
     internal.themes.sentenceWordMeanings.refreshSentenceWordMeanings,
-    { themeId, rounds: refreshRounds },
+    { themeId, language, rounds: refreshRounds },
   );
 }
 
@@ -198,21 +230,21 @@ function reconcileSentenceWordMeanings(
   rounds: TRowWithSentenceFreeWords<SentenceRoundWithTts>[];
   refreshRoundIndices: number[];
 } {
-  const previousBySpanish = new Map(
-    previousRounds.map((round) => [round.spanishSentence, round]),
+  const previousByTarget = new Map(
+    previousRounds.map((round) => [round.targetSentence, round]),
   );
   const refreshRoundIndices: number[] = [];
 
   const rounds = nextRounds.map((round, roundIndex) => {
-    const sameSpanishPrevious = previousBySpanish.get(round.spanishSentence);
+    const sameTargetPrevious = previousByTarget.get(round.targetSentence);
     const sameIndexPrevious = previousRounds[roundIndex];
     const normalizedFreeWordPositions = normalizeSentenceFreeWordPositions(
-      round.spanishSentence,
+      round.targetSentence,
       round.freeWordPositions,
     );
 
-    if (sameSpanishPrevious) {
-      if (sameSpanishPrevious.englishPrompt !== round.englishPrompt) {
+    if (sameTargetPrevious) {
+      if (sameTargetPrevious.englishPrompt !== round.englishPrompt) {
         refreshRoundIndices.push(roundIndex);
         return withPlaceholderWordMeanings(round, normalizedFreeWordPositions);
       }
@@ -220,8 +252,8 @@ function reconcileSentenceWordMeanings(
       return {
         ...round,
         wordMeanings: normalizeSentenceWordMeanings(
-          round.spanishSentence,
-          sameSpanishPrevious.wordMeanings,
+          round.targetSentence,
+          sameTargetPrevious.wordMeanings,
         ),
         freeWordPositions: normalizedFreeWordPositions,
       };
@@ -230,8 +262,8 @@ function reconcileSentenceWordMeanings(
     if (
       sameIndexPrevious &&
       sentenceTokensChanged(
-        sameIndexPrevious.spanishSentence,
-        round.spanishSentence,
+        sameIndexPrevious.targetSentence,
+        round.targetSentence,
       )
     ) {
       refreshRoundIndices.push(roundIndex);
@@ -241,7 +273,7 @@ function reconcileSentenceWordMeanings(
     const normalizedRound = {
       ...round,
       wordMeanings: normalizeSentenceWordMeanings(
-        round.spanishSentence,
+        round.targetSentence,
         round.wordMeanings,
       ),
       freeWordPositions: normalizedFreeWordPositions,
@@ -291,7 +323,7 @@ export async function handleCreateTheme(
       description: normalizedDescription,
       contentType,
       // wordType is intentionally omitted on sentence themes.
-      sentenceRounds: normalizedRounds,
+      sentenceRounds: buildThemeSentenceRounds(normalizedRounds, args.language),
       createdAt: Date.now(),
       ownerId: user._id,
       ...themeSharingFields(args),
@@ -304,6 +336,7 @@ export async function handleCreateTheme(
       ctx,
       user,
       themeId,
+      args.language,
       normalizedRounds,
       refreshRoundIndices,
     );
@@ -316,7 +349,7 @@ export async function handleCreateTheme(
     description: normalizedDescription,
     contentType,
     wordType: args.wordType || "nouns",
-    words: normalizedWords,
+    words: buildThemeWords(normalizedWords, args.language),
     createdAt: Date.now(),
     ownerId: user._id,
     ...themeSharingFields(args),
@@ -340,8 +373,8 @@ export async function handleUpdateTheme(
   const filteredUpdates: {
     name?: string;
     description?: string;
-    words?: ThemeWordWithTts[];
-    sentenceRounds?: SentenceRoundWithTts[];
+    words?: ThemeWord[];
+    sentenceRounds?: ThemeSentenceRound[];
   } = {};
 
   if (updates.name !== undefined) {
@@ -353,35 +386,12 @@ export async function handleUpdateTheme(
     );
   }
 
-  if (themeContentType === "sentence") {
-    Object.assign(
-      filteredUpdates,
-      await buildSentenceContentUpdate(ctx, user, theme, updates),
-    );
-  } else {
-    if (updates.sentenceRounds !== undefined) {
-      throw new ConvexError({
-        code: "INVALID_INPUT",
-        message: "Word themes don't accept sentenceRounds updates",
-      });
-    }
-    if (updates.words !== undefined) {
-      const normalizedWords = normalizeThemeWords(updates.words);
-      const previousWords = (theme.words) as ThemeWordWithTts[];
-      const reconciledWords = reconcileThemeWordTts<ThemeWordWithTts>(
-        previousWords,
-        normalizedWords,
-      );
-
-      filteredUpdates.words = reconciledWords;
-      await cleanupThemeTtsAfterContentUpdate(
-        ctx,
-        themeId,
-        previousWords,
-        reconciledWords,
-      );
-    }
-  }
+  Object.assign(
+    filteredUpdates,
+    themeContentType === "sentence"
+      ? await buildSentenceContentUpdate(ctx, user, theme, updates)
+      : await buildWordContentUpdate(ctx, theme, updates),
+  );
 
   await ctx.db.patch(themeId, filteredUpdates);
   return await ctx.db.get(themeId);
@@ -445,12 +455,7 @@ export async function handleDeleteTheme(
     });
   }
 
-  const themeStorageIds =
-    theme.contentType === "word"
-      ? collectTtsStorageIds((theme.words) as ThemeWordWithTts[])
-      : collectTtsStorageIds(
-          (theme.sentenceRounds) as SentenceRoundWithTts[],
-        );
+  const themeStorageIds = collectTtsStorageIds(getThemeItems(theme));
   await ctx.db.delete(args.themeId);
   await deleteUnreferencedStorageIdsForTheme(
     ctx,
@@ -474,39 +479,26 @@ export async function handleDuplicateTheme(
     });
   }
 
-  const themeContentType = theme.contentType;
+  const copyFields = {
+    ...buildDuplicateThemeText(theme),
+    createdAt: Date.now(),
+    ownerId: user._id,
+    visibility: "private" as const,
+  };
 
-  if (themeContentType === "sentence") {
-    const duplicatePayload = buildDuplicateSentenceThemePayload({
-      name: theme.name,
-      description: theme.description,
-      sentenceRounds: theme.sentenceRounds,
-    });
+  if (theme.contentType === "sentence") {
     return await ctx.db.insert("themes", {
-      name: duplicatePayload.name,
-      description: duplicatePayload.description,
+      ...copyFields,
       contentType: "sentence",
-      sentenceRounds: duplicatePayload.sentenceRounds,
-      createdAt: Date.now(),
-      ownerId: user._id,
-      visibility: "private",
+      sentenceRounds: buildDuplicateSentenceRounds(theme.sentenceRounds),
     });
   }
 
-  const duplicatePayload = buildDuplicateWordThemePayload({
-    name: theme.name,
-    description: theme.description,
-    words: (theme.words) as ThemeWordWithTts[],
-  });
   return await ctx.db.insert("themes", {
-    name: duplicatePayload.name,
-    description: duplicatePayload.description,
+    ...copyFields,
     contentType: "word",
     wordType: theme.wordType,
-    words: duplicatePayload.words,
-    createdAt: Date.now(),
-    ownerId: user._id,
-    visibility: "private",
+    words: buildDuplicateWords(theme.words),
   });
 }
 
@@ -524,16 +516,19 @@ export async function handleApplyGeneratedThemeTts(
   }
 
   if (theme.contentType === "sentence") {
-    const { rows, applied, skipped, rejectedStorageIds } = applyGeneratedTts(
+    const { rows, applied, skipped, rejectedStorageIds } = applyGeneratedTts<SentenceRoundRow>(
       SENTENCE_TTS_PIPELINE_SHAPE,
-      (theme.sentenceRounds) as SentenceRoundWithTts[],
+      projectSentenceRounds(theme.sentenceRounds, args.language),
       args.generated,
     );
 
     if (applied > 0) {
       await ctx.db.patch(args.themeId, {
-        sentenceRounds:
-          rows as TRowWithSentenceFreeWords<SentenceRoundWithTts>[],
+        sentenceRounds: replaceSentenceVersions(
+          theme.sentenceRounds,
+          rows,
+          args.language,
+        ),
       });
     }
 
@@ -542,12 +537,14 @@ export async function handleApplyGeneratedThemeTts(
 
   const { rows, applied, skipped, rejectedStorageIds } = applyGeneratedTts(
     WORD_TTS_PIPELINE_SHAPE,
-    (theme.words) as ThemeWordWithTts[],
+    projectThemeWords(theme.words, args.language),
     args.generated,
   );
 
   if (applied > 0) {
-    await ctx.db.patch(args.themeId, { words: rows });
+    await ctx.db.patch(args.themeId, {
+      words: replaceWordVersions(theme.words, rows, args.language),
+    });
   }
 
   return { applied, skipped, rejectedStorageIds };
@@ -579,49 +576,141 @@ function themeSharingFields(
   };
 }
 
+type ContentUpdates = Omit<UpdateThemeArgs, "themeId">;
+
+function requireContentLanguage(updates: ContentUpdates): LearningLanguage {
+  if (updates.language !== undefined) return updates.language;
+  throw new ConvexError({
+    code: "INVALID_INPUT",
+    message: "Content updates must say which language they are in",
+  });
+}
+
+/**
+ * The server never decides on its own to drop what someone wrote in another
+ * language, so a rename has to say what happens to it.
+ */
+function requireRenameChoice(updates: ContentUpdates, affectedLanguageCount: number): boolean {
+  if (updates.keepOtherLanguagesOnRename !== undefined) {
+    return updates.keepOtherLanguagesOnRename;
+  }
+  if (affectedLanguageCount === 0) return true;
+  throw new ConvexError({
+    code: "INVALID_INPUT",
+    message: "Changed English text must say whether to keep its other languages",
+  });
+}
+
+async function buildWordContentUpdate(
+  ctx: MutationCtx,
+  theme: Extract<Doc<"themes">, { contentType: "word" }>,
+  updates: ContentUpdates,
+): Promise<{ words?: ThemeWord[] }> {
+  if (updates.sentenceRounds !== undefined) {
+    throw new ConvexError({
+      code: "INVALID_INPUT",
+      message: "Word themes don't accept sentenceRounds updates",
+    });
+  }
+  if (updates.words === undefined) return {};
+
+  const language = requireContentLanguage(updates);
+  const rows = reconcileThemeWordTts<EditedRow<ThemeWordWithTts>>(
+    projectThemeWords(theme.words, language),
+    normalizeThemeWords(updates.words),
+  );
+  const words = mergeThemeWords({
+    words: theme.words,
+    rows,
+    language,
+    keepOtherLanguagesOnRename: requireRenameChoice(
+      updates,
+      getLanguagesAffectedByRenames(theme, rows, language).length,
+    ),
+  });
+
+  const repeatedWord = findRepeatedWord(words);
+  if (repeatedWord !== undefined) {
+    throw new ConvexError({
+      code: "INVALID_INPUT",
+      message: `"${repeatedWord}" is already in this theme in another language`,
+    });
+  }
+  requireItemCountWithin(words.length, THEME_MAX_WORD_COUNT, "words");
+
+  await cleanupThemeTtsAfterContentUpdate(ctx, theme._id, theme.words, words);
+  return { words };
+}
+
+/** Rows are counted per language, so items that miss this language add to them. */
+function requireItemCountWithin(count: number, max: number, itemsName: string) {
+  if (count <= max) return;
+  throw new ConvexError({
+    code: "INVALID_INPUT",
+    message: `Theme can contain at most ${max} ${itemsName} across its languages`,
+  });
+}
+
 async function buildSentenceContentUpdate(
   ctx: MutationCtx,
   user: Doc<"users">,
   theme: Extract<Doc<"themes">, { contentType: "sentence" }>,
-  updates: Omit<UpdateThemeArgs, "themeId">,
-): Promise<{ sentenceRounds?: SentenceRoundWithTts[] }> {
-  const themeId = theme._id;
+  updates: ContentUpdates,
+): Promise<{ sentenceRounds?: ThemeSentenceRound[] }> {
   if (updates.words !== undefined) {
     throw new ConvexError({
       code: "INVALID_INPUT",
       message: "Sentence themes don't accept word updates",
     });
   }
-  if (updates.sentenceRounds !== undefined) {
-    // Mirror the word branch: reconcile so audio survives distractor-only
-    // edits but is dropped when English or Spanish changes, then delete the
-    // now-orphaned storage files (unless a locked snapshot still references
-    // them). Identity is `spanishSentence` — see SENTENCE_TTS_SHAPE.
-    const normalizedRounds = normalizeSentenceRounds(
-      updates.sentenceRounds,
-    ) as SentenceRoundWithTts[];
-    const previousRounds = (theme.sentenceRounds) as SentenceRoundWithTts[];
-    const { rounds: meaningReconciledRounds, refreshRoundIndices } =
-      reconcileSentenceWordMeanings(previousRounds, normalizedRounds);
-    const reconciledRounds = reconcileThemeSentenceTts<SentenceRoundWithTts>(
-      previousRounds,
-      meaningReconciledRounds,
-    ) as TRowWithSentenceFreeWords<SentenceRoundWithTts>[];
+  const editedRounds = updates.sentenceRounds;
+  if (editedRounds === undefined) return {};
 
-    await cleanupThemeTtsAfterContentUpdate(
-      ctx,
-      themeId,
-      previousRounds,
-      reconciledRounds,
-    );
-    await scheduleSentenceWordMeaningRefresh(
-      ctx,
-      user,
-      themeId,
-      reconciledRounds,
-      refreshRoundIndices,
-    );
-    return { sentenceRounds: reconciledRounds };
-  }
-  return {};
+  // Mirror the word branch: reconcile so audio survives distractor-only
+  // edits but is dropped when either side of the sentence changes, then delete
+  // the now-orphaned storage files (unless a locked snapshot still references
+  // them). Identity is `targetSentence` — see SENTENCE_TTS_SHAPE.
+  const language = requireContentLanguage(updates);
+  const normalizedRounds = normalizeSentenceRounds(editedRounds) as SentenceRoundWithTts[];
+  const previousRounds: SentenceRoundWithTts[] = projectSentenceRounds(
+    theme.sentenceRounds,
+    language,
+  );
+  const { rounds: meaningReconciledRounds, refreshRoundIndices } =
+    reconcileSentenceWordMeanings(previousRounds, normalizedRounds);
+  const reconciledRounds = reconcileThemeSentenceTts<SentenceRoundWithTts>(
+    previousRounds,
+    meaningReconciledRounds,
+  ) as TRowWithSentenceFreeWords<SentenceRoundWithTts>[];
+  // Normalizing keeps the row order, so each round still pairs with its edit.
+  const rows = reconciledRounds.map((round, index) => ({
+    ...round,
+    sourcePrompt: editedRounds[index].sourcePrompt,
+  }));
+  const sentenceRounds = mergeThemeSentenceRounds({
+    sentenceRounds: theme.sentenceRounds,
+    rows,
+    language,
+    keepOtherLanguagesOnRename: requireRenameChoice(
+      updates,
+      getLanguagesAffectedByRenames(theme, rows, language).length,
+    ),
+  });
+  requireItemCountWithin(sentenceRounds.length, SENTENCE_MAX_ROUND_COUNT, "sentences");
+
+  await cleanupThemeTtsAfterContentUpdate(
+    ctx,
+    theme._id,
+    theme.sentenceRounds,
+    sentenceRounds,
+  );
+  await scheduleSentenceWordMeaningRefresh(
+    ctx,
+    user,
+    theme._id,
+    language,
+    reconciledRounds,
+    refreshRoundIndices,
+  );
+  return { sentenceRounds };
 }

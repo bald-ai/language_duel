@@ -131,7 +131,7 @@ describe("answerShuffle", () => {
     const sentenceItem = {
       kind: "sentence" as const,
       englishPrompt: "I eat bread",
-      spanishSentence: "Yo como pan",
+      targetSentence: "Yo como pan",
       wordMeanings: ["I", "eat", "bread"],
       freeWordPositions: [],
       distractors: ["tú", "bebes", "agua"],
@@ -162,7 +162,7 @@ describe("answerShuffle", () => {
       {
         kind: "sentence" as const,
         englishPrompt: "I eat bread",
-        spanishSentence: "Yo como pan",
+        targetSentence: "Yo como pan",
         wordMeanings: ["I", "eat", "bread"],
         freeWordPositions: [],
         distractors: ["tú", "bebes", "agua"],

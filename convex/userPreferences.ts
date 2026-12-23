@@ -4,7 +4,7 @@ import { getAuthenticatedUser, getAuthenticatedUserOrNull } from "./helpers/auth
 import { BACKGROUND_OPTIONS } from "../lib/preferences/backgrounds";
 import { themeOptions } from "../lib/appearance";
 import { DEFAULT_TTS_PROVIDER } from "../lib/tts/providers";
-import { ttsProviderValidator } from "./schema";
+import { learningLanguageValidator, ttsProviderValidator } from "./schema";
 
 // Build a Convex union validator from a list of allowed string values so invalid
 // values are rejected at the arg layer (the same treatment ttsProviderValidator
@@ -93,6 +93,25 @@ export const updateTtsProvider = mutation({
     });
 
     return { ttsProvider: args.ttsProvider };
+  },
+});
+
+/**
+ * Pick the language the current user learns. New duels, solo practice and goals
+ * start in it. Anything already running keeps the language it started with.
+ */
+export const updateLearningLanguage = mutation({
+  args: {
+    learningLanguage: learningLanguageValidator,
+  },
+  handler: async (ctx, args) => {
+    const { user } = await getAuthenticatedUser(ctx);
+
+    await ctx.db.patch(user._id, {
+      learningLanguage: args.learningLanguage,
+    });
+
+    return { learningLanguage: args.learningLanguage };
   },
 });
 

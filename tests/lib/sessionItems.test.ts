@@ -50,7 +50,7 @@ const sentenceThemeWithTts: SessionThemeInput = {
   sentenceRounds: [
     {
       englishPrompt: "I drink water",
-      spanishSentence: "Yo bebo agua",
+      targetSentence: "Yo bebo agua",
       wordMeanings: ["I", "drink", "water"],
       freeWordPositions: [2],
       distractors: ["pan", "leche", "cafe"],

@@ -1,5 +1,6 @@
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { Doc } from "../_generated/dataModel";
+import type { LearningLanguage } from "../../lib/languages";
 import type { buildSessionItems } from "../../lib/sessionItems";
 
 export type { UserSummary } from "../helpers/userSummary";
@@ -25,6 +26,8 @@ export type ReadyRepetitionContext = {
   goal: Doc<"weeklyGoals">;
   record: Doc<"weeklyGoalRepetitions">;
   bucket: "ready";
+  /** The language this participant practices the goal in. */
+  language: LearningLanguage;
   content: Extract<LoadedSnapshotContent, { ok: true }>;
   step: number;
 };

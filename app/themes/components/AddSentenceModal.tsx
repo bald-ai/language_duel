@@ -2,6 +2,7 @@
 
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { FormError } from "@/app/components/FormError";
+import { getLanguageName, type LearningLanguage } from "@/lib/languages";
 import { ModalShell } from "@/app/components/modals/ModalShell";
 import { SENTENCE_ENGLISH_PROMPT_MAX_LENGTH } from "@/lib/themes/sentenceConstants";
 import {
@@ -14,6 +15,7 @@ import {
 interface AddSentenceModalProps {
   isOpen: boolean;
   englishPrompt: string;
+  language: LearningLanguage;
   isAdding: boolean;
   error: string | null;
   onPromptChange: (value: string) => void;
@@ -24,6 +26,7 @@ interface AddSentenceModalProps {
 export function AddSentenceModal({
   isOpen,
   englishPrompt,
+  language,
   isAdding,
   error,
   onPromptChange,
@@ -73,7 +76,7 @@ export function AddSentenceModal({
             style={{ borderColor: colors.cta.light }}
           />
           <p className="text-sm" style={{ color: colors.text.muted }}>
-            Generating Spanish sentence, word meanings, and distractors...
+            Generating {getLanguageName(language)} sentence, word meanings, and distractors...
           </p>
         </div>
       )}

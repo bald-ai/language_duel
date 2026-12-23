@@ -20,7 +20,7 @@ function sentenceQuestion(): NonNullable<DuelDoc["duelQuestions"]>[number] {
   return {
     kind: "sentence" as const,
     englishPrompt: "I eat bread",
-    spanishSentence: "Yo como pan",
+    targetSentence: "Yo como pan",
     tilePool: ["Yo", "como", "pan", "tú"],
     tileMeanings: [null, null, null, null],
   };

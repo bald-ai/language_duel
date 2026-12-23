@@ -5,18 +5,18 @@ import { useMutation } from "convex/react";
 import { useCallback } from "react";
 import { toast } from "sonner";
 import { api } from "@/convex/_generated/api";
-import type { Doc } from "@/convex/_generated/dataModel";
+import type { ViewerSafeDuel } from "@/convex/helpers/viewerSafeDuel";
 import type { SabotageEffect } from "@/lib/sabotage/types";
 import { useTTS } from "@/hooks/useTTS";
 import { getErrorMessage, isExpectedDuelRaceError } from "./useDuelRaceErrors";
 import { useDuelCountdownActions } from "./useDuelCountdownActions";
 
-type SessionItem = Doc<"duels">["sessionItems"][number];
+type SessionItem = ViewerSafeDuel["sessionItems"][number];
 /** TTS only meaningfully applies to word items today (no TTS for sentences in v1). */
 type SessionWord = Extract<SessionItem, { kind: "word" }>;
 
 export type DuelActionsArgs = {
-  duel: Pick<Doc<"duels">, "_id" | "challengerId" | "opponentId">;
+  duel: Pick<ViewerSafeDuel, "_id" | "challengerId" | "opponentId">;
   setIsLocked: (value: boolean) => void;
   lockedAnswerRef: React.MutableRefObject<string | null>;
 };

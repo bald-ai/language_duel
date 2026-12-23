@@ -4,13 +4,20 @@ import { useMemo } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
-import { Id } from "@/convex/_generated/dataModel";
+import type { Doc, Id } from "@/convex/_generated/dataModel";
 import {
   buildSessionItems,
   summarizeThemes,
   type SessionItem,
 } from "@/lib/sessionItems";
 import { sanitizeSoloReturnTo } from "@/lib/soloNavigation";
+import {
+  DEFAULT_LEARNING_LANGUAGE,
+  getLanguageName,
+  isLearningLanguage,
+  type LearningLanguage,
+} from "@/lib/languages";
+import { isThemeReadyForLanguage, type ThemeItems } from "@/lib/themes/languageVersions";
 
 /**
  * Ad-hoc Solo Practice, weekly-goal practice, persisted boss sessions, and
@@ -29,6 +36,8 @@ export interface SoloSessionSource {
   status: SoloSourceStatus;
   /** Message for the non-ready states; empty string when ready. */
   statusMessage: string;
+  /** The language practiced, fixed for the whole session. */
+  language: LearningLanguage;
   sessionItems: SoloSessionEntry[];
   themeSummary: string;
   requestedThemeIds: Id<"themes">[];
@@ -68,6 +77,7 @@ export function useSoloSessionSource({
   const returnLabel = searchParams.get("returnLabel") || "Back to Home";
   const confidenceParam = searchParams.get("confidence");
   const durationParam = searchParams.get("duration");
+  const languageParam = searchParams.get("language");
 
   const requestedThemeIds = useMemo(() => {
     if (themeIdsParam) {
@@ -79,6 +89,11 @@ export function useSoloSessionSource({
   const { practiceSession, weeklyGoalPractice, allThemes } = useSoloSourceQueries(
     soloPracticeSessionId, weeklyGoalId, requestedThemeIds
   );
+  const requestedLanguage = isLearningLanguage(languageParam) ? languageParam : null;
+  const sourceLanguage = resolveSourceLanguage(practiceSession, weeklyGoalPractice, requestedLanguage);
+  // Pages only read the language once the source is ready, and it never becomes
+  // ready without one.
+  const language = sourceLanguage ?? DEFAULT_LEARNING_LANGUAGE;
 
   const selectedThemes = useMemo(() => {
     if (weeklyGoalPractice?.ok) return weeklyGoalPractice.themes;
@@ -90,11 +105,9 @@ export function useSoloSessionSource({
     });
   }, [allThemes, requestedThemeIds, weeklyGoalPractice]);
 
-  const rawSessionItems = useMemo(
-    () => practiceSession?.sessionItems ?? buildSessionItems(selectedThemes),
-    [practiceSession?.sessionItems, selectedThemes]
+  const sessionItems = useSoloSessionItems(
+    practiceSession?.sessionItems, selectedThemes, language
   );
-  const sessionItems: SoloSessionEntry[] = rawSessionItems;
   const themeSummary = useMemo(
     () => practiceSession?.themeSummary ?? summarizeThemes(selectedThemes),
     [practiceSession?.themeSummary, selectedThemes]
@@ -102,11 +115,12 @@ export function useSoloSessionSource({
 
   const sourceState = resolveSoloSourceState({
     soloPracticeSessionId, weeklyGoalId, requestedThemeIds,
-    practiceSession, weeklyGoalPractice, allThemes,
-  }, selectedThemes.length, loadingMessage);
+    practiceSession, weeklyGoalPractice, allThemes, requestedLanguage,
+  }, selectedThemes, loadingMessage);
 
   return {
     ...sourceState,
+    language,
     sessionItems,
     themeSummary,
     requestedThemeIds,
@@ -118,6 +132,18 @@ export function useSoloSessionSource({
     confidenceParam,
     durationParam,
   };
+}
+
+/** A saved session keeps the items it was created with. Otherwise build them from the themes. */
+function useSoloSessionItems(
+  savedItems: SoloSessionEntry[] | undefined,
+  themes: Doc<"themes">[],
+  language: LearningLanguage,
+): SoloSessionEntry[] {
+  return useMemo(
+    () => savedItems ?? buildSessionItems(themes, language),
+    [savedItems, themes, language]
+  );
 }
 
 /** Query selection follows URL precedence: saved session, weekly goal, themes. */
@@ -146,19 +172,42 @@ function useSoloSourceQueries(
 
 type SoloSourceData = ReturnType<typeof useSoloSourceQueries>;
 type SoloSourceInput = SoloSourceData & Pick<SoloSessionSource,
-  "soloPracticeSessionId" | "weeklyGoalId" | "requestedThemeIds">;
+  "soloPracticeSessionId" | "weeklyGoalId" | "requestedThemeIds"> & {
+  requestedLanguage: LearningLanguage | null;
+};
 type SoloSourceState = Pick<SoloSessionSource, "status" | "statusMessage" | "isSessionReady">;
 
 function sourceState(status: SoloSourceStatus, statusMessage: string, isSessionReady = false): SoloSourceState {
   return { status, statusMessage, isSessionReady };
 }
 
-function resolveSoloSourceState(input: SoloSourceInput, themeCount: number, loadingMessage: string): SoloSourceState {
+/** Saved sessions and weekly goals fix the language; ad-hoc sessions take it from the URL. */
+function resolveSourceLanguage(
+  practiceSession: SoloSourceData["practiceSession"],
+  weeklyGoalPractice: SoloSourceData["weeklyGoalPractice"],
+  requestedLanguage: LearningLanguage | null
+): LearningLanguage | null {
+  if (practiceSession) return practiceSession.language;
+  if (weeklyGoalPractice?.ok) return weeklyGoalPractice.language;
+  return requestedLanguage;
+}
+
+function resolveSoloSourceState(
+  input: SoloSourceInput,
+  themes: ReadonlyArray<ThemeItems & { name: string }>,
+  loadingMessage: string
+): SoloSourceState {
   if (input.soloPracticeSessionId) return savedSessionState(input.practiceSession, loadingMessage);
-  if (input.weeklyGoalId) return weeklyGoalState(input.weeklyGoalPractice, themeCount, loadingMessage);
+  if (input.weeklyGoalId) return weeklyGoalState(input.weeklyGoalPractice, themes.length, loadingMessage);
   if (input.requestedThemeIds.length === 0) return sourceState("invalid", "No theme selected");
+  const { requestedLanguage } = input;
+  if (!requestedLanguage) return sourceState("invalid", "No language selected");
   if (input.allThemes === undefined) return sourceState("loading", loadingMessage);
-  if (themeCount !== input.requestedThemeIds.length) return sourceState("invalid", "Theme not found");
+  if (themes.length !== input.requestedThemeIds.length) return sourceState("invalid", "Theme not found");
+  const unreadyTheme = themes.find((theme) => !isThemeReadyForLanguage(theme, requestedLanguage));
+  if (unreadyTheme) {
+    return sourceState("invalid", `"${unreadyTheme.name}" still needs ${getLanguageName(requestedLanguage)}`);
+  }
   return sourceState("ready", "", true);
 }
 

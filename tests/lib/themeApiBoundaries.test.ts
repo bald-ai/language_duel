@@ -3,7 +3,7 @@ import { generateField, generateSentenceTheme, generateMoreSentenceRounds } from
 
 const fetchMock = vi.fn();
 const fieldRequest = { fieldType: "word" as const, themeName: "Animals", wordType: "nouns" as const, currentWord: "cat", currentAnswer: "gato", currentWrongAnswers: ["perro"] };
-const sentence = { englishPrompt: "I eat", spanishSentence: "Yo como", wordMeanings: ["I", "eat"], distractors: ["bebo", "lees", "pan"] };
+const sentence = { englishPrompt: "I eat", targetSentence: "Yo como", wordMeanings: ["I", "eat"], distractors: ["bebo", "lees", "pan"] };
 function respond(payload: unknown) { fetchMock.mockResolvedValue(new Response(JSON.stringify(payload))); }
 beforeEach(() => vi.stubGlobal("fetch", fetchMock));
 afterEach(() => { vi.unstubAllGlobals(); fetchMock.mockReset(); });
@@ -47,7 +47,7 @@ describe("generation response contracts", () => {
     respond({ success: true, data: { answer: "gato" }, prompt: 12 });
     expect(await generateField({ ...fieldRequest, fieldType: "answer" })).toEqual({ success: true, fieldType: "answer", data: { answer: "gato" }, prompt: "12" });
   });
-  it.each([null, {}, { englishPrompt: 1 }, { spanishSentence: false }, { wordMeanings: null }, { wordMeanings: [1] }, { freeWordPositions: "0" }, { freeWordPositions: ["0"] }, { distractors: null }, { distractors: [false] }])("rejects malformed generated sentence %j", async patch => {
+  it.each([null, {}, { englishPrompt: 1 }, { targetSentence: false }, { wordMeanings: null }, { wordMeanings: [1] }, { freeWordPositions: "0" }, { freeWordPositions: ["0"] }, { distractors: null }, { distractors: [false] }])("rejects malformed generated sentence %j", async patch => {
     respond({ success: true, data: [patch === null ? null : { ...sentence, ...patch, ...(Object.keys(patch).length === 0 ? { englishPrompt: undefined } : {}) }] });
     expect(await generateSentenceTheme({ themeName: "Basics", roundCount: 1 })).toEqual({ success: false, error: "Sentence generation failed. Please try again." });
   });
@@ -59,7 +59,7 @@ describe("generation response contracts", () => {
   });
   it("allows omitted free positions and sends existing sentences when generating more", async () => {
     respond({ success: true, data: [sentence] });
-    expect(await generateMoreSentenceRounds({ themeName: "Basics", roundCount: 1, existingSpanishSentences: ["Yo leo"] })).toEqual({ success: true, data: [sentence] });
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ type: "generate-more-sentence-rounds", themeName: "Basics", roundCount: 1, existingSpanishSentences: ["Yo leo"] });
+    expect(await generateMoreSentenceRounds({ themeName: "Basics", roundCount: 1, existingTargetSentences: ["Yo leo"] })).toEqual({ success: true, data: [sentence] });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ type: "generate-more-sentence-rounds", themeName: "Basics", roundCount: 1, existingTargetSentences: ["Yo leo"] });
   });
 });

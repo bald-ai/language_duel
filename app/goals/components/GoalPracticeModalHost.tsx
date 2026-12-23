@@ -5,6 +5,7 @@ import type { FunctionReturnType } from "convex/server";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { SoloMode } from "@/lib/soloNavigation";
+import { getReadyLanguages } from "@/lib/themes/languageVersions";
 import { getThemeItemCount } from "@/lib/themes/themeContent";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 
@@ -45,7 +46,10 @@ export function GoalPracticeModalHost({
           name: theme.name,
           contentType: theme.contentType,
           itemCount: getThemeItemCount(theme),
+          readyLanguages: getReadyLanguages(theme),
         }))}
+        initialLanguage={weeklyGoalPracticeThemes.language}
+        isLanguageFixed
         onContinue={onContinue}
         onClose={onClose}
         onNavigateToThemes={() => {}}

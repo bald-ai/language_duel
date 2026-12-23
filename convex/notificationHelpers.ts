@@ -15,6 +15,7 @@ import {
 import type { NotificationPayload } from "./schema";
 import type { NotificationEmailTrigger } from "../lib/notificationPreferences";
 import type { DuelMode } from "../lib/duelMode";
+import type { PlayerLanguages } from "../lib/duel/decks";
 
 type NotificationType = Doc<"notifications">["type"];
 type ActiveNotificationStatus = "pending" | "read";
@@ -103,6 +104,7 @@ export async function createChallengeInviteNotificationAndEmail(
     opponentId: Id<"users">;
     challengeId: Id<"challenges">;
     themeName: string;
+    languages: PlayerLanguages;
     duelDifficultyPreset: "easy" | "medium" | "hard";
     duelMode: DuelMode;
     createdAt: number;
@@ -117,6 +119,7 @@ export async function createChallengeInviteNotificationAndEmail(
       themeName: args.themeName,
       duelDifficultyPreset: args.duelDifficultyPreset,
       duelMode: args.duelMode,
+      languages: args.languages,
     },
     createdAt: args.createdAt,
   });

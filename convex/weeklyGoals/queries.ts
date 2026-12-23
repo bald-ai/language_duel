@@ -2,7 +2,9 @@ import type { QueryCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
 import { loadUsersById } from "../helpers/users";
 import { loadWeeklyGoalSessionThemesByThemeIds } from "../helpers/weeklyGoalSnapshots";
-import { buildSessionItems } from "../../lib/sessionItems";
+import { getThemeItemCount } from "../../lib/themes/themeContent";
+import { isThemeReadyForLanguage } from "../../lib/themes/languageVersions";
+import { getLanguageName, type LearningLanguage } from "../../lib/languages";
 import { calculateStartingLives } from "../../lib/limitedLives";
 import { canAttachThemeToGoal } from "../../lib/themeAccess";
 import {
@@ -25,6 +27,8 @@ import {
   resolveWeeklyGoalPracticeThemeIds,
 } from "./practiceThemes";
 import {
+  getGoalLanguage,
+  getGoalLanguages,
   getGoalParticipantIds,
   isGoalParticipant,
 } from "./participants";
@@ -117,7 +121,7 @@ export async function getBossLaunchPreviewForViewer(
       : getEffectiveBigBossStatus(goal, now);
   const eligibleThemeIds = getEligibleThemeIdsForBoss(goal, bossType);
   const themes = await loadWeeklyGoalSessionThemesByThemeIds(ctx, goal, eligibleThemeIds);
-  const fullSessionItems = buildSessionItems(themes);
+  const itemCount = themes.reduce((total, theme) => total + getThemeItemCount(theme), 0);
   const livesTotal = calculateStartingLives({
     bossType,
     themeCount: themes.length,
@@ -127,7 +131,7 @@ export async function getBossLaunchPreviewForViewer(
   return {
     mode: goal.mode,
     themeCount: themes.length,
-    itemCount: fullSessionItems.length,
+    itemCount,
     livesTotal,
     selectedBossStatus: effectiveStatus,
   };
@@ -149,6 +153,7 @@ export async function getBossPracticeSessionForViewer(
     soloPracticeSessionId: session._id,
     sourceType: session.sourceType,
     spacedRepetitionStep: session.spacedRepetitionStep,
+    language: session.language,
     sessionItems: session.sessionItems,
     themeSummary: summarizeSessionItems(session.sessionItems),
   };
@@ -176,12 +181,45 @@ export async function getWeeklyGoalPracticeThemesForViewer(
 
   if (!loadedThemes.ok) return loadedThemes;
 
+  const language = getGoalLanguage(goal, userId);
+  const unready = loadedThemes.themes.find((theme) => !isThemeReadyForLanguage(theme, language));
+  if (unready) {
+    return {
+      ok: false as const,
+      message: `"${unready.name}" is not in ${getLanguageName(language)} yet. Add ${getLanguageName(language)} to the theme first.`,
+    };
+  }
+
   return {
     ok: true as const,
     weeklyGoalId,
     source,
+    language,
     themes: loadedThemes.themes,
   };
+}
+
+/**
+ * Goal themes that still miss a participant's language. Only a draft can have
+ * them, because locking requires every theme in both languages.
+ */
+export async function getGoalLanguageGapsForViewer(
+  ctx: QueryCtx,
+  userId: Id<"users">,
+  goalId: Id<"weeklyGoals">
+): Promise<Array<{ themeId: Id<"themes">; missingLanguages: LearningLanguage[] }>> {
+  const goal = await ctx.db.get(goalId);
+  if (!goal || goal.status !== "draft" || !isGoalParticipant(goal, userId)) return [];
+
+  const languages = getGoalLanguages(goal);
+  const themes = await Promise.all(goal.themes.map(({ themeId }) => ctx.db.get(themeId)));
+  return themes.flatMap((theme) => {
+    if (!theme) return [];
+    const missingLanguages = languages.filter(
+      (language) => !isThemeReadyForLanguage(theme, language)
+    );
+    return missingLanguages.length > 0 ? [{ themeId: theme._id, missingLanguages }] : [];
+  });
 }
 
 export async function getEligibleThemesForViewer(

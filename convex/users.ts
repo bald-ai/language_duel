@@ -29,6 +29,7 @@ import {
   LLM_MONTHLY_CREDITS,
   TTS_MONTHLY_GENERATIONS,
 } from "../lib/credits/constants";
+import { resolveLearningLanguage, type LearningLanguage } from "../lib/languages";
 import { DEFAULT_TTS_PROVIDER, type TtsProvider } from "../lib/tts/providers";
 
 export { isUserOnline } from "./helpers/users";
@@ -57,6 +58,8 @@ export type CurrentUser = {
   ttsGenerationsRemaining: number;
   creditsMonth: string;
   ttsProvider: TtsProvider;
+  /** The language they answer in. Spanish until they pick one. */
+  learningLanguage: LearningLanguage;
 };
 
 /**
@@ -82,6 +85,7 @@ export const getCurrentUser = query({
       ttsGenerationsRemaining: normalizedCredits.ttsGenerationsRemaining,
       creditsMonth: normalizedCredits.creditsMonth,
       ttsProvider: auth.user.ttsProvider ?? DEFAULT_TTS_PROVIDER,
+      learningLanguage: resolveLearningLanguage(auth.user),
     };
   },
 });

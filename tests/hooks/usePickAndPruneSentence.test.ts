@@ -4,9 +4,9 @@ import { usePickAndPruneSentence } from "@/app/themes/hooks/usePickAndPruneSente
 import type { SentenceRoundInput } from "@/lib/themes/sentenceTypes";
 
 const rounds: SentenceRoundInput[] = [
-  { englishPrompt: "I eat bread", spanishSentence: "Yo como pan", distractors: ["Tú", "bebes", "agua"] },
-  { englishPrompt: "You drink water", spanishSentence: "Tú bebes agua", distractors: ["Yo", "como", "pan"] },
-  { englishPrompt: "The cat sleeps", spanishSentence: "El gato duerme", distractors: ["perro", "corre", "salta"] },
+  { englishPrompt: "I eat bread", targetSentence: "Yo como pan", distractors: ["Tú", "bebes", "agua"] },
+  { englishPrompt: "You drink water", targetSentence: "Tú bebes agua", distractors: ["Yo", "como", "pan"] },
+  { englishPrompt: "The cat sleeps", targetSentence: "El gato duerme", distractors: ["perro", "corre", "salta"] },
 ];
 
 describe("usePickAndPruneSentence", () => {
@@ -62,7 +62,7 @@ describe("usePickAndPruneSentence", () => {
       result.current.removeRound(removedId);
     });
 
-    expect(result.current.getActiveRounds().map((round) => round.spanishSentence)).toEqual([
+    expect(result.current.getActiveRounds().map((round) => round.targetSentence)).toEqual([
       "Tú bebes agua",
       "El gato duerme",
     ]);

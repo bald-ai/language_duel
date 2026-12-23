@@ -1,12 +1,16 @@
 import type { Id } from "@/convex/_generated/dataModel";
 import type { DuelDifficultyPreset } from "@/lib/difficultyUtils";
 import type { DuelMode } from "@/lib/duelMode";
+import type { LearningLanguage } from "@/lib/languages";
+import type { PlayerLanguages } from "@/lib/duel/decks";
 
 export type ModalState = "none" | "soloPractice" | "challenge" | "waiting";
 
 export interface CreateChallengeOptions {
   opponentId: Id<"users">;
   themeIds: Id<"themes">[];
+  /** `challenger` is the viewer. A self-duel uses only that one. */
+  languages: PlayerLanguages;
   duelDifficultyPreset?: DuelDifficultyPreset;
   duelMode: DuelMode;
 }
@@ -20,9 +24,10 @@ export interface LobbyUser {
   name?: string;
   nickname?: string;
   discriminator?: number;
+  learningLanguage: LearningLanguage;
 }
 
 export interface PendingChallenge {
-  challenge: { _id: Id<"challenges"> };
-  challenger: Omit<LobbyUser, "_id"> | null;
+  challenge: { _id: Id<"challenges">; languages: PlayerLanguages };
+  challenger: Omit<LobbyUser, "_id" | "learningLanguage"> | null;
 }

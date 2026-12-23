@@ -11,16 +11,16 @@ import { getListenButtonStyle } from "@/lib/sentenceGameplay/listenButton";
 import { SENTENCE_RELAY_TIMEOUT_MS } from "@/lib/themes/sentenceConstants";
 import { getErrorMessage } from "@/lib/errors";
 import { SentenceBuildBoard } from "./SentenceBuildBoard";
+import { RelayOtherLanguageLine } from "./RelayOtherLanguageLine";
 import { relayFooterButtonClass } from "./relayStyles";
+import { getRelayHandOffLabel } from "../hooks/relaySessionTypes";
 import { useRelayCountdown } from "../hooks/useRelayCountdown";
-import type {
-  RelaySafeDuel,
-  RelayServedQuestion,
-} from "../hooks/relaySessionTypes";
+import type { ViewerSafeDuel } from "@/convex/helpers/viewerSafeDuel";
+import type { RelayServedQuestion } from "../hooks/relaySessionTypes";
 type Colors = ReturnType<typeof useAppearanceColors>;
 
 interface RelaySentenceAnswerProps {
-  duel: RelaySafeDuel;
+  duel: ViewerSafeDuel;
   served: Extract<RelayServedQuestion, { kind: "sentence" }>;
   answerer: "challenger" | "opponent";
   amAnswerer: boolean;
@@ -137,7 +137,7 @@ export function RelaySentenceAnswer({
 
   return (
     <SentenceBuildBoard
-      roundLabel={`${amAnswerer ? `from ${theirName}` : `to ${theirName}`} · Round ${index} of ${total}`}
+      roundLabel={`${getRelayHandOffLabel(duel, amAnswerer, theirName)} · Round ${index} of ${total}`}
       themeName={themeName}
       englishPrompt={served.englishPrompt}
       tilePool={served.tilePool}
@@ -189,11 +189,7 @@ function RelaySentenceFooter({
   onAdvance,
   isLastItem,
 }: FooterProps) {
-  const revealed = served.answerRevealedToViewer === true;
-  const spanishSentence =
-    revealed && "spanishSentence" in served
-      ? served.spanishSentence
-      : undefined;
+  const { targetSentence } = served;
   return (
     <>
       {!amAnswerer && !showFeedback && (
@@ -206,7 +202,7 @@ function RelaySentenceFooter({
         </div>
       )}
 
-      {showFeedback && spanishSentence && (
+      {showFeedback && targetSentence && (
         <div
           className="mt-5 w-full max-w-md rounded-xl border-2 p-3 text-center text-sm font-semibold shadow"
           style={{
@@ -216,13 +212,14 @@ function RelaySentenceFooter({
           }}
           data-testid="relay-sentence-feedback"
         >
-          Correct: {spanishSentence}
+          Correct: {targetSentence}
         </div>
       )}
+      {showFeedback && <RelayOtherLanguageLine duel={duel} amAnswerer={amAnswerer} theirName={theirName} />}
 
       <RelaySentenceAudio
         duel={duel}
-        spanishSentence={spanishSentence}
+        targetSentence={targetSentence}
         showFeedback={showFeedback}
         colors={colors}
       />
@@ -237,41 +234,33 @@ function RelaySentenceFooter({
   );
 }
 
-function getAssignedSentenceItem(duel: RelaySafeDuel) {
-  const assignedIndex = duel.relayAssignedIndex;
-  const assignedItem =
-    assignedIndex === undefined
-      ? undefined
-      : duel.sessionItems[duel.itemOrder[assignedIndex]];
-  const sentenceItem =
-    assignedItem?.kind === "sentence" ? assignedItem : undefined;
-  return sentenceItem;
+/** The recording of the served sentence, which is in the answerer's language. */
+function getServedRecording(duel: ViewerSafeDuel) {
+  if (duel.relayAssignedIndex === undefined || !duel.relayServedTtsStorageId) return null;
+  const { themeId } = duel.sessionItems[duel.itemOrder[duel.relayAssignedIndex]];
+  return { storageId: duel.relayServedTtsStorageId, themeId: String(themeId) };
 }
 
 function RelaySentenceAudio({
   duel,
-  spanishSentence,
+  targetSentence,
   showFeedback,
   colors,
 }: Pick<FooterProps, "duel" | "showFeedback" | "colors"> & {
-  spanishSentence: string | undefined;
+  targetSentence: string | undefined;
 }) {
   const assignedIndex = duel.relayAssignedIndex;
-  const sentenceItem = getAssignedSentenceItem(duel);
+  const recording = getServedRecording(duel);
   const { isPlaying: isPlayingAudio, playTTS } = useTTS();
-  const canPlaySentenceAudio =
-    !!spanishSentence && !!sentenceItem?.ttsStorageId;
+  const canPlaySentenceAudio = !!targetSentence && !!recording;
   const handlePlaySentenceAudio = useCallback(() => {
-    if (!spanishSentence || !sentenceItem?.ttsStorageId) return;
+    if (!targetSentence || !recording) return;
     void playTTS(
       `relay-sentence-${duel._id}-${assignedIndex ?? "none"}`,
-      spanishSentence,
-      {
-        storageId: sentenceItem.ttsStorageId,
-        themeId: String(sentenceItem.themeId),
-      },
+      targetSentence,
+      recording,
     );
-  }, [assignedIndex, duel._id, playTTS, sentenceItem, spanishSentence]);
+  }, [assignedIndex, duel._id, playTTS, recording, targetSentence]);
 
   return (
     <>

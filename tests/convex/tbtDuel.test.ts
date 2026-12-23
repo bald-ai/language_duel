@@ -43,7 +43,7 @@ function sentenceQuestion(): NonNullable<DuelDoc["duelQuestions"]>[number] {
   return {
     kind: "sentence",
     englishPrompt: "I eat bread",
-    spanishSentence: "Yo como pan",
+    targetSentence: "Yo como pan",
     tilePool: ["Yo", "como", "pan", "tú"],
     tileMeanings: [null, null, null, null],
   };
@@ -60,7 +60,7 @@ function tbtDuelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
       {
         kind: "sentence",
         englishPrompt: "I eat bread",
-        spanishSentence: "Yo como pan",
+        targetSentence: "Yo como pan",
         wordMeanings: ["I", "eat", "bread"],
         freeWordPositions: [],
         distractors: ["tú"],
@@ -70,7 +70,7 @@ function tbtDuelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
       {
         kind: "sentence",
         englishPrompt: "You drink water",
-        spanishSentence: "Tú bebes agua",
+        targetSentence: "Tú bebes agua",
         wordMeanings: ["you", "drink", "water"],
         freeWordPositions: [],
         distractors: ["yo"],

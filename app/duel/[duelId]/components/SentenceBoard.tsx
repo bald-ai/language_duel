@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation } from "convex/react";
 import { toast } from "sonner";
 import { api } from "@/convex/_generated/api";
-import type { Doc } from "@/convex/_generated/dataModel";
+import type { ViewerSafeDuel } from "@/convex/helpers/viewerSafeDuel";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { SpeakerIcon } from "@/app/components/icons";
 import { useTTS } from "@/hooks/useTTS";
@@ -26,14 +26,14 @@ import { useSabotageEffect } from "../hooks/useSabotageEffect";
 import type { ViewerSafeSentenceSessionItem } from "../hooks/duelSessionTypes";
 
 interface SentenceBoardProps {
-  duel: Doc<"duels">;
+  duel: ViewerSafeDuel;
   sessionItem: ViewerSafeSentenceSessionItem;
   question: {
     kind: "sentence";
     englishPrompt: string;
     tilePool: string[];
     tileMeanings?: Array<string | null>;
-    spanishSentence?: string;
+    targetSentence?: string;
     answerRevealedToViewer?: boolean;
   };
   viewerRole: "challenger" | "opponent";
@@ -395,18 +395,18 @@ function SentenceBoardFeedback({
   const { isPlaying: isPlayingAudio, playTTS } = useTTS();
   const canPlaySentenceAudio =
     question.answerRevealedToViewer === true &&
-    !!question.spanishSentence &&
+    !!question.targetSentence &&
     !!sessionItem.ttsStorageId;
   const handlePlaySentenceAudio = useCallback(() => {
     if (
       !canPlaySentenceAudio ||
-      !question.spanishSentence ||
+      !question.targetSentence ||
       !sessionItem.ttsStorageId
     )
       return;
     void playTTS(
       `duel-sentence-${duel._id}-${duel.currentItemIndex}`,
-      question.spanishSentence,
+      question.targetSentence,
       {
         storageId: sessionItem.ttsStorageId,
         themeId: String(sessionItem.themeId),
@@ -417,14 +417,14 @@ function SentenceBoardFeedback({
     duel._id,
     duel.currentItemIndex,
     playTTS,
-    question.spanishSentence,
+    question.targetSentence,
     sessionItem.themeId,
     sessionItem.ttsStorageId,
   ]);
 
   return (
     <>
-      {question.answerRevealedToViewer === true && question.spanishSentence && (
+      {question.answerRevealedToViewer === true && question.targetSentence && (
         <div
           className="mt-5 w-full max-w-md rounded-xl border-2 p-3 text-center text-sm font-semibold shadow"
           style={{
@@ -434,7 +434,7 @@ function SentenceBoardFeedback({
           }}
           data-testid="sentence-feedback"
         >
-          Correct: {question.spanishSentence}
+          Correct: {question.targetSentence}
         </div>
       )}
 

@@ -11,8 +11,8 @@ function wordTheme(overrides: Partial<Extract<ThemeWithOwner, { contentType: "wo
   return { _id: "word" as Id<"themes">, _creationTime: 1, createdAt: 1, ownerId: "user" as Id<"users">, name: "Animals", description: "Animal words", contentType: "word", wordType: "nouns", words: [{ word: "cat", answer: "gato", wrongAnswers: ["perro"] }], visibility: "private", isOwner: true, canEdit: true, ...overrides };
 }
 function sentenceTheme(): ThemeWithOwner {
-  const round = { englishPrompt: "I eat bread", spanishSentence: "Yo como pan", wordMeanings: ["I", "eat", "bread"], freeWordPositions: [], distractors: ["Tu"], ttsStorageId: "audio" as Id<"_storage"> };
-  return { _id: "sentence" as Id<"themes">, _creationTime: 1, createdAt: 1, ownerId: "friend" as Id<"users">, name: "Food", description: "Food sentences", contentType: "sentence", sentenceRounds: [round, { ...round, englishPrompt: "You eat bread", spanishSentence: "Tu comes pan" }], visibility: "shared", isOwner: false, canEdit: false, ownerNickname: "Friend" };
+  const round = { englishPrompt: "I eat bread", targetSentence: "Yo como pan", wordMeanings: ["I", "eat", "bread"], freeWordPositions: [], distractors: ["Tu"], ttsStorageId: "audio" as Id<"_storage"> };
+  return { _id: "sentence" as Id<"themes">, _creationTime: 1, createdAt: 1, ownerId: "friend" as Id<"users">, name: "Food", description: "Food sentences", contentType: "sentence", sentenceRounds: [round, { ...round, englishPrompt: "You eat bread", targetSentence: "Tu comes pan" }], visibility: "shared", isOwner: false, canEdit: false, ownerNickname: "Friend" };
 }
 function props(overrides: Partial<ComponentProps<typeof ThemeList>> = {}): ComponentProps<typeof ThemeList> {
   return { themes: [wordTheme(), sentenceTheme()], deletingThemeId: null, duplicatingThemeId: null, onOpenTheme: vi.fn(), onDeleteTheme: vi.fn(), onDuplicateTheme: vi.fn(), onGenerateNew: vi.fn(), onBack: vi.fn(), ...overrides };

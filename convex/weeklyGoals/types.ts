@@ -6,6 +6,7 @@ import type {
   WeeklyGoalLockState,
 } from "../../lib/weeklyGoals";
 import type { BossType } from "../../lib/limitedLives";
+import type { LearningLanguage } from "../../lib/languages";
 import type { UserSummary } from "../helpers/userSummary";
 
 export type { BossType };
@@ -19,6 +20,8 @@ export interface GoalWithUsers {
   creator: UserSummary | null;
   partner: UserSummary | null;
   viewerRole: GoalRole;
+  /** The language the viewer practices this goal in. */
+  viewerLanguage: LearningLanguage;
   lockState: WeeklyGoalLockState;
   effectiveStatus: WeeklyGoalLifecycleStatus;
   miniBossStatus: WeeklyGoalBossStatus;

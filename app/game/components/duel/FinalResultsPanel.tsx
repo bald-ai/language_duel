@@ -20,6 +20,8 @@ interface FinalResultsPanelProps {
   bossType?: BossType;
   livesRemaining?: number;
   livesTotal?: number;
+  /** Both players' languages side by side, for a mixed-language duel. */
+  comparison?: React.ReactNode;
 }
 
 /**
@@ -36,6 +38,7 @@ export function FinalResultsPanel({
   bossType,
   livesRemaining,
   livesTotal,
+  comparison,
 }: FinalResultsPanelProps) {
   const colors = useAppearanceColors();
   const result = resultAnnouncement({
@@ -94,6 +97,8 @@ export function FinalResultsPanel({
           myScore={myScore}
           theirScore={theirScore}
         />
+
+        {comparison}
 
         <button
           onClick={onBackToHome}

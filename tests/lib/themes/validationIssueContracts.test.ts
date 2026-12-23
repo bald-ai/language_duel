@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 import { collectSentenceRoundIssues, formatSentenceRoundIssue, type SentenceRoundIssue } from "@/lib/themes/sentenceValidation";
 import { collectThemeIssues, formatThemeValidationIssue, type ThemeWordInput } from "@/lib/themes/serverValidation";
 import type { SentenceRoundInput } from "@/lib/themes/sentenceTypes";
-import { SENTENCE_ENGLISH_PROMPT_MAX_LENGTH, SENTENCE_SPANISH_TOKEN_MAX_LENGTH, SENTENCE_DISTRACTOR_MAX_LENGTH } from "@/lib/themes/sentenceConstants";
+import { SENTENCE_ENGLISH_PROMPT_MAX_LENGTH, SENTENCE_TARGET_TOKEN_MAX_LENGTH, SENTENCE_DISTRACTOR_MAX_LENGTH } from "@/lib/themes/sentenceConstants";
 
-const valid = { englishPrompt: "I want coffee", spanishSentence: "Quiero café.", distractors: ["agua", "pan", "leche"] };
+const valid = { englishPrompt: "I want coffee", targetSentence: "Quiero café.", distractors: ["agua", "pan", "leche"] };
 describe("sentence validation boundary and issue order", () => {
   it("reports malformed raw fields without throwing or hiding later problems", () => {
-    const round = { englishPrompt: null, spanishSentence: 3, distractors: null } as unknown as SentenceRoundInput;
+    const round = { englishPrompt: null, targetSentence: 3, distractors: null } as unknown as SentenceRoundInput;
     expect(collectSentenceRoundIssues([round])).toEqual([
-      { type: "english_empty", roundIndex: 0 }, { type: "spanish_empty", roundIndex: 0 }, { type: "distractor_count", roundIndex: 0, actualCount: 0 },
+      { type: "english_empty", roundIndex: 0 }, { type: "target_empty", roundIndex: 0 }, { type: "distractor_count", roundIndex: 0, actualCount: 0 },
     ]);
   });
   it.each([null, "bad"])("reports malformed meanings and free positions %j", value => {
@@ -19,13 +19,13 @@ describe("sentence validation boundary and issue order", () => {
     ]);
   });
   it("accepts exact field limits and rejects the following character", () => {
-    const round = { ...valid, englishPrompt: "x".repeat(SENTENCE_ENGLISH_PROMPT_MAX_LENGTH), spanishSentence: "x".repeat(SENTENCE_SPANISH_TOKEN_MAX_LENGTH) + " y", distractors: ["z".repeat(SENTENCE_DISTRACTOR_MAX_LENGTH), "pan", "leche"] };
+    const round = { ...valid, englishPrompt: "x".repeat(SENTENCE_ENGLISH_PROMPT_MAX_LENGTH), targetSentence: "x".repeat(SENTENCE_TARGET_TOKEN_MAX_LENGTH) + " y", distractors: ["z".repeat(SENTENCE_DISTRACTOR_MAX_LENGTH), "pan", "leche"] };
     expect(collectSentenceRoundIssues([round])).toEqual([]);
-    const issues = collectSentenceRoundIssues([{ ...round, englishPrompt: round.englishPrompt + "x", spanishSentence: "x" + round.spanishSentence, distractors: [round.distractors[0] + "z", "pan", "leche"] }]);
-    expect(issues.map(issue => issue.type)).toEqual(["english_too_long", "spanish_token_too_long", "distractor_too_long"]);
+    const issues = collectSentenceRoundIssues([{ ...round, englishPrompt: round.englishPrompt + "x", targetSentence: "x" + round.targetSentence, distractors: [round.distractors[0] + "z", "pan", "leche"] }]);
+    expect(issues.map(issue => issue.type)).toEqual(["english_too_long", "target_token_too_long", "distractor_too_long"]);
     expect(issues.map(formatSentenceRoundIssue)).toEqual([
       `Sentence 1: English prompt must be at most ${SENTENCE_ENGLISH_PROMPT_MAX_LENGTH} characters`,
-      `Sentence 1: Spanish word "${"x".repeat(SENTENCE_SPANISH_TOKEN_MAX_LENGTH + 1)}" must be at most ${SENTENCE_SPANISH_TOKEN_MAX_LENGTH} characters`,
+      `Sentence 1: Spanish word "${"x".repeat(SENTENCE_TARGET_TOKEN_MAX_LENGTH + 1)}" must be at most ${SENTENCE_TARGET_TOKEN_MAX_LENGTH} characters`,
       `Sentence 1: distractor 1 must be at most ${SENTENCE_DISTRACTOR_MAX_LENGTH} characters`,
     ]);
   });

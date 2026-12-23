@@ -767,8 +767,8 @@ describe("two-player countdown handshake", () => {
 describe("sentence answer mutation", () => {
   const submit = (answerSentenceRound as unknown as { _handler: (ctx: unknown, args: { duelId: Id<"duels">; questionIndex: number; timedOut: boolean }) => Promise<unknown> })._handler;
   function setup() {
-    const duel = duelDoc({ sessionItems: [{ kind: "sentence", englishPrompt: "I want coffee", spanishSentence: "Quiero cafe", wordMeanings: ["I want", "coffee"], freeWordPositions: [], distractors: ["leche", "agua", "pan"], themeId: "theme_1" as Id<"themes">, themeName: "Cafe" }],
-      duelQuestions: [{ kind: "sentence", englishPrompt: "I want coffee", spanishSentence: "Quiero cafe", tilePool: ["Quiero", "cafe", "leche"], tileMeanings: ["I want", "coffee", "milk"] }],
+    const duel = duelDoc({ sessionItems: [{ kind: "sentence", englishPrompt: "I want coffee", targetSentence: "Quiero cafe", wordMeanings: ["I want", "coffee"], freeWordPositions: [], distractors: ["leche", "agua", "pan"], themeId: "theme_1" as Id<"themes">, themeName: "Cafe" }],
+      duelQuestions: [{ kind: "sentence", englishPrompt: "I want coffee", targetSentence: "Quiero cafe", tilePool: ["Quiero", "cafe", "leche"], tileMeanings: ["I want", "coffee", "milk"] }],
       sentenceProgress: [{ questionIndex: 0, role: "challenger", placedTileIndices: [0, 1], mistakes: 0, completed: true, finalized: false, failedConfirms: 0 }],
     });
     const db = new InMemoryDb(); db.duels.push(duel); db.users.push(userDoc(), userDoc({ _id: "user_2" as Id<"users">, clerkId: "clerk_2" }));

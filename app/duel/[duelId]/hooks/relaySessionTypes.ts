@@ -1,30 +1,23 @@
-import type { Doc } from "@/convex/_generated/dataModel";
-
-type BaseQuestion = NonNullable<Doc<"duels">["duelQuestions"]>[number];
-type WordBaseQuestion = Extract<BaseQuestion, { kind: "word" }>;
-type SentenceBaseQuestion = Extract<BaseQuestion, { kind: "sentence" }>;
+import { getLanguageName } from "@/lib/languages";
+import type { ViewerSafeDuel, ViewerSafeDuelQuestion } from "@/convex/helpers/viewerSafeDuel";
 
 /**
- * The relay served question as shipped by `getDuel`: revealed (with answer key)
- * during feedback / after the duel ends, masked during the answer phase. A
- * position is either a word (MC grid, `correctOption` hidden while masked) or a
- * sentence (tile board, `spanishSentence` hidden while masked); both keep
- * `tilePool`/`englishPrompt`/`options`. Mirrors `buildRelaySafeDuel` in
- * `convex/duels.ts`.
+ * The question on the relay table: revealed during feedback and after the duel,
+ * masked while the answerer is on it. It is in the answerer's language.
  */
-export type RelayServedQuestion =
-  | (WordBaseQuestion & { answerRevealedToViewer: true })
-  | (Omit<WordBaseQuestion, "correctOption"> & { answerRevealedToViewer: false })
-  | (SentenceBaseQuestion & { answerRevealedToViewer: true })
-  | (Omit<SentenceBaseQuestion, "spanishSentence"> & { answerRevealedToViewer: false });
+export type RelayServedQuestion = ViewerSafeDuelQuestion;
 
 /**
- * A relay duel as seen through the viewer-safe DTO: the stored doc minus the
- * server-only answer keys, plus the two computed relay fields. The page hands
- * down a `Doc<"duels">` (relay state fields live on it already); the relay
- * session recovers the computed fields with a single cast to this type.
+ * Who handed the round to whom. The picker of a mixed-language duel also reads
+ * which language their friend has to answer in.
  */
-export type RelaySafeDuel = Doc<"duels"> & {
-  relayServedQuestion: RelayServedQuestion | null;
-  relayRemainingPositions: number[];
-};
+export function getRelayHandOffLabel(
+  duel: Pick<ViewerSafeDuel, "viewerLanguage" | "partnerLanguage">,
+  amAnswerer: boolean,
+  theirName: string
+): string {
+  if (amAnswerer) return `from ${theirName}`;
+  return duel.viewerLanguage === duel.partnerLanguage
+    ? `to ${theirName}`
+    : `to ${theirName} in ${getLanguageName(duel.partnerLanguage)}`;
+}

@@ -6,12 +6,14 @@ import { BackButton } from "@/app/components/BackButton";
 import {
   SENTENCE_DISTRACTOR_MAX_LENGTH,
   SENTENCE_ENGLISH_PROMPT_MAX_LENGTH,
-  SENTENCE_SPANISH_TOKEN_MAX_LENGTH,
+  SENTENCE_TARGET_TOKEN_MAX_LENGTH,
 } from "@/lib/themes/sentenceConstants";
+import { LEARNING_LANGUAGE_CONFIG, getLanguageName, type LearningLanguage } from "@/lib/languages";
 import type { SentenceRoundField } from "./SentenceRoundCard";
 
 interface SentenceRoundEditorProps {
   themeName: string;
+  language: LearningLanguage;
   roundIndex: number;
   field: SentenceRoundField;
   distractorIndex?: number;
@@ -24,21 +26,25 @@ function maxLengthFor(
   field: SentenceRoundField
 ): number {
   if (field === "english") return SENTENCE_ENGLISH_PROMPT_MAX_LENGTH;
-  // Spanish sentence is editable as a single string; cap is 8 tokens worth.
-  if (field === "spanish") return SENTENCE_SPANISH_TOKEN_MAX_LENGTH * 8 + 16;
+  // The target sentence is editable as a single string; cap is 8 tokens worth.
+  if (field === "target") return SENTENCE_TARGET_TOKEN_MAX_LENGTH * 8 + 16;
   return SENTENCE_DISTRACTOR_MAX_LENGTH;
 }
 
-function fieldLabel(field: SentenceRoundField, distractorIndex?: number): string {
+function fieldLabel(
+  field: SentenceRoundField,
+  language: LearningLanguage,
+  distractorIndex?: number
+): string {
   if (field === "english") return "English prompt";
-  if (field === "spanish") return "Spanish sentence";
+  if (field === "target") return `${getLanguageName(language)} sentence`;
   return `Distractor ${typeof distractorIndex === "number" ? distractorIndex + 1 : ""}`.trim();
 }
 
-function placeholderFor(field: SentenceRoundField): string {
+function placeholderFor(field: SentenceRoundField, language: LearningLanguage): string {
   if (field === "english") return 'e.g. "I want coffee"';
-  if (field === "spanish") return "e.g. Quiero cafe.";
-  return "one Spanish word";
+  if (field === "target") return `e.g. ${LEARNING_LANGUAGE_CONFIG[language].exampleSentence}`;
+  return `one ${getLanguageName(language)} word`;
 }
 
 /**
@@ -48,6 +54,7 @@ function placeholderFor(field: SentenceRoundField): string {
  */
 export function SentenceRoundEditor({
   themeName,
+  language,
   roundIndex,
   field,
   distractorIndex,
@@ -63,7 +70,7 @@ export function SentenceRoundEditor({
     setValue(initialValue);
   }, [initialValue]);
 
-  const isMultiline = field === "spanish" || field === "english";
+  const isMultiline = field === "target" || field === "english";
 
   return (
     <div className="w-full flex-1 min-h-0 flex flex-col">
@@ -79,7 +86,7 @@ export function SentenceRoundEditor({
           {themeName} · Sentence {roundIndex + 1}
         </div>
         <div className="text-base font-bold mt-1" style={{ color: colors.text.DEFAULT }}>
-          {fieldLabel(field, distractorIndex)}
+          {fieldLabel(field, language, distractorIndex)}
         </div>
       </div>
 
@@ -97,7 +104,7 @@ export function SentenceRoundEditor({
             onChange={(event) => {
               if (event.target.value.length <= max) setValue(event.target.value);
             }}
-            placeholder={placeholderFor(field)}
+            placeholder={placeholderFor(field, language)}
             rows={3}
             className="w-full p-4 border-2 rounded-xl focus:outline-none placeholder:opacity-60"
             style={{
@@ -115,7 +122,7 @@ export function SentenceRoundEditor({
             onChange={(event) => {
               if (event.target.value.length <= max) setValue(event.target.value);
             }}
-            placeholder={placeholderFor(field)}
+            placeholder={placeholderFor(field, language)}
             maxLength={max}
             className="w-full p-4 border-2 rounded-xl focus:outline-none placeholder:opacity-60"
             style={{

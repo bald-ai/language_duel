@@ -13,6 +13,8 @@ import {
   getDifficultyForIndex,
   type DuelDifficultyPreset,
 } from "./difficultyUtils";
+import type { LearningLanguage } from "./languages";
+import { stripAnswerMarker } from "./stringUtils";
 import { buildSentenceQuestionSnapshot } from "./sentenceGameplay/engine";
 import { SENTENCE_DISTRACTOR_COUNT_BY_LEVEL } from "./themes/sentenceConstants";
 import type { SentenceQuestionSnapshot } from "./sentenceGameplay/types";
@@ -49,29 +51,36 @@ function getPointsForDifficulty(difficulty: ShuffleDifficultyInfo | DifficultyIn
 export function buildDuelQuestionSnapshot(
   word: WordEntry,
   questionIndex: number,
-  difficulty: ShuffleDifficultyInfo
+  difficulty: ShuffleDifficultyInfo,
+  language: LearningLanguage
 ): WordQuestionSnapshot {
-  if (!word.wrongAnswers.length) {
+  // Markers like "(Irr)" or "(f)" only ever sit on the correct answer, so an
+  // option that kept its marker would give the question away.
+  const answer = stripAnswerMarker(word.answer);
+  const wrongAnswers = word.wrongAnswers.map(stripAnswerMarker);
+  if (!wrongAnswers.length) {
     return {
       kind: "word",
       options: [],
-      correctOption: word.answer,
+      correctOption: answer,
       difficulty: difficulty.level,
       points: getPointsForDifficulty(difficulty),
     };
   }
 
   // Create seed from word content + question index for deterministic shuffle
+  // The English word keeps "None of the above" on the same questions for both
+  // players of a mixed-language duel.
   const seedString = `${word.word}::${questionIndex}`;
   const baseSeed = hashSeed(seedString);
   const random = mulberry32(baseSeed);
 
   // Shuffle all wrong answers first, then pick the required count
-  const shuffledWrong = seededShuffle(word.wrongAnswers, baseSeed);
+  const shuffledWrong = seededShuffle(wrongAnswers, baseSeed);
   const selectedWrong = shuffledWrong.slice(0, difficulty.wrongCount);
 
   let answers: string[];
-  let correctOption = word.answer;
+  let correctOption = answer;
 
   if (difficulty.level === "hard") {
     // For hard: configurable chance "None of the above" is the correct answer
@@ -85,15 +94,16 @@ export function buildDuelQuestionSnapshot(
       // Drop one wrong answer so "None" takes its slot and the total still
       // matches the hard-mode option count.
       const fewerWrong = selectedWrong.slice(0, Math.max(0, difficulty.wrongCount - 1));
-      answers = [word.answer, ...fewerWrong, NONE_OF_ABOVE];
+      answers = [answer, ...fewerWrong, NONE_OF_ABOVE];
     }
   } else {
     // Easy/medium: correct answer + wrong answers
-    answers = [word.answer, ...selectedWrong];
+    answers = [answer, ...selectedWrong];
   }
 
-  // Final shuffle of all options using a new seed offset
-  const shuffleSeed = hashSeed(`${seedString}::final`);
+  // Final shuffle of all options using a new seed offset. The language is part of
+  // the seed: "top left" must not be a tip for a partner learning another one.
+  const shuffleSeed = hashSeed(`${seedString}::final::${language}`);
   return {
     kind: "word",
     options: seededShuffle(answers, shuffleSeed),
@@ -112,6 +122,7 @@ export function buildDuelQuestionSnapshot(
 export function buildDuelQuestionSet(
   items: SessionItem[],
   itemOrder: number[],
+  language: LearningLanguage,
   preset: DuelDifficultyPreset = "easy"
 ): DuelQuestionSnapshot[] {
   // Word-only positions drive the progressive difficulty distribution; sentence
@@ -132,17 +143,18 @@ export function buildDuelQuestionSet(
       // always comes from the constant, never a literal here.
       return buildSentenceQuestionSnapshot({
         englishPrompt: item.englishPrompt,
-        spanishSentence: item.spanishSentence,
+        targetSentence: item.targetSentence,
         wordMeanings: item.wordMeanings,
         freeWordPositions: item.freeWordPositions,
         distractors: item.distractors,
         questionIndex,
+        language,
         distractorCount: SENTENCE_DISTRACTOR_COUNT_BY_LEVEL[preset],
       });
     }
     const difficulty = getDifficultyForIndex(wordPositionIndex, distribution);
     wordPositionIndex += 1;
-    return buildDuelQuestionSnapshot(item, questionIndex, difficulty);
+    return buildDuelQuestionSnapshot(item, questionIndex, difficulty, language);
   });
 }
 
@@ -158,6 +170,7 @@ export type RelayQuestionLevel = "medium" | "hard";
 export function buildRelayQuestionSet(
   items: SessionItem[],
   itemOrder: number[],
+  language: LearningLanguage,
   level: RelayQuestionLevel
 ): DuelQuestionSnapshot[] {
   return itemOrder.map((sessionIndex, questionIndex) => {
@@ -168,11 +181,12 @@ export function buildRelayQuestionSet(
       // 1 distractor (easy). The count comes from the table, never a literal.
       return buildSentenceQuestionSnapshot({
         englishPrompt: item.englishPrompt,
-        spanishSentence: item.spanishSentence,
+        targetSentence: item.targetSentence,
         wordMeanings: item.wordMeanings,
         freeWordPositions: item.freeWordPositions,
         distractors: item.distractors,
         questionIndex,
+        language,
         distractorCount: SENTENCE_DISTRACTOR_COUNT_BY_LEVEL.easy,
       });
     }
@@ -180,10 +194,12 @@ export function buildRelayQuestionSet(
       throw new Error("unknown session item kind");
     }
     return {
-      ...buildDuelQuestionSnapshot(item, questionIndex, {
-        level,
-        wrongCount: DIFFICULTY_WRONG_COUNT[level],
-      }),
+      ...buildDuelQuestionSnapshot(
+        item,
+        questionIndex,
+        { level, wrongCount: DIFFICULTY_WRONG_COUNT[level] },
+        language
+      ),
       points: RELAY_QUESTION_POINTS,
     };
   });

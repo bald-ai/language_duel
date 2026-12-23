@@ -22,7 +22,7 @@ function makeWord(overrides: Partial<ThemeWordWithTts>): ThemeWordWithTts {
 function makeRound(overrides: Partial<SentenceRoundWithTts>): SentenceRoundWithTts {
   return {
     englishPrompt: "The cat sleeps",
-    spanishSentence: "El gato duerme",
+    targetSentence: "El gato duerme",
     distractors: ["come", "corre", "salta"],
     ...overrides,
   };
@@ -99,7 +99,7 @@ describe("sentence theme TTS invalidation rules", () => {
   it("invalidates when the Spanish sentence changes", () => {
     const previousRounds = [makeRound({ ttsStorageId: "st_1" })];
     // A changed Spanish sentence is a different identity, so the audio drops.
-    const nextRounds = [makeRound({ spanishSentence: "El gato corre", ttsStorageId: "st_1" })];
+    const nextRounds = [makeRound({ targetSentence: "El gato corre", ttsStorageId: "st_1" })];
 
     const reconciled = reconcileThemeSentenceTts(previousRounds, nextRounds);
 
@@ -126,13 +126,13 @@ describe("sentence theme TTS invalidation rules", () => {
 
   it("preserves TTS on reorder and only invalidates new/changed rounds", () => {
     const previousRounds = [
-      makeRound({ englishPrompt: "The cat sleeps", spanishSentence: "El gato duerme", ttsStorageId: "st_cat" }),
-      makeRound({ englishPrompt: "The dog runs", spanishSentence: "El perro corre", ttsStorageId: "st_dog" }),
+      makeRound({ englishPrompt: "The cat sleeps", targetSentence: "El gato duerme", ttsStorageId: "st_cat" }),
+      makeRound({ englishPrompt: "The dog runs", targetSentence: "El perro corre", ttsStorageId: "st_dog" }),
     ];
     const nextRounds = [
-      makeRound({ englishPrompt: "The dog runs", spanishSentence: "El perro corre" }),
-      makeRound({ englishPrompt: "The bird flies", spanishSentence: "El pajaro vuela", ttsStorageId: "st_old" }),
-      makeRound({ englishPrompt: "The cat sleeps", spanishSentence: "El gato duerme" }),
+      makeRound({ englishPrompt: "The dog runs", targetSentence: "El perro corre" }),
+      makeRound({ englishPrompt: "The bird flies", targetSentence: "El pajaro vuela", ttsStorageId: "st_old" }),
+      makeRound({ englishPrompt: "The cat sleeps", targetSentence: "El gato duerme" }),
     ];
 
     const reconciled = reconcileThemeSentenceTts(previousRounds, nextRounds);
@@ -233,11 +233,11 @@ describe("safe apply of generated sentence TTS IDs", () => {
   });
 
   it("skips a stale result when the round was edited during generation", () => {
-    const currentRounds = [makeRound({ spanishSentence: "El gato corre", ttsStorageId: undefined })];
+    const currentRounds = [makeRound({ targetSentence: "El gato corre", ttsStorageId: undefined })];
 
     const result = applyGeneratedTts(SENTENCE_TTS_SHAPE, currentRounds, [
       // Signature captured against the old Spanish sentence.
-      sentenceApply(0, makeRound({ spanishSentence: "El gato duerme" }), "st_stale"),
+      sentenceApply(0, makeRound({ targetSentence: "El gato duerme" }), "st_stale"),
     ]);
 
     expect(result.applied).toBe(0);
@@ -273,15 +273,15 @@ describe("shape invalidation signatures", () => {
   });
 
   it("sentence signature changes on English or Spanish edits but not distractors", () => {
-    const base = makeRound({ englishPrompt: "The cat sleeps", spanishSentence: "El gato duerme" });
+    const base = makeRound({ englishPrompt: "The cat sleeps", targetSentence: "El gato duerme" });
     const distractorsChanged = makeRound({ distractors: ["a", "b", "c"] });
     const englishChanged = makeRound({ englishPrompt: "The cat is sleeping" });
-    const spanishChanged = makeRound({ spanishSentence: "El gato corre" });
+    const targetChanged = makeRound({ targetSentence: "El gato corre" });
 
     const sig = SENTENCE_TTS_SHAPE.invalidationSignature;
     expect(sig(base)).toBe(sig(distractorsChanged));
     expect(sig(base)).not.toBe(sig(englishChanged));
-    expect(sig(base)).not.toBe(sig(spanishChanged));
+    expect(sig(base)).not.toBe(sig(targetChanged));
   });
 });
 

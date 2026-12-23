@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useCallback } from "react";
-import { stripIrr } from "@/lib/stringUtils";
+import { revealablePositions } from "@/lib/stringUtils";
 import { LETTERS_PER_HINT } from "@/app/game/constants";
 import { WordCard } from "./WordCard";
 import type { ConfidenceLevel } from "./ConfidenceSlider";
@@ -24,7 +24,7 @@ interface SoloLearnWordRowProps {
   revealLetter: (wordKey: string, position: number) => void;
   revealFullWord: (wordKey: string, answer: string) => void;
   resetWord: (wordKey: string) => void;
-  playTTS: (wordIndex: number, spanishWord: string, storageId?: string, themeId?: string) => void;
+  playTTS: (wordIndex: number, answer: string, storageId?: string, themeId?: string) => void;
   dataTestIdBase?: string;
 }
 
@@ -47,7 +47,7 @@ export const SoloLearnWordRow = memo(function SoloLearnWordRow({
   playTTS,
   dataTestIdBase,
 }: SoloLearnWordRowProps) {
-  const totalLetters = stripIrr(word.answer).split("").filter((l) => l !== " ").length;
+  const totalLetters = revealablePositions(word.answer).length;
   const maxHints = Math.ceil(totalLetters / LETTERS_PER_HINT);
   const hintsRemaining = Math.max(0, maxHints - hintState.hintCount);
 

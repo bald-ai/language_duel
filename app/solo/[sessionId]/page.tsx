@@ -11,6 +11,8 @@ import { useSoloSession } from "./hooks/useSoloSession";
 import { useSoloCompletionReporting } from "./hooks/useSoloCompletionReporting";
 import { CompletionScreen } from "./components/CompletionScreen";
 import { SoloQuestion } from "./components/SoloQuestion";
+import { LanguageBadge } from "@/app/components/LanguageBadge";
+import type { LearningLanguage } from "@/lib/languages";
 import { SentenceClozeQuestion } from "./components/SentenceClozeQuestion";
 import { getDirectionalCopy } from "./translationDirection";
 
@@ -36,6 +38,7 @@ export default function SoloPracticePage() {
   const {
     status,
     statusMessage,
+    language,
     sessionItems,
     themeSummary,
     soloPracticeSessionId,
@@ -51,7 +54,7 @@ export default function SoloPracticePage() {
     [confidenceParam]
   );
 
-  const practice = useSoloSession({ items: sessionItems, initialConfidenceByItemIndex });
+  const practice = useSoloSession({ items: sessionItems, language, initialConfidenceByItemIndex });
   const { session, handleCorrect, currentItem } = practice;
 
   const { handleCorrectWithProgress } = useSoloCompletionReporting({
@@ -77,9 +80,9 @@ export default function SoloPracticePage() {
   );
 
   const playSentenceAudio = useCallback(
-    (ttsKey: string, spanishSentence: string, storageId?: string, themeId?: string) => {
+    (ttsKey: string, targetSentence: string, storageId?: string, themeId?: string) => {
       if (!storageId) return;
-      void playTTS(ttsKey, spanishSentence, { storageId, themeId });
+      void playTTS(ttsKey, targetSentence, { storageId, themeId });
     },
     [playTTS]
   );
@@ -125,7 +128,7 @@ export default function SoloPracticePage() {
   return (
     <SoloPracticeContent
       practice={practice} currentItem={currentItem} itemCount={sessionItems.length}
-      themeSummary={themeSummary} returnLabel={returnLabel} hasMultipleThemes={hasMultipleThemes}
+      language={language} themeSummary={themeSummary} returnLabel={returnLabel} hasMultipleThemes={hasMultipleThemes}
       handleExit={handleExit} handleCorrectWithProgress={handleCorrectWithProgress}
       playingWordKey={playingWordKey} playSentenceAudio={playSentenceAudio}
     />
@@ -133,12 +136,13 @@ export default function SoloPracticePage() {
 }
 
 function SoloPracticeContent({
-  practice, currentItem, itemCount, themeSummary, returnLabel, hasMultipleThemes,
+  practice, currentItem, itemCount, language, themeSummary, returnLabel, hasMultipleThemes,
   handleExit, handleCorrectWithProgress, playingWordKey, playSentenceAudio,
 }: {
   practice: ReturnType<typeof useSoloSession>;
   currentItem: SessionItem;
   itemCount: number;
+  language: LearningLanguage;
   themeSummary: string;
   returnLabel: string;
   hasMultipleThemes: boolean;
@@ -171,6 +175,7 @@ function SoloPracticeContent({
         color: colors.text.muted,
       }}
     >
+      <LanguageBadge language={language} />
       <span className="truncate max-w-[240px]">{themeSummary}</span>
     </div>
   );
@@ -183,7 +188,8 @@ function SoloPracticeContent({
       (() => {
         const directionalCopy = getDirectionalCopy(
           currentItem,
-          session.translationDirection
+          session.translationDirection,
+          language
         );
         return (
           <SoloQuestion
@@ -208,6 +214,7 @@ function SoloPracticeContent({
         key={`sentence-${session.questionKey}`}
         session={session}
         currentSentence={currentItem}
+        language={language}
         hasMultipleThemes={hasMultipleThemes}
         onCorrect={handleCorrectWithProgress}
         onIncorrect={handleIncorrect}
@@ -216,7 +223,7 @@ function SoloPracticeContent({
         onPlayTTS={() =>
           playSentenceAudio(
             sentenceTTSKey,
-            currentItem.spanishSentence,
+            currentItem.targetSentence,
             currentItem.ttsStorageId,
             String(currentItem.themeId)
           )

@@ -6,6 +6,7 @@ import {
   createNotification,
   scheduleNotificationEmail,
 } from "../notificationHelpers";
+import { resolveLearningLanguage } from "../../lib/languages";
 import { WeeklyGoalRuleViolation } from "../../lib/weeklyGoals";
 import { shouldIncludeGoal } from "./readModels";
 
@@ -75,6 +76,8 @@ export async function handleCreateSharedGoal(
     creatorId: user._id,
     mode: "shared",
     partnerId,
+    creatorLanguage: resolveLearningLanguage(user),
+    partnerLanguage: resolveLearningLanguage(partner),
     themes: [],
     creatorLocked: false,
     partnerLocked: false,
@@ -123,6 +126,7 @@ export async function handleCreateSoloGoal(ctx: MutationCtx) {
   return await ctx.db.insert("weeklyGoals", {
     creatorId: user._id,
     mode: "solo",
+    creatorLanguage: resolveLearningLanguage(user),
     themes: [],
     creatorLocked: false,
     miniBossStatus: "unavailable",

@@ -7,7 +7,7 @@ import {
 } from "../helpers/themeTtsStorage";
 import { loadFriendshipsBetweenUsers } from "../helpers/relationshipPolicy";
 import { loadThemeWithViewerAccess } from "../helpers/themeAccess";
-import type { SentenceRoundWithTts, ThemeWordWithTts } from "./ttsPipeline";
+import { getThemeItems } from "../../lib/themes/languageVersions";
 
 export async function loadThemeForStoredTtsEditor(
   ctx: QueryCtx,
@@ -45,12 +45,7 @@ export async function loadTtsStorageUrlForViewer(
   const theme = await loadThemeWithViewerAccess(ctx, args.viewerId, args.themeId);
   if (!theme) return null;
 
-  // Both content types contribute live TTS references: word themes on `words`,
-  // sentence themes on `sentenceRounds`.
-  const liveStorageIds =
-    theme.contentType === "word"
-      ? collectTtsStorageIds(theme.words as ThemeWordWithTts[])
-      : collectTtsStorageIds(theme.sentenceRounds as SentenceRoundWithTts[]);
+  const liveStorageIds = collectTtsStorageIds(getThemeItems(theme));
   if (!liveStorageIds.has(args.storageId)) {
     const snapshotStorageIds = await getSnapshotReferencedStorageIdsForTheme(
       ctx,

@@ -6,6 +6,7 @@ import { getAuthenticatedUser } from "../helpers/auth";
 import { buildChallengeInvite } from "../helpers/sessionCreation";
 import { assertRelayUnavailable, assertTbtUnavailable } from "../rules/duelModeGuards";
 import { createChallengeInviteNotificationAndEmail } from "../notificationHelpers";
+import { getGoalDuelLanguages } from "../weeklyGoals/participants";
 import { SPACED_REPETITION_TOTAL_STEPS } from "../../lib/spacedRepetition";
 import { loadReadyRepetitionContext } from "./attemptMutations";
 import { getGoalPartnerIdForViewer } from "./rules";
@@ -50,6 +51,7 @@ export async function createRepetitionChallengeForCurrentUser(
     challengerId: user._id,
     opponentId,
     themeIds: goal.themes.map((theme) => theme.themeId),
+    languages: getGoalDuelLanguages(goal, user._id, opponentId),
     sourceType: "spaced_repetition",
     weeklyGoalId,
     spacedRepetitionStep: step,
@@ -63,6 +65,7 @@ export async function createRepetitionChallengeForCurrentUser(
     opponentId,
     challengeId,
     themeName: `Spaced Repetition ${step}/${SPACED_REPETITION_TOTAL_STEPS}: ${content.themeSummary}`,
+    languages: challengeInvite.languages,
     duelDifficultyPreset: challengeInvite.duelDifficultyPreset,
     duelMode: challengeInvite.duelMode,
     createdAt: now,

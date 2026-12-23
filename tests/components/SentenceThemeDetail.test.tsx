@@ -9,7 +9,7 @@ import type { SentenceRoundInput } from "@/lib/themes/sentenceTypes";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }) }));
 
 const round: SentenceRoundInput = {
-  englishPrompt: "I want coffee", spanishSentence: "Quiero cafe", distractors: ["leche", "pan", "agua"],
+  englishPrompt: "I want coffee", targetSentence: "Quiero cafe", distractors: ["leche", "pan", "agua"],
   wordMeanings: ["I want", "coffee"], freeWordPositions: [1], ttsStorageId: "audio_1" as Id<"_storage">,
 };
 function props(overrides: Partial<ComponentProps<typeof SentenceThemeDetail>> = {}): ComponentProps<typeof SentenceThemeDetail> {
@@ -25,12 +25,12 @@ describe("sentence theme detail", () => {
     render(<SentenceThemeDetail {...p} />);
     expect(screen.getByTestId("sentence-round-0-number-badge").style.backgroundImage).toContain("linear-gradient");
     expect(screen.getByTestId("sentence-round-0-english").getAttribute("data-invalid")).toBe("false");
-    expect(screen.getByTestId("sentence-round-0-spanish").getAttribute("data-invalid")).toBe("false");
+    expect(screen.getByTestId("sentence-round-0-target").getAttribute("data-invalid")).toBe("false");
     fireEvent.click(screen.getByTestId("theme-add-sentence"));
     expect(p.onOpenAddRound).toHaveBeenCalledTimes(1);
-    for (const field of ["english", "spanish", "distractor-2"]) fireEvent.click(screen.getByTestId(`sentence-round-0-${field}`));
+    for (const field of ["english", "target", "distractor-2"]) fireEvent.click(screen.getByTestId(`sentence-round-0-${field}`));
     expect(p.onEditField).toHaveBeenNthCalledWith(1, 0, "english");
-    expect(p.onEditField).toHaveBeenNthCalledWith(2, 0, "spanish");
+    expect(p.onEditField).toHaveBeenNthCalledWith(2, 0, "target");
     expect(p.onEditField).toHaveBeenNthCalledWith(3, 0, "distractor", 2);
     fireEvent.click(screen.getByTestId("sentence-round-0-free-word-0"));
     expect(p.onToggleFreeWord).toHaveBeenCalledWith(0, 0);
@@ -47,11 +47,11 @@ describe("sentence theme detail", () => {
   });
 
   it("shows per-field validation and prevents saving an invalid manual draft", () => {
-    const p = props({ localRounds: [{ englishPrompt: "", spanishSentence: "", distractors: [] }] });
+    const p = props({ localRounds: [{ englishPrompt: "", targetSentence: "", distractors: [] }] });
     render(<SentenceThemeDetail {...p} />);
     expect(screen.getByTestId("sentence-round-0-number-badge").style.backgroundImage).toBe("");
     expect(screen.getByTestId("sentence-round-0-english").getAttribute("data-invalid")).toBe("true");
-    expect(screen.getByTestId("sentence-round-0-spanish").getAttribute("data-invalid")).toBe("true");
+    expect(screen.getByTestId("sentence-round-0-target").getAttribute("data-invalid")).toBe("true");
     expect(screen.getByTestId("sentence-round-0-issue-message").textContent).not.toBe("");
     expect(screen.getByText("Tap “Edit text” to add a Spanish sentence")).not.toBeNull();
     for (let index = 0; index < 3; index++) expect(screen.getByTestId(`sentence-round-0-distractor-${index}`).textContent).toContain("—");
@@ -83,7 +83,7 @@ describe("sentence theme detail", () => {
     expect(p.onEditField).not.toHaveBeenCalled();
     expect(p.onToggleFreeWord).not.toHaveBeenCalled();
     expect(screen.queryByTestId("sentence-round-0-delete")).toBeNull();
-    expect(screen.queryByTestId("sentence-round-0-spanish")).toBeNull();
+    expect(screen.queryByTestId("sentence-round-0-target")).toBeNull();
     expect(screen.queryByTestId("theme-save")).toBeNull();
     fireEvent.click(screen.getByTestId("sentence-round-0-play-tts"));
     expect(p.onPlaySentenceTTS).toHaveBeenCalledTimes(1);
@@ -98,12 +98,12 @@ describe("sentence theme detail", () => {
 
   it("handles unavailable audio callback and missing translations in a manual card", () => {
     const p = { round: { ...round, wordMeanings: undefined }, index: 2, canEdit: true,
-      issues: { isDuplicate: false, englishHasIssue: false, spanishHasIssue: false, distractorHasIssue: new Set<number>(), issueMessage: null },
+      issues: { isDuplicate: false, englishHasIssue: false, targetSentenceHasIssue: false, distractorHasIssue: new Set<number>(), issueMessage: null },
       onEditField: vi.fn(), onToggleFreeWord: vi.fn(), onDeleteRound: vi.fn() };
     const { rerender } = render(<SentenceRoundCard {...p} />);
     fireEvent.click(screen.getByTestId("sentence-round-2-play-tts"));
     expect(screen.getByTestId("sentence-round-2-free-word-1-meaning").textContent).toBe("placeholder");
-    rerender(<SentenceRoundCard {...p} canEdit={false} round={{ ...round, spanishSentence: "" }} />);
+    rerender(<SentenceRoundCard {...p} canEdit={false} round={{ ...round, targetSentence: "" }} />);
     expect(screen.queryByTestId("sentence-round-2-free-word-0")).toBeNull();
     expect(screen.getByTestId("sentence-round-2-free-words").textContent).toContain("—");
   });

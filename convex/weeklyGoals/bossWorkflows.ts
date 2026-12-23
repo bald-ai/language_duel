@@ -15,6 +15,7 @@ import {
   createChallengeInviteNotificationAndEmail,
   upsertWeeklyGoalNotificationForGoal,
 } from "../notificationHelpers";
+import type { LearningLanguage } from "../../lib/languages";
 import { buildSessionItems } from "../../lib/sessionItems";
 import {
   getEffectiveBigBossStatus,
@@ -25,6 +26,8 @@ import {
 import { ensureRepetitionRecordsForCompletedGoal } from "../weeklyGoalRepetitions";
 import type { BossType } from "./types";
 import {
+  getGoalDuelLanguages,
+  getGoalLanguage,
   getGoalParticipantIds,
   isGoalParticipant,
 } from "./participants";
@@ -41,8 +44,11 @@ export function getEligibleThemeIdsForBoss(
   return goal.themes.map((t) => t.themeId);
 }
 
-export function buildBossSessionItems(themes: Awaited<ReturnType<typeof loadThemesByIds>>) {
-  const fullSessionItems = buildSessionItems(themes);
+export function buildBossSessionItems(
+  themes: Awaited<ReturnType<typeof loadThemesByIds>>,
+  language: LearningLanguage
+) {
+  const fullSessionItems = buildSessionItems(themes, language);
 
   if (fullSessionItems.length === 0) {
     throw new ConvexError({ code: "INTERNAL_ERROR", message: "No boss practice items are available for this goal" });
@@ -95,8 +101,9 @@ export async function validateAndPrepareBoss(
       message: "This goal has no themes to practice.",
     });
   }
-  const sessionItems = buildBossSessionItems(themes);
-  return { user, goal, isCreator, now, sessionItems };
+  const language = getGoalLanguage(goal, user._id);
+  const sessionItems = buildBossSessionItems(themes, language);
+  return { user, goal, isCreator, now, language, sessionItems };
 }
 
 export async function handleCreateBossChallenge(
@@ -149,6 +156,7 @@ export async function handleCreateBossChallenge(
     challengerId: user._id,
     opponentId,
     themeIds: getEligibleThemeIdsForBoss(goal, bossType),
+    languages: getGoalDuelLanguages(goal, user._id, opponentId),
     sourceType: "boss",
     weeklyGoalId: goalId,
     bossType,
@@ -165,6 +173,7 @@ export async function handleCreateBossChallenge(
     opponentId,
     challengeId,
     themeName: `${getBossLabel(bossType)}: ${summarizeSessionItems(sessionItems)}`,
+    languages: challengeInvite.languages,
     duelDifficultyPreset: challengeInvite.duelDifficultyPreset,
     duelMode: challengeInvite.duelMode,
     createdAt: now,
@@ -178,11 +187,12 @@ export async function handleStartBossSoloPractice(
   goalId: Id<"weeklyGoals">,
   bossType: "mini" | "big"
 ) {
-  const { user, now, sessionItems } =
+  const { user, now, language, sessionItems } =
     await validateAndPrepareBoss(ctx, goalId, bossType);
 
   return await ctx.db.insert("soloPracticeSessions", buildSoloPracticeSession({
     userId: user._id,
+    language,
     sessionItems,
     sourceType: "boss",
     weeklyGoalId: goalId,

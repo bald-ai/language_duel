@@ -18,6 +18,7 @@ import {
   getWeeklyGoalLockFlags,
 } from "@/lib/weeklyGoals";
 import { formatVisibleUser } from "@/lib/userDisplay";
+import type { LearningLanguage } from "@/lib/languages";
 import { formatDateInputValue } from "@/lib/displayFormat";
 import { toast } from "sonner";
 import { MAX_THEMES_PER_GOAL, MIN_THEMES_TO_LOCK_GOAL } from "../constants";
@@ -141,6 +142,13 @@ export function useGoalsPageModel() {
     api.weeklyGoals.getGoalById,
     selectedGoalId ? { goalId: selectedGoalId } : "skip"
   );
+  // Only a draft can still have gaps: locking checks every theme in every language.
+  const languageGaps = useQuery(
+    api.weeklyGoals.getGoalLanguageGaps,
+    selectedGoalId && selectedGoal?.effectiveStatus === "draft"
+      ? { goalId: selectedGoalId }
+      : "skip"
+  );
   const weeklyGoalPracticeThemes = useQuery(
     api.weeklyGoals.getWeeklyGoalPracticeThemes,
     showPracticeModal && selectedGoalId ? { weeklyGoalId: selectedGoalId } : "skip"
@@ -154,6 +162,7 @@ export function useGoalsPageModel() {
   const lockGoal = useMutation(api.weeklyGoals.lockGoal);
   const deleteGoal = useMutation(api.weeklyGoals.deleteGoal);
   const setGoalEndDate = useMutation(api.weeklyGoals.setGoalEndDate);
+  const setGoalLanguage = useMutation(api.weeklyGoals.setGoalLanguage);
 
   const { endDateInput, setEndDateInput } = useGoalEndDateInput(selectedGoal);
 
@@ -252,6 +261,15 @@ export function useGoalsPageModel() {
       toast.success("Goal locked!");
     } catch (error) {
       toast.error(getErrorMessage(error, "Failed to lock goal"));
+    }
+  };
+
+  const handleSetGoalLanguage = async (language: LearningLanguage) => {
+    if (!selectedGoal?.goal) return;
+    try {
+      await setGoalLanguage({ goalId: selectedGoal.goal._id, language });
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Failed to change the language"));
     }
   };
 
@@ -354,6 +372,7 @@ export function useGoalsPageModel() {
     handlePracticeGoalThemes,
     handleRemoveTheme,
     handleSaveEndDate,
+    handleSetGoalLanguage,
     handleToggleCompletion,
     hasEndDate,
     hasEnoughThemesToLock,
@@ -363,6 +382,7 @@ export function useGoalsPageModel() {
     isDraft,
     isGracePeriod,
     isSavingEndDate,
+    languageGaps: languageGaps ?? [],
     miniBossDisplayStatus,
     miniBossLabel,
     partnerLocked,

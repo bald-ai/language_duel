@@ -55,7 +55,7 @@ export function ThemeContentTypeModal({
         >
           <div className="font-bold text-sm uppercase tracking-wider mb-1">Word theme</div>
           <div className="text-xs" style={{ color: colors.text.muted }}>
-            English -&gt; Spanish word with multiple-choice answers.
+            English word -&gt; its translation, with multiple-choice answers.
           </div>
         </button>
         <button
@@ -66,7 +66,7 @@ export function ThemeContentTypeModal({
         >
           <div className="font-bold text-sm uppercase tracking-wider mb-1">Sentence theme</div>
           <div className="text-xs" style={{ color: colors.text.muted }}>
-            English prompt -&gt; build the Spanish sentence from word tiles.
+            English prompt -&gt; build the translated sentence from word tiles.
           </div>
         </button>
       </div>

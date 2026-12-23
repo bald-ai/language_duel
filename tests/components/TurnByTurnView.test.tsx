@@ -55,7 +55,7 @@ function duel(overrides: Partial<Doc<"duels">> = {}): Doc<"duels"> {
   const item = {
     kind: "sentence" as const,
     englishPrompt: "I eat bread",
-    spanishSentence: "Yo como pan",
+    targetSentence: "Yo como pan",
     wordMeanings: ["I", "eat", "bread"],
     freeWordPositions: [],
     distractors: ["Tu"],
@@ -65,7 +65,7 @@ function duel(overrides: Partial<Doc<"duels">> = {}): Doc<"duels"> {
   const question = {
     kind: "sentence" as const,
     englishPrompt: item.englishPrompt,
-    spanishSentence: item.spanishSentence,
+    targetSentence: item.targetSentence,
     tilePool: ["Yo", "como", "pan", "Tu"],
     tileMeanings: ["I", "eat", "bread", null],
   };

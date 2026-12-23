@@ -19,13 +19,24 @@ import {
   outlineButtonClassName,
   getOutlineButtonStyle,
 } from "./modalButtonStyles";
+import { LanguagePicker } from "@/app/components/LanguagePicker";
+import { LEARNING_LANGUAGES, type LearningLanguage } from "@/lib/languages";
+import type { SoloMode } from "@/lib/soloNavigation";
+import { getMissingLanguagesNote, keepReadyThemeIds } from "./themeLanguages";
 import type { ModalTheme } from "./types";
-
-type SoloMode = "practice_only" | "learn_practice";
 
 interface SoloPracticeModalProps {
   themes: ModalTheme[] | undefined;
-  onContinue: (themeIds: Id<"themes">[], mode: SoloMode, durationSeconds?: number) => void;
+  /** Language practiced unless the learner picks another one here. */
+  initialLanguage: LearningLanguage;
+  /** Weekly goals fix the language, so their practice offers no picker. */
+  isLanguageFixed?: boolean;
+  onContinue: (
+    themeIds: Id<"themes">[],
+    mode: SoloMode,
+    durationSeconds: number | undefined,
+    language: LearningLanguage
+  ) => void;
   onClose: () => void;
   onNavigateToThemes: () => void;
   initialThemeIds?: Id<"themes">[];
@@ -54,6 +65,8 @@ const timerOptionInactiveStyle = {
 
 export function SoloPracticeModal({
   themes,
+  initialLanguage,
+  isLanguageFixed = false,
   onContinue,
   onClose,
   onNavigateToThemes,
@@ -65,27 +78,30 @@ export function SoloPracticeModal({
   hideCreateThemeButton = false,
 }: SoloPracticeModalProps) {
   const setup = useSoloPracticeSetup({
-    themes, initialThemeIds, initialDraftThemeIds, initialMode, forceThemeSelectorFirst, onContinue,
+    themes, initialLanguage, initialThemeIds, initialDraftThemeIds, initialMode, forceThemeSelectorFirst,
+    onContinue,
   });
   return (
     <ModalShell title="Solo Practice">
       {setup.isThemeSelectorStep && (
         <SoloThemeSelection
-          themes={themes} themeSelectorNotice={themeSelectorNotice}
+          themes={themes} isLanguageFixed={isLanguageFixed} themeSelectorNotice={themeSelectorNotice}
           hideCreateThemeButton={hideCreateThemeButton} onClose={onClose}
           onNavigateToThemes={onNavigateToThemes} setup={setup}
         />
       )}
       {!setup.isThemeSelectorStep && setup.effectiveThemeIds.length > 0 && (
-        <SoloModeSelection themes={themes} onClose={onClose} setup={setup} />
+        <SoloModeSelection
+          themes={themes} isLanguageFixed={isLanguageFixed} onClose={onClose} setup={setup}
+        />
       )}
     </ModalShell>
   );
 }
 
 function useSoloPracticeSetup({
-  themes, initialThemeIds, initialDraftThemeIds, initialMode, forceThemeSelectorFirst, onContinue,
-}: Pick<SoloPracticeModalProps, "themes" | "initialThemeIds" | "initialDraftThemeIds" | "initialMode" | "onContinue"> & {
+  themes, initialLanguage, initialThemeIds, initialDraftThemeIds, initialMode, forceThemeSelectorFirst, onContinue,
+}: Pick<SoloPracticeModalProps, "themes" | "initialLanguage" | "initialThemeIds" | "initialDraftThemeIds" | "initialMode" | "onContinue"> & {
   forceThemeSelectorFirst: boolean;
 }) {
   const resolvedInitialThemeIds = useMemo(() => {
@@ -103,6 +119,8 @@ function useSoloPracticeSetup({
     const availableThemeIds = new Set(themes.map((theme) => theme._id));
     return requestedThemeIds.filter((themeId) => availableThemeIds.has(themeId));
   }, [initialDraftThemeIds, themes]);
+  const [pickedLanguage, setPickedLanguage] = useState<LearningLanguage | null>(null);
+  const language = pickedLanguage ?? initialLanguage;
   const [draftThemeIds, setDraftThemeIds] = useState<Id<"themes">[]>(resolvedInitialDraftThemeIds);
   const [selectedThemeIds, setSelectedThemeIds] = useState<Id<"themes">[]>([]);
   const [ignoreInitialThemes, setIgnoreInitialThemes] = useState(forceThemeSelectorFirst);
@@ -116,6 +134,15 @@ function useSoloPracticeSetup({
     ? !hasConfirmedThemeSelection
     : effectiveThemeIds.length === 0;
 
+  const handleSelectLanguage = (nextLanguage: LearningLanguage) => {
+    setPickedLanguage(nextLanguage);
+    setDraftThemeIds(keepReadyThemeIds(themes, draftThemeIds, [nextLanguage]));
+  };
+  // A theme opened from a link skips the theme list, so it can still be missing
+  // the language.
+  const isEveryThemeReady = (candidate: LearningLanguage) =>
+    keepReadyThemeIds(themes, effectiveThemeIds, [candidate]).length === effectiveThemeIds.length;
+
   const handleConfirmThemeSelection = (confirmedThemeIds: Id<"themes">[]) => {
     if (confirmedThemeIds.length === 0) return;
     setSelectedThemeIds(confirmedThemeIds);
@@ -123,8 +150,13 @@ function useSoloPracticeSetup({
   };
 
   const handleContinue = () => {
-    if (effectiveThemeIds.length === 0 || !selectedMode) return;
-    onContinue(effectiveThemeIds, selectedMode, selectedMode === "learn_practice" ? selectedDuration : undefined);
+    if (effectiveThemeIds.length === 0 || !selectedMode || !isEveryThemeReady(language)) return;
+    onContinue(
+      effectiveThemeIds,
+      selectedMode,
+      selectedMode === "learn_practice" ? selectedDuration : undefined,
+      language
+    );
   };
 
   const handleBack = () => {
@@ -135,6 +167,7 @@ function useSoloPracticeSetup({
   };
 
   return {
+    language, handleSelectLanguage, isEveryThemeReady,
     draftThemeIds, setDraftThemeIds, selectedThemeIds, effectiveThemeIds, isThemeSelectorStep,
     selectedMode, setSelectedMode, selectedDuration, setSelectedDuration,
     handleConfirmThemeSelection, handleContinue, handleBack,
@@ -143,12 +176,22 @@ function useSoloPracticeSetup({
 
 type SoloPracticeSetup = ReturnType<typeof useSoloPracticeSetup>;
 
-function SoloThemeSelection({ themes, themeSelectorNotice, hideCreateThemeButton, onClose, onNavigateToThemes, setup }:
-  Pick<SoloPracticeModalProps, "themes" | "themeSelectorNotice" | "hideCreateThemeButton" | "onClose" | "onNavigateToThemes"> & { setup: SoloPracticeSetup }) {
+function SoloThemeSelection({ themes, isLanguageFixed, themeSelectorNotice, hideCreateThemeButton, onClose, onNavigateToThemes, setup }:
+  Pick<SoloPracticeModalProps, "themes" | "isLanguageFixed" | "themeSelectorNotice" | "hideCreateThemeButton" | "onClose" | "onNavigateToThemes"> & { setup: SoloPracticeSetup }) {
   const colors = useAppearanceColors();
-  const { selectedThemeIds, draftThemeIds, setDraftThemeIds, handleConfirmThemeSelection } = setup;
+  const { language, handleSelectLanguage, selectedThemeIds, draftThemeIds, setDraftThemeIds, handleConfirmThemeSelection } = setup;
   return (
     <>
+      {!isLanguageFixed && (
+        <div className="mb-4">
+          <LanguagePicker
+            label="Practice in"
+            value={language}
+            onChange={handleSelectLanguage}
+            testIdPrefix="solo-modal-language"
+          />
+        </div>
+      )}
       <p className="text-sm text-center mb-4" style={{ color: colors.text.muted }}>
         Select one or more themes to practice.
       </p>
@@ -167,6 +210,7 @@ function SoloThemeSelection({ themes, themeSelectorNotice, hideCreateThemeButton
       <div className="max-h-80 overflow-y-auto pr-3">
         <ThemeSelector
           themes={themes}
+          requiredLanguages={[language]}
           selectedThemeIds={selectedThemeIds}
           onConfirmSelection={handleConfirmThemeSelection}
           onCreateTheme={onNavigateToThemes}
@@ -201,13 +245,29 @@ function SoloThemeSelection({ themes, themeSelectorNotice, hideCreateThemeButton
   );
 }
 
-function SoloModeSelection({ themes, onClose, setup }:
-  Pick<SoloPracticeModalProps, "themes" | "onClose"> & { setup: SoloPracticeSetup }) {
+function SoloModeSelection({ themes, isLanguageFixed, onClose, setup }:
+  Pick<SoloPracticeModalProps, "themes" | "isLanguageFixed" | "onClose"> & { setup: SoloPracticeSetup }) {
   const colors = useAppearanceColors();
-  const { effectiveThemeIds, selectedMode, setSelectedMode, selectedDuration, setSelectedDuration, handleContinue, handleBack } = setup;
+  const {
+    language, handleSelectLanguage, isEveryThemeReady, effectiveThemeIds, selectedMode, setSelectedMode,
+    selectedDuration, setSelectedDuration, handleContinue, handleBack,
+  } = setup;
+  const isLanguageReady = isEveryThemeReady(language);
   return (
     <>
-      <SoloThemeSummary themes={themes} effectiveThemeIds={effectiveThemeIds} />
+      <SoloThemeSummary themes={themes} effectiveThemeIds={effectiveThemeIds} language={language} />
+
+      {!isLanguageFixed && (
+        <div className="mb-4">
+          <LanguagePicker
+            label="Practice in"
+            value={language}
+            onChange={handleSelectLanguage}
+            disabledLanguages={LEARNING_LANGUAGES.filter((candidate) => !isEveryThemeReady(candidate))}
+            testIdPrefix="solo-modal-language"
+          />
+        </div>
+      )}
 
       <p className="text-sm text-center mb-4" style={{ color: colors.text.muted }}>
         Choose your mode.
@@ -262,7 +322,7 @@ function SoloModeSelection({ themes, onClose, setup }:
       <button
         type="button"
         onClick={handleContinue}
-        disabled={!selectedMode}
+        disabled={!selectedMode || !isLanguageReady}
         className={`${actionButtonClassName} mt-6`}
         style={getCtaActionStyle(colors)}
         data-testid="solo-modal-continue"
@@ -294,7 +354,8 @@ function SoloModeSelection({ themes, onClose, setup }:
   );
 }
 
-function SoloThemeSummary({ themes, effectiveThemeIds }: {
+function SoloThemeSummary({ themes, effectiveThemeIds, language }: {
+  language: LearningLanguage;
   themes: SoloPracticeModalProps["themes"];
   effectiveThemeIds: Id<"themes">[];
 }) {
@@ -325,6 +386,14 @@ function SoloThemeSummary({ themes, effectiveThemeIds }: {
           {selectedThemes.reduce((total, theme) => total + theme.itemCount, 0)} items total
         </div>
       )}
+      {selectedThemes.map((theme) => {
+        const missingNote = getMissingLanguagesNote(theme, [language]);
+        return missingNote ? (
+          <div key={theme._id} className="mt-1 text-xs" style={{ color: colors.text.muted }}>
+            {theme.name}: {missingNote}
+          </div>
+        ) : null;
+      })}
     </div>
   );
 }

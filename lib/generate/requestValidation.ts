@@ -1,5 +1,6 @@
 import {
   DEFAULT_THEME_WORD_COUNT,
+  MAX_ADD_LANGUAGE_ITEM_COUNT,
   MAX_GENERATE_MORE_WORD_COUNT,
   MAX_THEME_GENERATION_WORD_COUNT,
   MIN_THEME_GENERATION_WORD_COUNT,
@@ -28,8 +29,14 @@ import {
   SENTENCE_GENERATE_MORE_PICK_AND_PRUNE_ROUND_COUNT,
   SENTENCE_MAX_GENERATION_ROUND_COUNT,
   SENTENCE_MIN_GENERATION_ROUND_COUNT,
-  SENTENCE_SPANISH_TOKEN_MAX_LENGTH,
+  SENTENCE_TARGET_TOKEN_MAX_LENGTH,
 } from "@/lib/themes/sentenceConstants";
+import {
+  isLearningLanguage,
+  LEARNING_LANGUAGES,
+  type LearningLanguage,
+} from "@/lib/languages";
+import type { ReferenceTranslation } from "@/lib/generate/prompts";
 import type { FieldType } from "@/lib/themes/api";
 import { isRecord } from "@/lib/typeGuards";
 
@@ -43,6 +50,8 @@ type HistoryMessage = {
 
 export interface GenerateThemeRequest {
   type: "theme";
+  /** The learning language being written; prompts stay in English. */
+  language: LearningLanguage;
   themeName: string;
   themePrompt?: string;
   wordCount: number;
@@ -52,6 +61,8 @@ export interface GenerateThemeRequest {
 
 export interface RegenerateFieldRequest {
   type: "field";
+  /** The learning language being written; prompts stay in English. */
+  language: LearningLanguage;
   fieldType: FieldType;
   themeName: string;
   wordType: WordType;
@@ -67,6 +78,8 @@ export interface RegenerateFieldRequest {
 
 export interface RegenerateForWordRequest {
   type: "regenerate-for-word";
+  /** The learning language being written; prompts stay in English. */
+  language: LearningLanguage;
   themeName: string;
   wordType: WordType;
   newWord: string;
@@ -74,6 +87,8 @@ export interface RegenerateForWordRequest {
 
 export interface AddWordRequest {
   type: "add-word";
+  /** The learning language being written; prompts stay in English. */
+  language: LearningLanguage;
   themeName: string;
   wordType: WordType;
   newWord: string;
@@ -82,6 +97,8 @@ export interface AddWordRequest {
 
 export interface GenerateMoreWordsRequest {
   type: "generate-more-words";
+  /** The learning language being written; prompts stay in English. */
+  language: LearningLanguage;
   themeName: string;
   wordType: WordType;
   count: number;
@@ -90,6 +107,8 @@ export interface GenerateMoreWordsRequest {
 
 export interface GenerateSentenceThemeRequest {
   type: "sentence-theme";
+  /** The learning language being written; prompts stay in English. */
+  language: LearningLanguage;
   themeName: string;
   themePrompt?: string;
   roundCount: number;
@@ -98,17 +117,38 @@ export interface GenerateSentenceThemeRequest {
 
 export interface GenerateMoreSentenceRoundsRequest {
   type: "generate-more-sentence-rounds";
+  /** The learning language being written; prompts stay in English. */
+  language: LearningLanguage;
   themeName: string;
   roundCount: number;
-  existingSpanishSentences: string[];
+  existingTargetSentences: string[];
 }
 
 export interface AddSentenceRoundRequest {
   type: "add-sentence-round";
+  /** The learning language being written; prompts stay in English. */
+  language: LearningLanguage;
   themeName: string;
   englishPrompt: string;
   existingEnglishPrompts: string[];
-  existingSpanishSentences: string[];
+  existingTargetSentences: string[];
+}
+
+/** Write the given language for words a theme already has in another one. */
+export interface AddLanguageWordsRequest {
+  type: "add-language-words";
+  language: LearningLanguage;
+  themeName: string;
+  wordType: WordType;
+  references: ReferenceTranslation[];
+}
+
+/** Write the given language for sentences a theme already has in another one. */
+export interface AddLanguageSentenceRoundsRequest {
+  type: "add-language-sentence-rounds";
+  language: LearningLanguage;
+  themeName: string;
+  references: ReferenceTranslation[];
 }
 
 export type GenerateRequest =
@@ -119,7 +159,9 @@ export type GenerateRequest =
   | GenerateMoreWordsRequest
   | GenerateSentenceThemeRequest
   | GenerateMoreSentenceRoundsRequest
-  | AddSentenceRoundRequest;
+  | AddSentenceRoundRequest
+  | AddLanguageWordsRequest
+  | AddLanguageSentenceRoundsRequest;
 
 type ParseResult =
   | { ok: true; data: GenerateRequest }
@@ -150,6 +192,11 @@ function parseWordType(value: unknown): WordType {
   if (value === undefined) return DEFAULT_WORD_TYPE;
   if (isWordType(value)) return value;
   throw new Error(`wordType must be one of: ${WORD_TYPE_VALUES.join(", ")}`);
+}
+
+function parseLanguage(value: unknown): LearningLanguage {
+  if (isLearningLanguage(value)) return value;
+  throw new Error(`language must be one of: ${LEARNING_LANGUAGES.join(", ")}`);
 }
 
 function parseHistory(value: unknown): HistoryMessage[] | undefined {
@@ -296,6 +343,7 @@ function parseCustomInstructions(value: unknown): string | undefined {
 function parseThemeRequest(body: Record<string, unknown>): GenerateThemeRequest {
   return {
     type: "theme",
+    language: parseLanguage(body.language),
     themeName: parseThemeName(body.themeName),
     themePrompt: parseThemePrompt(body.themePrompt),
     wordCount: parseThemeWordCount(body.wordCount),
@@ -326,6 +374,7 @@ function parseFieldRequest(body: Record<string, unknown>): RegenerateFieldReques
 
   return {
     type: "field",
+    language: parseLanguage(body.language),
     fieldType: body.fieldType,
     themeName: parseThemeName(body.themeName),
     wordType: parseWordType(body.wordType),
@@ -369,6 +418,7 @@ function parseRegenerateForWordRequest(
 ): RegenerateForWordRequest {
   return {
     type: "regenerate-for-word",
+    language: parseLanguage(body.language),
     themeName: parseThemeName(body.themeName),
     wordType: parseWordType(body.wordType),
     newWord: parseTrimmedString({
@@ -383,6 +433,7 @@ function parseRegenerateForWordRequest(
 function parseAddWordRequest(body: Record<string, unknown>): AddWordRequest {
   return {
     type: "add-word",
+    language: parseLanguage(body.language),
     themeName: parseThemeName(body.themeName),
     wordType: parseWordType(body.wordType),
     newWord: parseTrimmedString({
@@ -404,6 +455,7 @@ function parseGenerateMoreWordsRequest(
 ): GenerateMoreWordsRequest {
   return {
     type: "generate-more-words",
+    language: parseLanguage(body.language),
     themeName: parseThemeName(body.themeName),
     wordType: parseWordType(body.wordType),
     count: parseCount(body.count),
@@ -458,11 +510,11 @@ function parseGenerateMoreRoundCount(value: unknown): number {
   return value;
 }
 
-function parseExistingSpanishSentences(value: unknown): string[] {
+function parseExistingTargetSentences(value: unknown): string[] {
   return parseStringArray({
     value,
-    field: "existingSpanishSentences",
-    maxItemLength: SENTENCE_ENGLISH_PROMPT_MAX_LENGTH + SENTENCE_SPANISH_TOKEN_MAX_LENGTH * 4,
+    field: "existingTargetSentences",
+    maxItemLength: TARGET_SENTENCE_MAX_LENGTH,
   });
 }
 
@@ -477,6 +529,7 @@ function parseExistingEnglishPrompts(value: unknown): string[] {
 function parseSentenceThemeRequest(body: Record<string, unknown>): GenerateSentenceThemeRequest {
   return {
     type: "sentence-theme",
+    language: parseLanguage(body.language),
     themeName: parseThemeName(body.themeName),
     themePrompt: parseThemePrompt(body.themePrompt),
     roundCount: body.roundCount === undefined
@@ -491,9 +544,10 @@ function parseGenerateMoreSentenceRoundsRequest(
 ): GenerateMoreSentenceRoundsRequest {
   return {
     type: "generate-more-sentence-rounds",
+    language: parseLanguage(body.language),
     themeName: parseThemeName(body.themeName),
     roundCount: parseGenerateMoreRoundCount(body.roundCount),
-    existingSpanishSentences: parseExistingSpanishSentences(body.existingSpanishSentences),
+    existingTargetSentences: parseExistingTargetSentences(body.existingTargetSentences),
   };
 }
 
@@ -502,6 +556,7 @@ function parseAddSentenceRoundRequest(
 ): AddSentenceRoundRequest {
   return {
     type: "add-sentence-round",
+    language: parseLanguage(body.language),
     themeName: parseThemeName(body.themeName),
     englishPrompt: parseTrimmedString({
       value: body.englishPrompt,
@@ -510,7 +565,64 @@ function parseAddSentenceRoundRequest(
       max: SENTENCE_ENGLISH_PROMPT_MAX_LENGTH,
     }),
     existingEnglishPrompts: parseExistingEnglishPrompts(body.existingEnglishPrompts),
-    existingSpanishSentences: parseExistingSpanishSentences(body.existingSpanishSentences),
+    existingTargetSentences: parseExistingTargetSentences(body.existingTargetSentences),
+  };
+}
+
+const TARGET_SENTENCE_MAX_LENGTH =
+  SENTENCE_ENGLISH_PROMPT_MAX_LENGTH + SENTENCE_TARGET_TOKEN_MAX_LENGTH * 4;
+
+function parseReferences(
+  value: unknown,
+  limits: { english: number; translation: number }
+): ReferenceTranslation[] {
+  if (!Array.isArray(value) || value.length < 1 || value.length > MAX_ADD_LANGUAGE_ITEM_COUNT) {
+    throw new Error(`references must contain 1-${MAX_ADD_LANGUAGE_ITEM_COUNT} items`);
+  }
+  return value.map((entry, index) => {
+    if (!isRecord(entry)) throw new Error(`references[${index}] must be an object`);
+    return {
+      english: parseTrimmedString({
+        value: entry.english,
+        field: `references[${index}].english`,
+        min: 1,
+        max: limits.english,
+      }),
+      language: parseLanguage(entry.language),
+      translation: parseTrimmedString({
+        value: entry.translation,
+        field: `references[${index}].translation`,
+        min: 1,
+        max: limits.translation,
+      }),
+    };
+  });
+}
+
+function parseAddLanguageWordsRequest(body: Record<string, unknown>): AddLanguageWordsRequest {
+  return {
+    type: "add-language-words",
+    language: parseLanguage(body.language),
+    themeName: parseThemeName(body.themeName),
+    wordType: parseWordType(body.wordType),
+    references: parseReferences(body.references, {
+      english: THEME_WORD_INPUT_MAX_LENGTH,
+      translation: THEME_ANSWER_INPUT_MAX_LENGTH,
+    }),
+  };
+}
+
+function parseAddLanguageSentenceRoundsRequest(
+  body: Record<string, unknown>
+): AddLanguageSentenceRoundsRequest {
+  return {
+    type: "add-language-sentence-rounds",
+    language: parseLanguage(body.language),
+    themeName: parseThemeName(body.themeName),
+    references: parseReferences(body.references, {
+      english: SENTENCE_ENGLISH_PROMPT_MAX_LENGTH,
+      translation: TARGET_SENTENCE_MAX_LENGTH,
+    }),
   };
 }
 
@@ -524,6 +636,8 @@ const REQUEST_PARSERS = new Map<string, (body: Record<string, unknown>) => Gener
     "sentence-theme": parseSentenceThemeRequest,
     "generate-more-sentence-rounds": parseGenerateMoreSentenceRoundsRequest,
     "add-sentence-round": parseAddSentenceRoundRequest,
+    "add-language-words": parseAddLanguageWordsRequest,
+    "add-language-sentence-rounds": parseAddLanguageSentenceRoundsRequest,
   } satisfies Record<GenerateRequest["type"], (body: Record<string, unknown>) => GenerateRequest>)
 );
 

@@ -1,4 +1,4 @@
-import { stripIrr } from "../stringUtils";
+import { buildLetterSlots, groupSlotsByWord, stripAnswerMarker } from "../stringUtils";
 import { buildAnagramWithSpaces, generateAnagramLetters, seededShuffle } from "../prng";
 import {
   HINT_PLUS_TEN_BONUS_SECONDS,
@@ -14,6 +14,13 @@ export function canFireHint(
   return !currentQuestionHintFired && !pool.includes(type);
 }
 
+/** The time a hint adds. It depends on the hint alone, so both players get the same. */
+export function getHintTimerBonusSeconds(type: HintType): number {
+  return type === "plus_ten_seconds"
+    ? HINT_UNIVERSAL_TIMER_BONUS_SECONDS + HINT_PLUS_TEN_BONUS_SECONDS
+    : HINT_UNIVERSAL_TIMER_BONUS_SECONDS;
+}
+
 export function resolveEffect(
   type: HintType,
   question: HintQuestion,
@@ -22,7 +29,7 @@ export function resolveEffect(
   const base: HintEffect = {
     type,
     eliminatedOptions: [],
-    timerBonusSeconds: HINT_UNIVERSAL_TIMER_BONUS_SECONDS,
+    timerBonusSeconds: getHintTimerBonusSeconds(type),
   };
 
   if (type === "fifty_fifty") {
@@ -32,13 +39,7 @@ export function resolveEffect(
     };
   }
 
-  if (type === "plus_ten_seconds") {
-    return {
-      ...base,
-      timerBonusSeconds:
-        HINT_UNIVERSAL_TIMER_BONUS_SECONDS + HINT_PLUS_TEN_BONUS_SECONDS,
-    };
-  }
+  if (type === "plus_ten_seconds") return base;
 
   if (type === "anagram") {
     return {
@@ -60,10 +61,10 @@ export function resolveEffect(
 }
 
 export function getWordLetterCounts(answer: string): number[] {
-  return stripIrr(answer)
-    .split(/\s+/)
-    .map((word) => word.length)
-    .filter((length) => length > 0);
+  const cleanAnswer = stripAnswerMarker(answer);
+  return groupSlotsByWord(cleanAnswer, buildLetterSlots(cleanAnswer)).map(
+    (word) => word.slots.length
+  );
 }
 
 export function getFiftyFiftyEliminations(
@@ -81,7 +82,7 @@ export function getFiftyFiftyEliminations(
 }
 
 function buildShuffledAnagram(answer: string, seed: number): string {
-  const base = stripIrr(answer);
+  const base = stripAnswerMarker(answer);
   const shuffledLetters = generateAnagramLetters(base, seed);
   return buildAnagramWithSpaces(base, shuffledLetters);
 }

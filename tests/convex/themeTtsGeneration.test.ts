@@ -225,7 +225,7 @@ describe("stored theme audio generation action", () => {
         sentenceRounds: [
           {
             englishPrompt: "The cat sleeps",
-            spanishSentence: "El gato duerme",
+            targetSentence: "El gato duerme",
             wordMeanings: ["The", "cat", "sleeps"],
             freeWordPositions: [],
             distractors: ["pan", "agua", "perro"],

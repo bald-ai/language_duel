@@ -1,6 +1,7 @@
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
 import { ConvexError } from "convex/values";
+import { getThemeItems } from "../../lib/themes/languageVersions";
 import type { SessionThemeInput } from "../../lib/sessionItems";
 import { loadThemesByIds } from "./sessionItems";
 import {
@@ -33,11 +34,7 @@ export async function deleteWeeklyGoalThemeSnapshots(
   for (const snapshot of snapshots) {
     const existingStorageIds =
       storageIdsByThemeId.get(snapshot.originalThemeId) ?? new Set<Id<"_storage">>();
-    // Both content types carry per-row TTS storage ids.
-    const snapshotStorageIds =
-      snapshot.contentType === "word"
-        ? collectTtsStorageIds(snapshot.words)
-        : collectTtsStorageIds(snapshot.sentenceRounds);
+    const snapshotStorageIds = collectTtsStorageIds(getThemeItems(snapshot));
     for (const storageId of snapshotStorageIds) {
       existingStorageIds.add(storageId);
     }
@@ -56,29 +53,33 @@ export async function deleteWeeklyGoalThemeSnapshots(
   return snapshots.length;
 }
 
+/** The live themes behind a goal, in goal order. Throws when one was deleted. */
+export async function loadLiveGoalThemes(
+  ctx: CtxWithDb,
+  goal: Pick<Doc<"weeklyGoals">, "themes">
+): Promise<Doc<"themes">[]> {
+  return Promise.all(
+    goal.themes.map(async ({ themeId, themeName }) => {
+      const theme = await ctx.db.get(themeId);
+      if (!theme) {
+        throw new ConvexError({
+          code: "NOT_FOUND",
+          message: `"${themeName}" is no longer available. Remove it or add another theme before locking.`,
+        });
+      }
+      return theme;
+    })
+  );
+}
+
 export async function createWeeklyGoalThemeSnapshots(
   ctx: MutationCtx,
   goal: Pick<Doc<"weeklyGoals">, "_id" | "themes">,
   lockedAt: number
 ): Promise<void> {
-  const liveThemes = await Promise.all(
-    goal.themes.map((goalTheme) => ctx.db.get(goalTheme.themeId))
-  );
+  const liveThemes = await loadLiveGoalThemes(ctx, goal);
 
-  const missingGoalTheme = goal.themes.find((_, index) => !liveThemes[index]);
-  if (missingGoalTheme) {
-    throw new ConvexError({
-      code: "NOT_FOUND",
-      message: `"${missingGoalTheme.themeName}" is no longer available. Remove it or add another theme before locking.`,
-    });
-  }
-
-  for (const [index, liveTheme] of liveThemes.entries()) {
-    const theme = liveTheme;
-    if (!theme) {
-      continue;
-    }
-
+  for (const [index, theme] of liveThemes.entries()) {
     if (theme.contentType === "word") {
       await ctx.db.insert("weeklyGoalThemeSnapshots", {
         weeklyGoalId: goal._id,
@@ -108,7 +109,7 @@ export async function createWeeklyGoalThemeSnapshots(
   }
 }
 
-function toSessionThemeInput(
+export function weeklyGoalSnapshotToSessionTheme(
   snapshot: WeeklyGoalThemeSnapshot
 ): SessionThemeInput {
   if (snapshot.contentType === "word") {
@@ -152,7 +153,7 @@ export async function loadStrictWeeklyGoalSnapshotSessionThemesByThemeIds(
         message: "Weekly goal snapshot is missing for a locked goal",
       });
     }
-    return toSessionThemeInput(snapshot);
+    return weeklyGoalSnapshotToSessionTheme(snapshot);
   });
 }
 

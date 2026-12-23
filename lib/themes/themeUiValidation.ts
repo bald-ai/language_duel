@@ -157,7 +157,7 @@ export function isWordDuplicate(word: string, existingWords: WordEntry[]): boole
 
 export interface SentenceRoundIssueIndices {
   englishHasIssue: boolean;
-  spanishHasIssue: boolean;
+  targetSentenceHasIssue: boolean;
   distractorHasIssue: Set<number>;
   /** First issue message for this round, short form for the card. */
   issueMessage: string | null;
@@ -174,35 +174,35 @@ const SENTENCE_ISSUE_MESSAGES: Record<SentenceRoundIssue["type"], string> = {
   duplicate_round: "Duplicate sentence",
   distractor_matches_correct: "Distractor issue",
   distractor_duplicate: "Distractor issue",
-  spanish_forbidden_punctuation: "Spanish sentence issue",
-  spanish_too_few_tokens: "Spanish sentence issue",
-  spanish_too_many_tokens: "Spanish sentence issue",
-  spanish_token_too_long: "Spanish sentence issue",
+  target_forbidden_punctuation: "Sentence issue",
+  target_too_few_tokens: "Sentence issue",
+  target_too_many_tokens: "Sentence issue",
+  target_token_too_long: "Sentence issue",
   english_empty: "English prompt issue",
   english_too_long: "English prompt issue",
   distractor_count: "Distractor field issue",
   distractor_empty: "Distractor field issue",
   distractor_too_long: "Distractor field issue",
   distractor_has_space: "Distractor field issue",
-  spanish_empty: "Spanish sentence missing",
+  target_empty: "Sentence missing",
   word_meanings_missing: "Word meanings missing",
-  word_meanings_count: "Word meanings must match the Spanish words",
+  word_meanings_count: "Word meanings must match the sentence",
   free_word_position_invalid: "Invalid free word position",
 };
 
-type SentenceIssueField = "english" | "spanish" | "distractor";
+type SentenceIssueField = "english" | "target" | "distractor";
 
 const SENTENCE_ISSUE_FIELDS: Record<Exclude<SentenceRoundIssue["type"], "duplicate_round">, SentenceIssueField> = {
   english_empty: "english",
   english_too_long: "english",
-  spanish_empty: "spanish",
-  spanish_too_few_tokens: "spanish",
-  spanish_too_many_tokens: "spanish",
-  spanish_forbidden_punctuation: "spanish",
-  spanish_token_too_long: "spanish",
-  word_meanings_missing: "spanish",
-  word_meanings_count: "spanish",
-  free_word_position_invalid: "spanish",
+  target_empty: "target",
+  target_too_few_tokens: "target",
+  target_too_many_tokens: "target",
+  target_forbidden_punctuation: "target",
+  target_token_too_long: "target",
+  word_meanings_missing: "target",
+  word_meanings_count: "target",
+  free_word_position_invalid: "target",
   distractor_empty: "distractor",
   distractor_too_long: "distractor",
   distractor_has_space: "distractor",
@@ -224,9 +224,9 @@ function affectedDistractorIndices(issue: SentenceRoundIssue): number[] {
 }
 
 function applySentenceIssue(slot: SentenceRoundIssueIndices, issue: SentenceRoundIssue): void {
-  const field = issue.type === "duplicate_round" ? "spanish" : SENTENCE_ISSUE_FIELDS[issue.type];
+  const field = issue.type === "duplicate_round" ? "target" : SENTENCE_ISSUE_FIELDS[issue.type];
   if (field === "english") slot.englishHasIssue = true;
-  if (field === "spanish") slot.spanishHasIssue = true;
+  if (field === "target") slot.targetSentenceHasIssue = true;
   if (issue.type === "duplicate_round") slot.isDuplicate = true;
   for (const index of affectedDistractorIndices(issue)) slot.distractorHasIssue.add(index);
   // Collector order determines the first error shown on each card.
@@ -247,7 +247,7 @@ export function analyzeSentenceThemeIssues(
       if (!slot) {
         slot = {
           englishHasIssue: false,
-          spanishHasIssue: false,
+          targetSentenceHasIssue: false,
           distractorHasIssue: new Set<number>(),
           issueMessage: null,
           isDuplicate: false,

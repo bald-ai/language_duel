@@ -283,7 +283,7 @@ describe("weeklyGoals deleteGoal TTS cleanup", () => {
       sentenceRounds: [
         {
           englishPrompt: "The cat sleeps",
-          spanishSentence: "El gato duerme",
+          targetSentence: "El gato duerme",
           distractors: ["a", "b", "c"],
         },
       ],
@@ -296,7 +296,7 @@ describe("weeklyGoals deleteGoal TTS cleanup", () => {
       sentenceRounds: [
         {
           englishPrompt: "The cat sleeps",
-          spanishSentence: "El gato duerme",
+          targetSentence: "El gato duerme",
           distractors: ["a", "b", "c"],
           ttsStorageId: "storage_1" as Id<"_storage">,
         },
@@ -333,7 +333,7 @@ describe("weeklyGoals deleteGoal TTS cleanup", () => {
       sentenceRounds: [
         {
           englishPrompt: "The cat sleeps",
-          spanishSentence: "El gato duerme",
+          targetSentence: "El gato duerme",
           distractors: ["a", "b", "c"],
           ttsStorageId: "storage_1" as Id<"_storage">,
         },
@@ -347,7 +347,7 @@ describe("weeklyGoals deleteGoal TTS cleanup", () => {
       sentenceRounds: [
         {
           englishPrompt: "The cat sleeps",
-          spanishSentence: "El gato duerme",
+          targetSentence: "El gato duerme",
           distractors: ["a", "b", "c"],
           ttsStorageId: "storage_1" as Id<"_storage">,
         },

@@ -3,16 +3,23 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import type { Doc } from "@/convex/_generated/dataModel";
+import type { ViewerSafeDuel } from "@/convex/helpers/viewerSafeDuel";
 import { NONE_OF_ABOVE } from "@/lib/answerShuffle";
+import { getLanguageName } from "@/lib/languages";
 import { forRole } from "@/lib/duelRole";
+import { LanguageComparison } from "@/app/game/components/duel/LanguageComparison";
+import { getScoreboardLanguages } from "@/app/game/components/duel/Scoreboard";
 import { MAX_SABOTAGES } from "@/lib/sabotage/constants";
 import type { DuelViewProps, FrozenData } from "../components/DuelView";
-import { deriveHintFlags, deriveScoreNames } from "./duelViewModelHelpers";
+import {
+  deriveHintFlags,
+  deriveScoreNames,
+  getOpponentPickOnMyBoard,
+} from "./duelViewModelHelpers";
 import {
   isWordQuestion,
   requireWordQuestion,
   requireWordSessionItem,
-  type ViewerSafeDuelQuestion,
   type ViewerSafeWordQuestion,
   type ViewerSafeWordSessionItem,
 } from "./duelSessionTypes";
@@ -37,12 +44,13 @@ const COMPLETED_PLACEHOLDER_WORD_QUESTION: ViewerSafeWordQuestion = {
   kind: "word",
   options: [],
   correctOption: "",
+  answerRevealedToViewer: true,
   difficulty: "medium",
   points: 0,
 };
 
 export interface DuelSessionViewModelArgs {
-  duel: Doc<"duels">;
+  duel: ViewerSafeDuel;
   challenger: DuelPlayerSummary | null;
   opponent: DuelPlayerSummary | null;
   viewerRole: "challenger" | "opponent";
@@ -79,10 +87,17 @@ export function useDuelSessionViewModel({
     theirRole,
   } = roleView;
 
+  const isChallenger = viewerRole === "challenger";
+  const { myName, theirName } = deriveScoreNames(
+    isChallenger,
+    challenger,
+    opponent,
+  );
   const phaseState = useDuelPhaseState({
     duel,
     index,
     theirLastAnswer: theirLastAnswer ?? null,
+    theirName,
   });
   const {
     phase,
@@ -139,7 +154,6 @@ export function useDuelSessionViewModel({
 
   const isRoundOver = !currentSessionWord;
 
-  const isChallenger = viewerRole === "challenger";
   const isPve = duel.duelMode === "pve";
 
   const hasAnswered = getHasAnsweredForIndex(index, myAnswered);
@@ -147,6 +161,7 @@ export function useDuelSessionViewModel({
   const displayed =
     frozenData ??
     liveWordPresentation({
+      duel,
       currentQuestion,
       currentSessionWord,
       index,
@@ -176,12 +191,6 @@ export function useDuelSessionViewModel({
     myRole: viewerRole,
     theirRole,
   });
-  const { myName, theirName } = deriveScoreNames(
-    isChallenger,
-    challenger,
-    opponent,
-  );
-
   const handleConfirmAnswer = () => {
     if (!selectedAnswer) return;
     void actions.submitAnswer(selectedAnswer, index);
@@ -238,6 +247,10 @@ export function useDuelSessionViewModel({
       hasNoneOption: displayed.hasNoneOption,
       eliminatedOptions,
       opponentLastAnswer: displayed.opponentAnswer,
+      boardCaption:
+        !frozenData && duel.hintRequesterQuestion
+          ? `${theirName}'s options in ${getLanguageName(duel.partnerLanguage)}`
+          : null,
       isRevealing,
       typedText,
       revealComplete,
@@ -269,6 +282,8 @@ export function useDuelSessionViewModel({
       bossType: duel.bossType,
       livesRemaining: duel.livesRemaining,
       livesTotal: duel.livesTotal,
+      languages: getScoreboardLanguages(duel),
+      comparison: <LanguageComparison duel={duel} theirName={theirName} />,
     },
     actions: {
       onPauseCountdown: actions.pauseCountdown,
@@ -290,7 +305,7 @@ export function useDuelSessionViewModel({
 }
 
 /** Select the actual last round for final results; active play uses the server cursor. */
-function currentWordRound(duel: Doc<"duels">) {
+function currentWordRound(duel: ViewerSafeDuel) {
   const isCompleted = duel.status === "completed";
   const rawIndex = duel.currentItemIndex;
   const index =
@@ -305,11 +320,11 @@ function currentWordRound(duel: Doc<"duels">) {
 }
 
 function displayedWordQuestion(
-  duel: Doc<"duels">,
+  duel: ViewerSafeDuel,
   index: number,
   isCompleted: boolean,
 ): ViewerSafeWordQuestion {
-  const question = duel.duelQuestions[index] as ViewerSafeDuelQuestion;
+  const question = duel.duelQuestions[index];
   // A sentence-last completion uses this view only for its final-results card.
   return isCompleted && !isWordQuestion(question)
     ? COMPLETED_PLACEHOLDER_WORD_QUESTION
@@ -317,7 +332,7 @@ function displayedWordQuestion(
 }
 
 function displayedWordItem(
-  duel: Doc<"duels">,
+  duel: ViewerSafeDuel,
   index: number,
   isCompleted: boolean,
 ): ViewerSafeWordSessionItem | null {
@@ -328,24 +343,35 @@ function displayedWordItem(
 
 /** Match the frozen snapshot shape so every displayed field comes from the same round. */
 function liveWordPresentation({
+  duel,
   currentQuestion,
   currentSessionWord,
   index,
   selectedAnswer,
   theirLastAnswer,
 }: {
+  duel: ViewerSafeDuel;
   currentQuestion: ViewerSafeWordQuestion;
   currentSessionWord: ViewerSafeWordSessionItem | null;
   index: number;
   selectedAnswer: string | null;
   theirLastAnswer: string | null | undefined;
 }): FrozenData {
+  // Giving a hint in a mixed-language duel swaps the board: the viewer has
+  // answered, and now crosses out options the partner can see.
+  const hintBoard = duel.hintRequesterQuestion;
   return {
     word: currentSessionWord?.word ?? "",
-    ...revealedWordAnswer(currentQuestion, currentSessionWord),
-    shuffledAnswers: currentQuestion.options,
-    selectedAnswer,
-    opponentAnswer: theirLastAnswer ?? null,
+    ...(hintBoard
+      ? {
+          correctAnswer: hintBoard.correctOption,
+          hasNoneOption: hintBoard.correctOption === NONE_OF_ABOVE,
+        }
+      : revealedWordAnswer(currentQuestion, currentSessionWord)),
+    shuffledAnswers: hintBoard?.options ?? currentQuestion.options,
+    selectedAnswer: hintBoard ? null : selectedAnswer,
+    opponentAnswer: getOpponentPickOnMyBoard(duel, theirLastAnswer),
+    partnerAnswer: null,
     itemIndex: index,
     difficulty: {
       level: currentQuestion.difficulty,
@@ -367,7 +393,7 @@ function revealedWordAnswer(
 
 function hasSentSabotageForQuestion(
   questionStartTime: number | undefined,
-  theirSabotage: Doc<"duels">["opponentSabotage"],
+  theirSabotage: ViewerSafeDuel["opponentSabotage"],
 ) {
   return (
     typeof questionStartTime === "number" &&
@@ -377,7 +403,7 @@ function hasSentSabotageForQuestion(
 }
 
 function sourceThemeNameForRound(
-  items: Doc<"duels">["sessionItems"],
+  items: ViewerSafeDuel["sessionItems"],
   itemOrder: number[],
   displayedIndex: number,
 ) {

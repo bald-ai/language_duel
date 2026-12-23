@@ -1,6 +1,6 @@
 import { ConvexError } from "convex/values";
 import type { Id } from "../_generated/dataModel";
-import { stripIrr } from "../../lib/stringUtils";
+import { stripAnswerMarker } from "../../lib/stringUtils";
 import { generateTtsAudioWithFallback } from "../../lib/tts/providerAdapters";
 import {
   SENTENCE_TTS_SHAPE,
@@ -86,7 +86,7 @@ export function planThemeTtsGeneration<TRow extends ConvexTtsRow>(
 }
 
 export function prepareThemeTtsProviderText(text: string): string {
-  const cleanText = stripIrr(text).trim();
+  const cleanText = stripAnswerMarker(text).trim();
   if (!cleanText) {
     throw new ConvexError({ code: "INVALID_INPUT", message: "Text is empty" });
   }

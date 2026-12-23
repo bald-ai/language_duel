@@ -11,6 +11,7 @@ import {
   type NormalizedWeeklyGoal,
   type WeeklyGoalLockState,
 } from "../../lib/weeklyGoals";
+import { getGoalLanguage } from "./participants";
 import type { GoalRole, GoalWithUsers } from "./types";
 import { toUserSummary } from "../helpers/userSummary";
 
@@ -66,6 +67,10 @@ export function buildGoalWithUsers(
       ? null
       : toUserSummary(usersById.get(partnerId) ?? null),
     viewerRole: effectiveViewerRole,
+    viewerLanguage: getGoalLanguage(
+      goal,
+      effectiveViewerRole === "partner" && partnerId !== undefined ? partnerId : goal.creatorId
+    ),
     lockState: deriveLockState(normalizedGoal, effectiveViewerRole),
     effectiveStatus: getEffectiveGoalStatus(normalizedGoal, now),
     miniBossStatus,

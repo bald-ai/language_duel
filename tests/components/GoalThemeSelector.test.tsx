@@ -118,7 +118,7 @@ it("shows loading and per-tab empty states and forwards both close controls", ()
 it("keeps selection across tabs, frees a slot on deselection and reports selected IDs only", () => {
   useQueryMock.mockReturnValue([
     { _id: "word", name: "Animals", contentType: "word", description: "Pet words", words: [{ word: "cat" }, { word: "dog" }] },
-    { _id: "sentence", name: "Phrases", contentType: "sentence", sentenceRounds: [{ spanishSentence: "Hola mundo" }] },
+    { _id: "sentence", name: "Phrases", contentType: "sentence", sentenceRounds: [{ targetSentence: "Hola mundo" }] },
   ]);
   const onSelect = vi.fn();
   render(<GoalThemeSelector goalId={"goal" as Id<"weeklyGoals">} currentThemeCount={9} onSelect={onSelect} onClose={vi.fn()} />);

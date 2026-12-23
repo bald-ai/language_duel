@@ -32,7 +32,7 @@ describe("buildTileSolution", () => {
 describe("resolveSentenceHint", () => {
   const baseArgs = {
     tilePool: DUP_POOL,
-    spanishSentence: DUP_SENTENCE,
+    targetSentence: DUP_SENTENCE,
     alreadyEliminated: [] as number[],
     seed: 123,
   };
@@ -65,7 +65,7 @@ describe("resolveSentenceHint", () => {
     expect(effect.revealedTiles).toHaveLength(2);
     const { positionToTileIndices } = buildTileSolution(
       baseArgs.tilePool,
-      baseArgs.spanishSentence
+      baseArgs.targetSentence
     );
     for (const reveal of effect.revealedTiles) {
       expect(reveal.tileIndices).toEqual(positionToTileIndices[reveal.position]);
@@ -76,7 +76,7 @@ describe("resolveSentenceHint", () => {
     // 2-token sentence → min(2, 2 - 1) = 1 revealed slot, never both.
     const effect = resolveSentenceHint("reveal_tiles", {
       tilePool: ["Quiero", "cafe.", "leche"],
-      spanishSentence: "Quiero cafe.",
+      targetSentence: "Quiero cafe.",
       alreadyEliminated: [],
       seed: 7,
     });

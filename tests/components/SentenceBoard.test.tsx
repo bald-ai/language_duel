@@ -10,7 +10,7 @@ vi.mock("sonner", () => ({ toast: { error: state.error } }));
 vi.mock("@/hooks/useTTS", () => ({ useTTS: () => ({ isPlaying: state.playing, playTTS: state.play }) }));
 const names = ["gameplay:answerSentenceRound", "gameplay:tapSentenceTile", "gameplay:removeLastSentenceTile", "gameplay:clearSentenceBoard", "gameplay:confirmSentenceRound", "sabotage:sendSabotage", "hintPool:fireSentenceHint"];
 const mutation = (name: string) => state.mutations.get(name)!;
-const sessionItem = { kind: "sentence" as const, englishPrompt: "I want coffee", tilePool: ["Quiero", "cafe", "pan"], themeId: "theme_1" as Id<"themes">, themeName: "Cafe", spanishSentence: "Quiero cafe", wordMeanings: ["I want", "coffee"], freeWordPositions: [], distractors: ["pan"], ttsStorageId: "audio_1" as Id<"_storage"> };
+const sessionItem = { kind: "sentence" as const, englishPrompt: "I want coffee", tilePool: ["Quiero", "cafe", "pan"], themeId: "theme_1" as Id<"themes">, themeName: "Cafe", targetSentence: "Quiero cafe", wordMeanings: ["I want", "coffee"], freeWordPositions: [], distractors: ["pan"], ttsStorageId: "audio_1" as Id<"_storage"> };
 const question = { kind: "sentence" as const, englishPrompt: "I want coffee", tilePool: sessionItem.tilePool, answerRevealedToViewer: false };
 function progress(placedTileIndices: number[], completed = false): NonNullable<Doc<"duels">["sentenceProgress"]> {
   return [{ questionIndex: 0, role: "challenger", placedTileIndices, completed, mistakes: 0, finalized: false, failedConfirms: 0 }];
@@ -117,7 +117,7 @@ describe("sentence board server actions", () => {
   it("plays stored sentence audio only after disclosure and disables replay while playing", async () => {
     const view = render(board(duel()));
     expect(screen.queryByTestId("sentence-listen")).toBeNull();
-    const revealed = { ...question, answerRevealedToViewer: true, spanishSentence: "Quiero cafe" };
+    const revealed = { ...question, answerRevealedToViewer: true, targetSentence: "Quiero cafe" };
     view.rerender(board(duel(), { question: revealed }));
     expect(screen.getByTestId("sentence-feedback")).toHaveTextContent("Correct: Quiero cafe");
     await act(async () => fireEvent.click(screen.getByTestId("sentence-listen")));

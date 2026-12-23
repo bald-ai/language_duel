@@ -3,12 +3,14 @@
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { THEME_WORD_INPUT_MAX_LENGTH } from "@/lib/themes/constants";
 import { FormError } from "@/app/components/FormError";
+import { getLanguageName, type LearningLanguage } from "@/lib/languages";
 import { ModalShell } from "@/app/components/modals/ModalShell";
 import { themeActionButtonClassName, themeOutlineButtonClassName, getThemeActionButtonStyle, getThemeOutlineButtonStyle } from "./themeStyles";
 
 interface AddWordModalProps {
   isOpen: boolean;
   newWordInput: string;
+  language: LearningLanguage;
   isAdding: boolean;
   error: string | null;
   onInputChange: (value: string) => void;
@@ -19,6 +21,7 @@ interface AddWordModalProps {
 export function AddWordModal({
   isOpen,
   newWordInput,
+  language,
   isAdding,
   error,
   onInputChange,
@@ -73,7 +76,7 @@ export function AddWordModal({
             style={{ borderColor: colors.cta.light }}
           />
           <p className="text-sm" style={{ color: colors.text.muted }}>
-            Generating Spanish translation and wrong answers...
+            Generating {getLanguageName(language)} translation and wrong answers...
           </p>
         </div>
       )}

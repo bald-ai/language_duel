@@ -52,7 +52,7 @@ const sentenceTheme = {
   sentenceRounds: [
     {
       englishPrompt: "I eat",
-      spanishSentence: "Yo como",
+      targetSentence: "Yo como",
       wordMeanings: ["I", "eat"],
       freeWordPositions: [],
       distractors: ["bebo"],

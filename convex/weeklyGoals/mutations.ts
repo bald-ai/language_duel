@@ -2,7 +2,12 @@ import { ConvexError } from "convex/values";
 import type { MutationCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
 import { getAuthenticatedUser } from "../helpers/auth";
-import { createWeeklyGoalThemeSnapshots } from "../helpers/weeklyGoalSnapshots";
+import { requireThemesReadyForLanguage } from "../helpers/languageReadiness";
+import {
+  createWeeklyGoalThemeSnapshots,
+  loadLiveGoalThemes,
+} from "../helpers/weeklyGoalSnapshots";
+import type { LearningLanguage } from "../../lib/languages";
 import {
   dismissWeeklyGoalNotificationsForParticipants,
   scheduleNotificationEmail,
@@ -23,7 +28,11 @@ import {
 } from "./readModels";
 import { deleteGoalAndRelatedData } from "./cleanup";
 import { dismissGoalNotifications } from "./notifications";
-import { getGoalPartnerIdForViewer, isGoalParticipant } from "./participants";
+import {
+  getGoalLanguages,
+  getGoalPartnerIdForViewer,
+  isGoalParticipant,
+} from "./participants";
 
 async function requireParticipantGoal(
   ctx: MutationCtx,
@@ -206,6 +215,30 @@ export async function handleSetGoalEndDate(
   await ctx.db.patch(goalId, { endDate });
 }
 
+/** Pick the language the caller practices this goal in. Their own lock freezes it. */
+export async function handleSetGoalLanguage(
+  ctx: MutationCtx,
+  goalId: Id<"weeklyGoals">,
+  language: LearningLanguage,
+) {
+  const { user } = await getAuthenticatedUser(ctx);
+  const goal = await requireParticipantGoal(ctx, goalId, user._id);
+  const isCreator = goal.creatorId === user._id;
+
+  const hasLocked = isCreator ? goal.creatorLocked : goal.partnerLocked === true;
+  if (goal.status !== "draft" || hasLocked) {
+    throw new ConvexError({
+      code: "INVALID_STATE",
+      message: "The language can only change before you lock the goal",
+    });
+  }
+
+  await ctx.db.patch(
+    goalId,
+    isCreator ? { creatorLanguage: language } : { partnerLanguage: language },
+  );
+}
+
 export async function handleToggleCompletion(
   ctx: MutationCtx,
   goalId: Id<"weeklyGoals">,
@@ -269,6 +302,13 @@ export async function handleLockGoal(
   const now = Date.now();
   const role = isCreator ? "creator" : "partner";
   const lockPlan = goalLockPlan(goal, role, now);
+
+  // Both languages are checked on every lock, so the first participant learns
+  // about a gap instead of leaving the second one stuck.
+  const liveThemes = await loadLiveGoalThemes(ctx, goal);
+  for (const language of getGoalLanguages(goal)) {
+    requireThemesReadyForLanguage(liveThemes, language);
+  }
 
   // Validate + snapshot, then perform the state transition, then fan out
   // notifications/emails last. The snapshot insert is the step most likely to

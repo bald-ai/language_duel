@@ -10,9 +10,16 @@ import { internal } from "../_generated/api";
 import {
   buildPlaceholderSentenceWordMeanings,
   normalizeSentenceWordMeanings,
-  tokenizeSpanishSentence,
+  tokenizeTargetSentence,
 } from "../../lib/themes/sentenceValidation";
+import {
+  projectSentenceRounds,
+  replaceSentenceVersions,
+  type SentenceRoundRow,
+} from "../../lib/themes/languageVersions";
+import { getLanguageName, type LearningLanguage } from "../../lib/languages";
 import { MAX_OUTPUT_TOKENS } from "../../lib/generate/constants";
+import { learningLanguageValidator } from "../schema";
 
 const OPENAI_MODEL = "gpt-5.5-2026-04-23";
 const OPENAI_REASONING_EFFORT = "low";
@@ -22,7 +29,7 @@ type SentenceTheme = Extract<Doc<"themes">, { contentType: "sentence" }>;
 type SentenceWordMeaningRefreshRound = {
   roundIndex: number;
   englishPrompt: string;
-  spanishSentence: string;
+  targetSentence: string;
 };
 
 type SentenceWordMeaningResult = SentenceWordMeaningRefreshRound & {
@@ -38,15 +45,17 @@ function createOpenAIClient() {
 
 function buildSentenceWordMeaningsPrompt(
   round: SentenceWordMeaningRefreshRound,
+  language: LearningLanguage,
 ): string {
-  return `You are a Spanish tutor writing short per-word English hints for a learner.
+  const languageName = getLanguageName(language);
+  return `You are a ${languageName} tutor writing short per-word English hints for a learner.
 
 The learner sees the fluent English prompt separately. Your job is only word recognition.
 
 English prompt: ${round.englishPrompt}
-Spanish sentence: ${round.spanishSentence}
+${languageName} sentence: ${round.targetSentence}
 
-For each space-separated Spanish word, in order, provide a short English meaning as used in this sentence.
+For each space-separated ${languageName} word, in order, provide a short English meaning as used in this sentence.
 Keep each meaning compact, usually 1-3 words. Do not reassemble the English sentence.`;
 }
 
@@ -69,8 +78,9 @@ function sentenceWordMeaningsSchema(tokenCount: number) {
 async function generateSentenceWordMeanings(
   openai: OpenAI,
   round: SentenceWordMeaningRefreshRound,
+  language: LearningLanguage,
 ): Promise<string[]> {
-  const tokens = tokenizeSpanishSentence(round.spanishSentence);
+  const tokens = tokenizeTargetSentence(round.targetSentence);
   if (tokens.length === 0) return [];
 
   const response = await openai.responses.create({
@@ -83,7 +93,7 @@ async function generateSentenceWordMeanings(
       },
       {
         role: "user",
-        content: buildSentenceWordMeaningsPrompt(round),
+        content: buildSentenceWordMeaningsPrompt(round, language),
       },
     ],
     max_output_tokens: MAX_OUTPUT_TOKENS,
@@ -101,11 +111,11 @@ async function generateSentenceWordMeanings(
     wordMeanings?: unknown;
   };
   if (!Array.isArray(parsed.wordMeanings)) {
-    return buildPlaceholderSentenceWordMeanings(round.spanishSentence);
+    return buildPlaceholderSentenceWordMeanings(round.targetSentence);
   }
 
   return normalizeSentenceWordMeanings(
-    round.spanishSentence,
+    round.targetSentence,
     parsed.wordMeanings.map((meaning) =>
       typeof meaning === "string" ? meaning : "",
     ),
@@ -124,11 +134,12 @@ export const getSentenceThemeForWordMeaningRefresh = internalQuery({
 export const applySentenceWordMeanings = internalMutation({
   args: {
     themeId: v.id("themes"),
+    language: learningLanguageValidator,
     generated: v.array(
       v.object({
         roundIndex: v.number(),
         englishPrompt: v.string(),
-        spanishSentence: v.string(),
+        targetSentence: v.string(),
         wordMeanings: v.array(v.string()),
       }),
     ),
@@ -139,7 +150,7 @@ export const applySentenceWordMeanings = internalMutation({
       return { applied: 0, skipped: args.generated.length };
     }
 
-    const sentenceRounds = [...theme.sentenceRounds];
+    const sentenceRounds = projectSentenceRounds(theme.sentenceRounds, args.language);
     let applied = 0;
     let skipped = 0;
 
@@ -151,10 +162,10 @@ export const applySentenceWordMeanings = internalMutation({
       }
 
       const normalizedMeanings = normalizeSentenceWordMeanings(
-        round.spanishSentence,
+        round.targetSentence,
         generated.wordMeanings,
       );
-      const tokenCount = tokenizeSpanishSentence(round.spanishSentence).length;
+      const tokenCount = tokenizeTargetSentence(round.targetSentence).length;
       if (normalizedMeanings.length !== tokenCount) {
         skipped += 1;
         continue;
@@ -168,7 +179,13 @@ export const applySentenceWordMeanings = internalMutation({
     }
 
     if (applied > 0) {
-      await ctx.db.patch(args.themeId, { sentenceRounds });
+      await ctx.db.patch(args.themeId, {
+        sentenceRounds: replaceSentenceVersions(
+          theme.sentenceRounds,
+          sentenceRounds,
+          args.language,
+        ),
+      });
     }
 
     return { applied, skipped };
@@ -178,11 +195,13 @@ export const applySentenceWordMeanings = internalMutation({
 export const refreshSentenceWordMeanings = internalAction({
   args: {
     themeId: v.id("themes"),
+    language: learningLanguageValidator,
+    // `roundIndex` counts the rounds that have this language.
     rounds: v.array(
       v.object({
         roundIndex: v.number(),
         englishPrompt: v.string(),
-        spanishSentence: v.string(),
+        targetSentence: v.string(),
       }),
     ),
   },
@@ -198,9 +217,10 @@ export const refreshSentenceWordMeanings = internalAction({
     if (!theme)
       return { generated: 0, applied: 0, skipped: args.rounds.length };
 
+    const currentRounds = projectSentenceRounds(theme.sentenceRounds, args.language);
     const currentTargets = args.rounds.flatMap(
       (target): SentenceWordMeaningRefreshRound[] => {
-        const round = theme.sentenceRounds[target.roundIndex];
+        const round = currentRounds[target.roundIndex];
         if (!matchesRefreshTarget(round, target)) {
           return [];
         }
@@ -217,7 +237,7 @@ export const refreshSentenceWordMeanings = internalAction({
       currentTargets.map(
         async (target): Promise<SentenceWordMeaningResult> => ({
           ...target,
-          wordMeanings: await generateSentenceWordMeanings(openai, target),
+          wordMeanings: await generateSentenceWordMeanings(openai, target, args.language),
         }),
       ),
     );
@@ -235,7 +255,7 @@ export const refreshSentenceWordMeanings = internalAction({
 
     const applyResult = await ctx.runMutation(
       internal.themes.sentenceWordMeanings.applySentenceWordMeanings,
-      { themeId: args.themeId, generated },
+      { themeId: args.themeId, language: args.language, generated },
     );
 
     return {
@@ -248,12 +268,12 @@ export const refreshSentenceWordMeanings = internalAction({
 
 /** Both the read and write phases must still refer to the same authored text. */
 function matchesRefreshTarget(
-  round: SentenceTheme["sentenceRounds"][number] | undefined,
+  round: SentenceRoundRow | undefined,
   target: SentenceWordMeaningRefreshRound,
-): round is SentenceTheme["sentenceRounds"][number] {
+): round is SentenceRoundRow {
   return (
     !!round &&
     round.englishPrompt === target.englishPrompt &&
-    round.spanishSentence === target.spanishSentence
+    round.targetSentence === target.targetSentence
   );
 }

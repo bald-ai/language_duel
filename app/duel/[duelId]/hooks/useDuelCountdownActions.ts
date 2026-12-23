@@ -4,7 +4,7 @@ import { useMutation } from "convex/react";
 import { useCallback } from "react";
 import { toast } from "sonner";
 import { api } from "@/convex/_generated/api";
-import type { Doc } from "@/convex/_generated/dataModel";
+import type { ViewerSafeDuel } from "@/convex/helpers/viewerSafeDuel";
 import { isSelfDuel } from "@/lib/duel/selfDuel";
 import { getErrorMessage } from "./useDuelRaceErrors";
 
@@ -28,7 +28,7 @@ export type DuelCountdownActions = {
  * consume this so they expose identical countdown control behavior.
  */
 export function useDuelCountdownActions(
-  duel: Pick<Doc<"duels">, "_id" | "challengerId" | "opponentId">
+  duel: Pick<ViewerSafeDuel, "_id" | "challengerId" | "opponentId">
 ): DuelCountdownActions {
   const duelId = duel._id;
   const pauseCountdownMutation = useMutation(api.gameplay.pauseCountdown);

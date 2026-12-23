@@ -9,12 +9,15 @@ import {
   getDuelParticipant,
   getOtherRole,
   hasPlayerAnswered,
+  type PlayerRole,
 } from "./helpers/auth";
 import {
   HINT_TIME_BONUS_MS,
 } from "./constants";
 import { PVP_HINT_ELIMINATION_PICKS } from "../lib/hintPool/constants";
+import type { LearningLanguage } from "../lib/languages";
 import { assertDuelMode } from "./rules/duelModeGuards";
+import { getDuelQuestionOrThrow } from "./rules/duelScoringRules";
 
 // ===========================================
 // Duel Hint System
@@ -70,7 +73,6 @@ export const acceptHint = mutation({
 
     await ctx.db.patch(duelId, {
       hintAccepted: true,
-      eliminatedOptions: [],
       // Pause the question timer while hint is being provided
       questionTimerPausedAt: now,
       questionTimerPausedBy: playerRole,
@@ -98,9 +100,13 @@ export const eliminateOption = mutation({
     if (duel.hintRequestedBy !== otherRole) throw new ConvexError({ code: "INVALID_STATE", message: "You are not the hint provider" });
     if (!duel.hintAccepted) throw new ConvexError({ code: "HINT_NOT_ACCEPTED", message: "Hint not accepted yet" });
 
-    validateEliminationOption(duel, option);
+    // The provider works on the requester's options, which are in the
+    // requester's language.
+    validateEliminationOption(duel, otherRole, option);
 
-    const currentEliminated = duel.eliminatedOptions || [];
+    const requesterLanguage = duel.languages[otherRole];
+    const currentEliminated =
+      duel.currentQuestionHintEffects?.[requesterLanguage]?.eliminatedOptions ?? [];
     if (currentEliminated.includes(option)) {
       throw new ConvexError({ code: "INVALID_STATE", message: "Option already eliminated" });
     }
@@ -109,17 +115,18 @@ export const eliminateOption = mutation({
     }
 
     const nextEliminated = [...currentEliminated, option];
-    const update = eliminationUpdate(duel, nextEliminated);
+    const update = eliminationUpdate(duel, requesterLanguage, nextEliminated);
 
     await ctx.db.patch(duelId, update);
   },
 });
 
-function validateEliminationOption(duel: Doc<"duels">, option: string) {
-    const currentQuestion = duel.duelQuestions[duel.currentItemIndex];
-    if (!currentQuestion) {
-      throw new ConvexError({ code: "INTERNAL_ERROR", message: "Duel question data is missing" });
-    }
+function validateEliminationOption(
+  duel: Doc<"duels">,
+  requesterRole: PlayerRole,
+  option: string
+) {
+    const currentQuestion = getDuelQuestionOrThrow(duel, requesterRole);
     if (currentQuestion.kind !== "word") {
       throw new ConvexError({
         code: "HINT_NOT_AVAILABLE",
@@ -138,8 +145,17 @@ function validateEliminationOption(duel: Doc<"duels">, option: string) {
 }
 
 /** Resume only after the provider finishes both picks, preserving elapsed time. */
-function eliminationUpdate(duel: Doc<"duels">, nextEliminated: string[]): Partial<Doc<"duels">> {
-  const update: Partial<Doc<"duels">> = { eliminatedOptions: nextEliminated };
+function eliminationUpdate(
+  duel: Doc<"duels">,
+  requesterLanguage: LearningLanguage,
+  nextEliminated: string[]
+): Partial<Doc<"duels">> {
+  const update: Partial<Doc<"duels">> = {
+    currentQuestionHintEffects: {
+      ...duel.currentQuestionHintEffects,
+      [requesterLanguage]: { eliminatedOptions: nextEliminated },
+    },
+  };
   if (nextEliminated.length < PVP_HINT_ELIMINATION_PICKS) return update;
   const pausedAt = typeof duel.questionTimerPausedAt === "number" ? duel.questionTimerPausedAt : undefined;
   const pauseDuration = pausedAt ? Date.now() - pausedAt : 0;

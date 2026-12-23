@@ -15,7 +15,7 @@
 
 import { seededShuffle } from "../prng";
 import { normalizeForComparison } from "../stringUtils";
-import { tokenizeSpanishSentence } from "../themes/sentenceValidation";
+import { tokenizeTargetSentence } from "../themes/sentenceValidation";
 
 export const SENTENCE_HINT_TYPES = [
   "freeze_time",
@@ -45,7 +45,7 @@ export type SentenceHintEffect = {
   type: SentenceHintType;
   /** 30 for freeze_time, else the universal 10. */
   timerBonusSeconds: number;
-  /** remove_distractor: every decoy pool index (minus already-eliminated). */
+  /** remove_distractor: every decoy pool index. */
   eliminatedTileIndices: number[];
   /** reveal_tiles: the marked slots and the pool indices that fill each. */
   revealedTiles: SentenceTileReveal[];
@@ -59,13 +59,13 @@ export type SentenceHintEffect = {
  */
 export function buildTileSolution(
   tilePool: string[],
-  spanishSentence: string
+  targetSentence: string
 ): {
   /** index = slot, value = all valid pool indices for that slot. */
   positionToTileIndices: number[][];
   distractorTileIndices: number[];
 } {
-  const correctTokens = tokenizeSpanishSentence(spanishSentence);
+  const correctTokens = tokenizeTargetSentence(targetSentence);
   const normalizedPool = tilePool.map((tile) => normalizeForComparison(tile));
 
   const positionToTileIndices = correctTokens.map((token) => {
@@ -88,10 +88,17 @@ export function buildTileSolution(
   return { positionToTileIndices, distractorTileIndices };
 }
 
+/** The time a hint adds. It depends on the hint alone, so both players get the same. */
+export function getSentenceHintTimerBonusSeconds(type: SentenceHintType): number {
+  return type === "freeze_time"
+    ? SENTENCE_HINT_UNIVERSAL_TIMER_BONUS_SECONDS + SENTENCE_HINT_FREEZE_EXTRA_SECONDS
+    : SENTENCE_HINT_UNIVERSAL_TIMER_BONUS_SECONDS;
+}
+
 /**
  * Resolve one fired hint into a concrete effect. Pure + deterministic: the same
- * `seed` always picks the same reveal slots, so both co-op players see identical
- * marks and a re-fire is stable.
+ * `seed` always picks the same reveal slots, so two players on the same deck see
+ * identical marks and a re-fire is stable.
  *
  * Every hint grants the universal +10s bump (Q5); freeze_time stacks +20s more.
  */
@@ -99,40 +106,26 @@ export function resolveSentenceHint(
   type: SentenceHintType,
   args: {
     tilePool: string[];
-    spanishSentence: string;
-    alreadyEliminated: number[];
+    targetSentence: string;
     seed: number;
   }
 ): SentenceHintEffect {
   const base: SentenceHintEffect = {
     type,
-    timerBonusSeconds: SENTENCE_HINT_UNIVERSAL_TIMER_BONUS_SECONDS,
+    timerBonusSeconds: getSentenceHintTimerBonusSeconds(type),
     eliminatedTileIndices: [],
     revealedTiles: [],
   };
 
-  if (type === "freeze_time") {
-    return {
-      ...base,
-      timerBonusSeconds:
-        SENTENCE_HINT_UNIVERSAL_TIMER_BONUS_SECONDS +
-        SENTENCE_HINT_FREEZE_EXTRA_SECONDS,
-    };
-  }
+  if (type === "freeze_time") return base;
 
   const { positionToTileIndices, distractorTileIndices } = buildTileSolution(
     args.tilePool,
-    args.spanishSentence
+    args.targetSentence
   );
 
   if (type === "remove_distractor") {
-    const alreadyEliminated = new Set(args.alreadyEliminated);
-    return {
-      ...base,
-      eliminatedTileIndices: distractorTileIndices.filter(
-        (index) => !alreadyEliminated.has(index)
-      ),
-    };
+    return { ...base, eliminatedTileIndices: distractorTileIndices };
   }
 
   // reveal_tiles: pick `min(REVEAL_COUNT, tokenCount − 1)` seeded slots so a

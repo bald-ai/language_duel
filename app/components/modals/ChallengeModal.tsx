@@ -8,6 +8,9 @@ import type { DuelDifficultyPreset } from "@/lib/difficultyUtils";
 import type { DuelMode } from "@/lib/duelMode";
 import { DuelModePicker } from "./DuelModePicker";
 import { ThemeSelector } from "./ThemeSelector";
+import { LanguagePicker } from "@/app/components/LanguagePicker";
+import { getLanguageName, type LearningLanguage } from "@/lib/languages";
+import type { PlayerLanguages } from "@/lib/duel/decks";
 import { ChallengeRespondSurface } from "./ChallengeRespondSurface";
 import { OpponentSelector } from "./OpponentSelector";
 import { DifficultySelector } from "./DifficultySelector";
@@ -36,7 +39,7 @@ interface ChallengeModalProps {
   pendingChallenges: PendingChallenge[] | undefined;
   isJoiningDuel: boolean;
   isCreatingChallenge: boolean;
-  onAcceptChallenge: (challengeId: Id<"challenges">) => void;
+  onAcceptChallenge: (challengeId: Id<"challenges">, language: LearningLanguage) => void;
   onDeclineChallenge: (challengeId: Id<"challenges">) => void;
   onCreateChallenge: (options: CreateChallengeOptions) => void;
   onClose: () => void;
@@ -86,6 +89,7 @@ export function ChallengeModal({
     isJoiningDuel, isCreatingChallenge });
   const {
     selectedOpponentId, selectedOpponent, selectedThemeIds, selectedDifficulty, selectedMode,
+    languages, requiredLanguages, handleSelectLanguage,
     isSelfSelected, isRelaySelected, disabledModes, steps, activeStep, isFirst, isConfirm,
     isTransitioning, handleBack, handleSelectOpponent, handleThemeIdsChange, handleSelectMode,
     handleSelectDifficulty, handleCreateChallenge, handleNext, flowClassName, primaryDisabled, primaryLabel,
@@ -192,6 +196,8 @@ export function ChallengeModal({
                   selectedOpponentId={selectedOpponentId}
                   selectedOpponent={selectedOpponent}
                   selectedThemeIds={selectedThemeIds}
+                  languages={languages}
+                  requiredLanguages={requiredLanguages}
                   selectedDifficulty={selectedDifficulty}
                   selectedMode={selectedMode}
                   isSelfSelected={isSelfSelected}
@@ -201,6 +207,7 @@ export function ChallengeModal({
                   isJoiningDuel={isJoiningDuel}
                   onSelectOpponent={handleSelectOpponent}
                   onThemeIdsChange={handleThemeIdsChange}
+                  onSelectLanguage={handleSelectLanguage}
                   onSelectMode={handleSelectMode}
                   onSelectDifficulty={handleSelectDifficulty}
                   onAcceptChallenge={onAcceptChallenge}
@@ -338,6 +345,8 @@ interface StepBodyArgs {
   selectedOpponentId: Id<"users"> | null;
   selectedOpponent: LobbyUser | null;
   selectedThemeIds: Id<"themes">[];
+  languages: PlayerLanguages;
+  requiredLanguages: LearningLanguage[];
   selectedDifficulty: DuelDifficultyPreset;
   selectedMode: DuelMode;
   isSelfSelected: boolean;
@@ -347,9 +356,10 @@ interface StepBodyArgs {
   isJoiningDuel: boolean;
   onSelectOpponent: (id: Id<"users">) => void;
   onThemeIdsChange: (themeIds: Id<"themes">[]) => void;
+  onSelectLanguage: (role: keyof PlayerLanguages, language: LearningLanguage) => void;
   onSelectMode: (mode: DuelMode) => void;
   onSelectDifficulty: (preset: DuelDifficultyPreset) => void;
-  onAcceptChallenge: (challengeId: Id<"challenges">) => void;
+  onAcceptChallenge: (challengeId: Id<"challenges">, language: LearningLanguage) => void;
   onDeclineChallenge: (challengeId: Id<"challenges">) => void;
   onNavigateToThemes: () => void;
 }
@@ -363,6 +373,7 @@ function StepBody(args: StepBodyArgs): ReactNode {
     selectedOpponentId,
     selectedOpponent,
     selectedThemeIds,
+    requiredLanguages,
     selectedDifficulty,
     selectedMode,
     disabledModes,
@@ -398,18 +409,24 @@ function StepBody(args: StepBodyArgs): ReactNode {
       );
     case "theme":
       return (
-        <ThemeSelector
-          compact
-          fillHeight
-          themes={themes}
-          selectedThemeIds={selectedThemeIds}
-          draftThemeIds={selectedThemeIds}
-          onDraftThemeIdsChange={onThemeIdsChange}
-          onConfirmSelection={() => {}}
-          onCreateTheme={onNavigateToThemes}
-          hideConfirmButton
-          itemTestIdPrefix="duel-modal-theme"
-        />
+        <div className="flex h-full min-h-0 flex-col gap-4">
+          <PlayerLanguagePickers args={args} />
+          <div className="min-h-40 flex-1">
+            <ThemeSelector
+              compact
+              fillHeight
+              themes={themes}
+              requiredLanguages={requiredLanguages}
+              selectedThemeIds={selectedThemeIds}
+              draftThemeIds={selectedThemeIds}
+              onDraftThemeIdsChange={onThemeIdsChange}
+              onConfirmSelection={() => {}}
+              onCreateTheme={onNavigateToThemes}
+              hideConfirmButton
+              itemTestIdPrefix="duel-modal-theme"
+            />
+          </div>
+        </div>
       );
     case "mode":
       return (
@@ -433,11 +450,47 @@ function StepBody(args: StepBodyArgs): ReactNode {
   }
 }
 
+/** Who answers in which language. The friend can still switch theirs when accepting. */
+function PlayerLanguagePickers({ args }: { args: StepBodyArgs }) {
+  const { languages, isSelfSelected, selectedOpponent, onSelectLanguage } = args;
+  return (
+    <div className="space-y-3">
+      <LanguagePicker
+        label="You answer in"
+        value={languages.challenger}
+        onChange={(language) => onSelectLanguage("challenger", language)}
+        testIdPrefix="duel-modal-my-language"
+      />
+      {!isSelfSelected && (
+        <LanguagePicker
+          label={`${formatVisibleUser(selectedOpponent, "Your friend")} answers in`}
+          value={languages.opponent}
+          onChange={(language) => onSelectLanguage("opponent", language)}
+          testIdPrefix="duel-modal-friend-language"
+        />
+      )}
+    </div>
+  );
+}
+
+function reviewLanguagesLabel(
+  languages: PlayerLanguages,
+  isSelfSelected: boolean,
+  selectedOpponent: LobbyUser | null
+): string {
+  const mine = getLanguageName(languages.challenger);
+  if (isSelfSelected) return mine;
+  const theirs = getLanguageName(languages.opponent);
+  if (mine === theirs) return `Both ${mine}`;
+  return `You ${mine} · ${formatVisibleUser(selectedOpponent, "Friend")} ${theirs}`;
+}
+
 function ReviewSummary({ args }: { args: StepBodyArgs }) {
   const {
     colors,
     themes,
     selectedThemeIds,
+    languages,
     selectedDifficulty,
     selectedMode,
     selectedOpponent,
@@ -459,6 +512,10 @@ function ReviewSummary({ args }: { args: StepBodyArgs }) {
   const rows: Array<{ key: string; value: string }> = [
     { key: "Opponent", value: opponentLabel },
     { key: "Theme", value: themeLabel },
+    {
+      key: "Languages",
+      value: reviewLanguagesLabel(languages, isSelfSelected, selectedOpponent),
+    },
     { key: "Mode", value: modeLabel },
     { key: "Difficulty", value: difficultyLabel },
   ];

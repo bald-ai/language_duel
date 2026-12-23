@@ -3,6 +3,8 @@
  * Used for consistent shuffling that doesn't change between renders
  */
 
+import { isAnswerLetter } from "./stringUtils";
+
 /**
  * FNV-1a 32-bit hash function for seeding
  */
@@ -43,11 +45,13 @@ export const seededShuffle = <T>(arr: T[], seed: number): T[] => {
 };
 
 /**
- * Generate a shuffled anagram for a word/phrase (spaces are preserved by caller)
+ * Generate a shuffled anagram for a word/phrase (spaces, apostrophes and hyphens
+ * are preserved by the caller). Letters are lowercased so a German noun's capital
+ * doesn't point at its first letter.
  * Uses nonce to generate different shuffles
  */
 export const generateAnagramLetters = (answer: string, nonce = 0): string[] => {
-  const letters = answer.replace(/\s+/g, "").split("");
+  const letters = answer.toLowerCase().split("").filter(isAnswerLetter);
   if (letters.length <= 1) return letters;
 
   const seed = hashSeed(`${answer}::${nonce}`);
@@ -65,8 +69,8 @@ export const buildAnagramWithSpaces = (answer: string, shuffledLetters: string[]
   const withSpaces: string[] = [];
   let idx = 0;
   answer.split("").forEach((char) => {
-    if (char === " ") {
-      withSpaces.push(" ");
+    if (!isAnswerLetter(char)) {
+      withSpaces.push(char);
     } else {
       withSpaces.push(shuffledLetters[idx] || "");
       idx += 1;

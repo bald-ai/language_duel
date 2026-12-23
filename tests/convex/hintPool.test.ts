@@ -155,7 +155,7 @@ it.each([
   [{ status: "completed" }, "Duel is not active"],
   [{ hintPoolUsed: ["anagram"] }, "This hint has already been used"],
   [{ duelQuestions: [] }, "Duel question data is missing"],
-  [{ duelQuestions: [{ kind: "sentence", englishPrompt: "Coffee please", spanishSentence: "Cafe porfavor", tilePool: ["Cafe", "porfavor"], tileMeanings: [null, null] }] }, "Hints are not available on sentence rounds"],
+  [{ duelQuestions: [{ kind: "sentence", englishPrompt: "Coffee please", targetSentence: "Cafe porfavor", tilePool: ["Cafe", "porfavor"], tileMeanings: [null, null] }] }, "Hints are not available on sentence rounds"],
 ] satisfies [Partial<DuelDoc>, string][])("rejects invalid word hint state without writes (%#)", async (overrides, message) => {
   const db = new InMemoryDb([userDoc({})], [duelDoc(overrides)]);
   const before = structuredClone(db.duels);

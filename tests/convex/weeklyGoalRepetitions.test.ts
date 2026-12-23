@@ -374,7 +374,7 @@ function sentenceSnapshotDoc(
     sentenceRounds: [
       {
         englishPrompt: "I eat",
-        spanishSentence: "Yo como",
+        targetSentence: "Yo como",
         wordMeanings: ["I", "eat"],
         freeWordPositions: [],
         distractors: ["bebo", "leo", "duermo"],
@@ -419,7 +419,7 @@ function sentenceSoloPracticeSessionDoc(
       {
         kind: "sentence",
         englishPrompt: "I eat",
-        spanishSentence: "Yo como",
+        targetSentence: "Yo como",
         wordMeanings: ["I", "eat"],
         freeWordPositions: [],
         distractors: ["bebo", "leo", "duermo"],
@@ -726,7 +726,7 @@ describe("weekly goal spaced repetition", () => {
       {
         kind: "sentence",
         englishPrompt: "I eat",
-        spanishSentence: "Yo como",
+        targetSentence: "Yo como",
         themeName: "Sentences",
       },
     ]);

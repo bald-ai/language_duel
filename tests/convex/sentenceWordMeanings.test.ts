@@ -6,11 +6,11 @@ vi.mock("openai", () => ({ default: class MockOpenAI {
   responses = { create: mocks.create };
   constructor(options: unknown) { mocks.construct(options); }
 } }));
-type Target = { roundIndex: number; englishPrompt: string; spanishSentence: string };
+type Target = { roundIndex: number; englishPrompt: string; targetSentence: string };
 type Generated = Target & { wordMeanings: string[] };
 const themeId = "theme" as Id<"themes">;
-const baseRound = { englishPrompt: "I want coffee", spanishSentence: "Quiero cafe", distractors: ["pan", "leche", "agua"], wordMeanings: ["placeholder", "placeholder"], freeWordPositions: [1] };
-const target: Target = { roundIndex: 0, englishPrompt: baseRound.englishPrompt, spanishSentence: baseRound.spanishSentence };
+const baseRound = { englishPrompt: "I want coffee", targetSentence: "Quiero cafe", distractors: ["pan", "leche", "agua"], wordMeanings: ["placeholder", "placeholder"], freeWordPositions: [1] };
+const target: Target = { roundIndex: 0, englishPrompt: baseRound.englishPrompt, targetSentence: baseRound.targetSentence };
 const read = (getSentenceThemeForWordMeaningRefresh as unknown as { _handler: (ctx: unknown, args: { themeId: Id<"themes"> }) => Promise<Doc<"themes"> | null> })._handler;
 const apply = (applySentenceWordMeanings as unknown as { _handler: (ctx: unknown, args: { themeId: Id<"themes">; generated: Generated[] }) => Promise<{ applied: number; skipped: number }> })._handler;
 const refresh = (refreshSentenceWordMeanings as unknown as { _handler: (ctx: unknown, args: { themeId: Id<"themes">; rounds: Target[] }) => Promise<{ generated: number; applied: number; skipped: number }> })._handler;
@@ -48,7 +48,7 @@ describe("sentence meaning refresh", () => {
 
   it("skips missing rounds and changed English or Spanish before requesting meanings", async () => {
     const db = fixture();
-    const stale = [{ ...target, roundIndex: 9 }, { ...target, englishPrompt: "edited" }, { ...target, spanishSentence: "Otro texto" }];
+    const stale = [{ ...target, roundIndex: 9 }, { ...target, englishPrompt: "edited" }, { ...target, targetSentence: "Otro texto" }];
     await expect(refresh(db.ctx, { themeId, rounds: stale })).resolves.toEqual({ generated: 0, applied: 0, skipped: 3 });
     expect(mocks.create).not.toHaveBeenCalled();
     await expect(apply(db.mutationCtx, { themeId, generated: stale.map(t => ({ ...t, wordMeanings: ["a", "b"] })) })).resolves.toEqual({ applied: 0, skipped: 3 });
@@ -78,10 +78,10 @@ describe("sentence meaning refresh", () => {
   it("applies successful siblings even when another generation fails", async () => {
     const db = fixture();
     const current = db.theme() as Extract<Doc<"themes">, { contentType: "sentence" }>;
-    const second = { ...baseRound, englishPrompt: "I want bread", spanishSentence: "Quiero pan" };
+    const second = { ...baseRound, englishPrompt: "I want bread", targetSentence: "Quiero pan" };
     db.setTheme({ ...current, sentenceRounds: [baseRound, second] });
     mocks.create.mockRejectedValueOnce(new Error("Unavailable"));
-    await expect(refresh(db.ctx, { themeId, rounds: [target, { roundIndex: 1, englishPrompt: second.englishPrompt, spanishSentence: second.spanishSentence }] })).resolves.toEqual({ generated: 1, applied: 1, skipped: 1 });
+    await expect(refresh(db.ctx, { themeId, rounds: [target, { roundIndex: 1, englishPrompt: second.englishPrompt, targetSentence: second.targetSentence }] })).resolves.toEqual({ generated: 1, applied: 1, skipped: 1 });
     expect(db.theme()).toMatchObject({ sentenceRounds: [baseRound, { ...second, wordMeanings: ["I want", "coffee"] }] });
   });
 
@@ -95,8 +95,8 @@ describe("sentence meaning refresh", () => {
   it("does not call the provider for an empty draft sentence", async () => {
     const db = fixture();
     const current = db.theme() as Extract<Doc<"themes">, { contentType: "sentence" }>;
-    db.setTheme({ ...current, sentenceRounds: [{ ...baseRound, spanishSentence: "" }] });
-    await expect(refresh(db.ctx, { themeId, rounds: [{ ...target, spanishSentence: "" }] })).resolves.toEqual({ generated: 1, applied: 1, skipped: 0 });
+    db.setTheme({ ...current, sentenceRounds: [{ ...baseRound, targetSentence: "" }] });
+    await expect(refresh(db.ctx, { themeId, rounds: [{ ...target, targetSentence: "" }] })).resolves.toEqual({ generated: 1, applied: 1, skipped: 0 });
     expect(mocks.create).not.toHaveBeenCalled();
     expect(db.theme()).toMatchObject({ sentenceRounds: [expect.objectContaining({ wordMeanings: [] })] });
   });

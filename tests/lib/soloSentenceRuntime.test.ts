@@ -16,7 +16,7 @@ function sentenceItem(overrides: Partial<SessionSentenceItem> = {}): SessionSent
   return {
     kind: "sentence",
     englishPrompt: "I drink cold water",
-    spanishSentence: "Yo bebo agua fria",
+    targetSentence: "Yo bebo agua fria",
     wordMeanings: ["I", "drink", "water", "cold"],
     freeWordPositions: [2],
     distractors: ["pan", "leche", "caliente"],
@@ -76,19 +76,19 @@ describe("soloSentenceRuntime", () => {
   });
 
   it("validates filled blanks with the shared normalized comparison", () => {
-    const item = sentenceItem({ spanishSentence: "Yo bebo agua" });
+    const item = sentenceItem({ targetSentence: "Yo bebo agua" });
     const blankPositions = [0, 2];
 
     expect(
       validateSoloSentenceClozeAnswer({
-        spanishSentence: item.spanishSentence,
+        targetSentence: item.targetSentence,
         blankPositions,
         filledTokens: ["yo", "água"],
       })
     ).toBe(true);
     expect(
       validateSoloSentenceClozeAnswer({
-        spanishSentence: item.spanishSentence,
+        targetSentence: item.targetSentence,
         blankPositions,
         filledTokens: ["agua", "yo"],
       })

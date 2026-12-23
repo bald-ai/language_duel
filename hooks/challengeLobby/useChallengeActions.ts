@@ -3,11 +3,14 @@ import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { DuelDifficultyPreset } from "@/lib/difficultyUtils";
+import type { LearningLanguage } from "@/lib/languages";
+import { getErrorMessage } from "@/lib/errors";
 import { toast } from "sonner";
 import type { CreateChallengeOptions } from "./types";
 
 export interface CreateSelfDuelOptions {
   themeIds: Id<"themes">[];
+  language: LearningLanguage;
   duelDifficultyPreset?: DuelDifficultyPreset;
 }
 
@@ -37,6 +40,7 @@ export function useChallengeActions({
         const challengeId = await createChallengeMutation({
           opponentId: options.opponentId,
           themeIds: options.themeIds,
+          languages: options.languages,
           duelDifficultyPreset: options.duelDifficultyPreset,
           duelMode: options.duelMode,
         });
@@ -45,7 +49,7 @@ export function useChallengeActions({
         toast.success("Challenge sent!");
       } catch (error) {
         console.error("Failed to create challenge:", error);
-        toast.error("Failed to send challenge. Please try again.");
+        toast.error(getErrorMessage(error, "Failed to send challenge. Please try again."));
       } finally {
         setIsCreatingChallenge(false);
       }
@@ -57,6 +61,7 @@ export function useChallengeActions({
     async (options: CreateSelfDuelOptions) => {
       return await createSelfDuelMutation({
         themeIds: options.themeIds,
+        language: options.language,
         duelDifficultyPreset: options.duelDifficultyPreset,
       });
     },
@@ -64,7 +69,8 @@ export function useChallengeActions({
   );
 
   const handleAcceptChallenge = useCallback(
-    async (challengeId: Id<"challenges">) => acceptChallengeMutation({ challengeId }),
+    async (challengeId: Id<"challenges">, language: LearningLanguage) =>
+      acceptChallengeMutation({ challengeId, language }),
     [acceptChallengeMutation]
   );
 

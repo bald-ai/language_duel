@@ -56,7 +56,7 @@ export function ChoiceMode({
               onCustomInstructionsChange(e.target.value);
             }
           }}
-          placeholder="Add specifications (e.g., 'use formal language', 'make it more challenging', 'prefer Latin American Spanish')"
+          placeholder="Add specifications (e.g., 'use formal language', 'make it more challenging', 'prefer everyday words')"
           className="w-full p-3 border-2 rounded-xl text-sm focus:outline-none resize-none placeholder:opacity-60"
           style={{
             backgroundColor: colors.background.DEFAULT,

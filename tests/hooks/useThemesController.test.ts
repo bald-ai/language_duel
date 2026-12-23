@@ -20,7 +20,7 @@ const wordTheme: Extract<ThemeWithOwner, { contentType: "word" }> = { ownerId: "
 };
 const sentenceTheme: Extract<ThemeWithOwner, { contentType: "sentence" }> = { ownerId: "user_1" as import("../../convex/_generated/dataModel").Id<"users">, visibility: "private",
   _id: "sentence-theme" as Id<"themes">, _creationTime: 1, createdAt: 1, name: "CAFE", description: "Cafe", contentType: "sentence",
-  sentenceRounds: [{ englishPrompt: "I want coffee", spanishSentence: "Quiero cafe", distractors: ["pan", "leche", "agua"], wordMeanings: ["I want", "coffee"], freeWordPositions: [] }],
+  sentenceRounds: [{ englishPrompt: "I want coffee", targetSentence: "Quiero cafe", distractors: ["pan", "leche", "agua"], wordMeanings: ["I want", "coffee"], freeWordPositions: [] }],
   isOwner: true, canEdit: true,
 };
 beforeEach(() => { vi.resetAllMocks(); mocks.user = { llmCreditsRemaining: 100 }; mocks.mutation.mockResolvedValue("created"); vi.stubGlobal("fetch", mocks.fetch); });
@@ -177,7 +177,7 @@ it("confirms sentence review discard and then creates a draft without saved-TTS 
 });
 
 it("appends reviewed sentences to an existing theme through the generate-more modal", async () => {
-  const extra = { ...sentenceTheme.sentenceRounds[0], englishPrompt: "I want bread", spanishSentence: "Quiero pan", distractors: ["cafe", "leche", "agua"] };
+  const extra = { ...sentenceTheme.sentenceRounds[0], englishPrompt: "I want bread", targetSentence: "Quiero pan", distractors: ["cafe", "leche", "agua"] };
   mocks.fetch.mockResolvedValue(new Response(JSON.stringify({ success: true, data: [extra] })));
   const { result } = renderHook(useThemesController);
   act(() => result.current.listProps.onOpenTheme(sentenceTheme));

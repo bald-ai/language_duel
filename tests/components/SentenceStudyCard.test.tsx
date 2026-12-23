@@ -6,7 +6,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { cssVarColors as colors } from "@/app/components/themeCssVars";
 type Props = ComponentProps<typeof SentenceStudyCard>;
 function props(overrides: Partial<Props> = {}): Props {
-  return { sentence: { kind: "sentence", themeId: "theme" as Id<"themes">, themeName: "Animals", englishPrompt: "The cat sleeps", spanishSentence: "El gato duerme", wordMeanings: ["the", "cat", "sleeps"], freeWordPositions: [], distractors: ["perro", "come", "pez"], ttsStorageId: "audio" as Id<"_storage"> }, confidence: 1, maxConfidenceLevel: 3, onConfidenceChange: vi.fn(), position: 2, showThemeLabel: true, revealedPositions: [], onRevealToken: vi.fn(), onRevealAll: vi.fn(), onHide: vi.fn(), isTTSPlaying: false, isTTSDisabled: false, onPlayTTS: vi.fn(), dataTestIdBase: "sentence", ...overrides };
+  return { sentence: { kind: "sentence", themeId: "theme" as Id<"themes">, themeName: "Animals", englishPrompt: "The cat sleeps", targetSentence: "El gato duerme", wordMeanings: ["the", "cat", "sleeps"], freeWordPositions: [], distractors: ["perro", "come", "pez"], ttsStorageId: "audio" as Id<"_storage"> }, confidence: 1, maxConfidenceLevel: 3, onConfidenceChange: vi.fn(), position: 2, showThemeLabel: true, revealedPositions: [], onRevealToken: vi.fn(), onRevealAll: vi.fn(), onHide: vi.fn(), isTTSPlaying: false, isTTSDisabled: false, onPlayTTS: vi.fn(), dataTestIdBase: "sentence", ...overrides };
 }
 describe("sentence study card", () => {
   it("reveals individual words, counts remaining hints, reveals all, and hides them again", () => {
@@ -23,7 +23,7 @@ describe("sentence study card", () => {
     expect(screen.getByTestId("sentence-hints-remaining").textContent).toBe("2");
     fireEvent.click(screen.getByRole("button", { name: "Reveal sentence" }));
     expect(callbacks.onRevealAll).toHaveBeenCalledExactlyOnceWith([0, 1, 2]); expect(screen.getByTestId("sentence-hints-remaining").textContent).toBe("0");
-    expect(screen.getByTestId("sentence-spanish")).toHaveTextContent("Elgatoduerme");
+    expect(screen.getByTestId("sentence-target")).toHaveTextContent("Elgatoduerme");
     fireEvent.click(screen.getByRole("button", { name: "Hide sentence" })); expect(callbacks.onHide).toHaveBeenCalledOnce();
     expect(screen.getAllByRole("button", { name: /Reveal word/ })).toHaveLength(3); expect(screen.getByTestId("sentence-hints-remaining").textContent).toBe("3");
   });

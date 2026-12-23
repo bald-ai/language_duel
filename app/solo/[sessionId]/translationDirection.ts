@@ -1,4 +1,5 @@
-import { stripIrr } from "@/lib/stringUtils";
+import { getLanguageName, type LearningLanguage } from "@/lib/languages";
+import { stripAnswerMarker } from "@/lib/stringUtils";
 
 export type TranslationDirection = "forward" | "reverse";
 
@@ -9,11 +10,12 @@ interface DirectionalWord {
 
 export function getDirectionalCopy(
   word: DirectionalWord,
-  direction: TranslationDirection
+  direction: TranslationDirection,
+  language: LearningLanguage
 ) {
   if (direction === "reverse") {
     return {
-      cueText: stripIrr(word.answer),
+      cueText: stripAnswerMarker(word.answer),
       helperText: "Translate to English",
       expectedAnswer: word.word,
       feedbackAnswer: word.word,
@@ -22,7 +24,7 @@ export function getDirectionalCopy(
 
   return {
     cueText: word.word,
-    helperText: "Translate to Spanish",
+    helperText: `Translate to ${getLanguageName(language)}`,
     expectedAnswer: word.answer,
     feedbackAnswer: word.answer,
   };

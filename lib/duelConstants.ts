@@ -42,3 +42,9 @@ export const RELAY_HARD_BUDGET_DIVISOR = 10;
 export const TBT_QUESTION_TIMEOUT_SECONDS = 90;
 export const TBT_QUESTION_TIMEOUT_MS = TBT_QUESTION_TIMEOUT_SECONDS * 1000;
 
+/** The same shared budget when the players learn different languages. They build
+ * two sentences, one each, so the clock is longer. It is not doubled, because
+ * each player can plan their next tile during the partner's turn. */
+export const TBT_MIXED_QUESTION_TIMEOUT_SECONDS = 120;
+export const TBT_MIXED_QUESTION_TIMEOUT_MS = TBT_MIXED_QUESTION_TIMEOUT_SECONDS * 1000;
+

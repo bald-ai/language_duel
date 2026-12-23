@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Doc } from "@/convex/_generated/dataModel";
+import type { ViewerSafeDuel } from "@/convex/helpers/viewerSafeDuel";
 import { TRANSITION_COUNTDOWN_SECONDS } from "@/lib/duelConstants";
 
 export type CrossKindTransition = {
@@ -55,7 +55,7 @@ const bothRolesSkipped = (skipRequestedBy: string[]) =>
  * first render after an index/status advance without reading refs in render.
  */
 export function useCrossKindRoundTransition(
-  duel: Doc<"duels">
+  duel: ViewerSafeDuel
 ): CrossKindRoundTransition | null {
   const [baseline, setBaseline] = useState({
     index: duel.currentItemIndex,
@@ -147,8 +147,8 @@ export function useCrossKindRoundTransition(
 
 /** Identify a reveal from an observed index advance or final completion. */
 function observedTransition(
-  duel: Doc<"duels">,
-  baseline: { index: number; status: Doc<"duels">["status"] }
+  duel: ViewerSafeDuel,
+  baseline: { index: number; status: ViewerSafeDuel["status"] }
 ): CrossKindTransition | null {
   const indexAdvanced = duel.currentItemIndex > baseline.index;
   const justCompleted = baseline.status === "active" && duel.status === "completed";
@@ -158,12 +158,12 @@ function observedTransition(
 }
 
 /** A persisted mid-transition pause must also survive a page reload. */
-function pausedTransition(duel: Doc<"duels">): CrossKindTransition | null {
+function pausedTransition(duel: ViewerSafeDuel): CrossKindTransition | null {
   if (!duel.countdownPausedBy || duel.status !== "active" || duel.currentItemIndex < 1) return null;
   return sentenceTransitionAt(duel, duel.currentItemIndex - 1, true);
 }
 
-function sentenceTransitionAt(duel: Doc<"duels">, priorIndex: number, indexAdvanced: boolean): CrossKindTransition | null {
+function sentenceTransitionAt(duel: ViewerSafeDuel, priorIndex: number, indexAdvanced: boolean): CrossKindTransition | null {
   const prior = duel.duelQuestions[priorIndex];
   const current = duel.duelQuestions[duel.currentItemIndex];
   if (!prior) return null;

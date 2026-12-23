@@ -4,7 +4,7 @@ import { memo, useMemo } from "react";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { cssVarColors as cssColors } from "@/app/components/themeCssVars";
 import { EyeIcon, EyeSlashIcon, SpeakerIcon } from "@/app/components/icons";
-import { tokenizeSpanishSentence } from "@/lib/themes/sentenceValidation";
+import { tokenizeTargetSentence } from "@/lib/themes/sentenceValidation";
 import { ConfidenceSlider, type ConfidenceLevel } from "./ConfidenceSlider";
 import type { SessionSentenceItem } from "@/lib/sessionItems";
 
@@ -80,8 +80,8 @@ export const SentenceStudyCard = memo(function SentenceStudyCard({
   const colors = useAppearanceColors();
 
   const tokens = useMemo(
-    () => tokenizeSpanishSentence(sentence.spanishSentence),
-    [sentence.spanishSentence],
+    () => tokenizeTargetSentence(sentence.targetSentence),
+    [sentence.targetSentence],
   );
   const allPositions = useMemo(() => tokens.map((_, i) => i), [tokens]);
 
@@ -318,7 +318,7 @@ function SentenceStudyPrompt({
       <div
         className="mt-3 flex min-h-[34px] flex-wrap items-center justify-center gap-1.5"
         onMouseDown={(event) => event.stopPropagation()}
-        data-testid={dataTestIdBase ? `${dataTestIdBase}-spanish` : undefined}
+        data-testid={dataTestIdBase ? `${dataTestIdBase}-target` : undefined}
       >
         {tokens.map((token, index) =>
           revealedSet.has(index) ? (

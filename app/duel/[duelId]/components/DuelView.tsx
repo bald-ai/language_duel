@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import {
   isWordAnswerFeedbackVisible,
   canPlayWordAnswerAudio,
@@ -13,11 +14,16 @@ import {
 import type { SabotageEffect } from "@/lib/sabotage/types";
 import { SabotageRenderer } from "@/app/game/sabotage/SabotageRenderer";
 import { CountdownControls } from "@/app/game/components/duel/CountdownControls";
-import { Scoreboard } from "@/app/game/components/duel/Scoreboard";
+import {
+  Scoreboard,
+  type ScoreboardLanguages,
+} from "@/app/game/components/duel/Scoreboard";
 import { type OptionContext } from "./AnswerOptionButton";
 import { DuelAnswerGrid } from "./DuelAnswerGrid";
 import { DuelFooter } from "./DuelFooter";
 import { DuelRoundHeader } from "./DuelRoundHeader";
+import { PartnerAnswerLine } from "./PartnerAnswerLine";
+import type { PartnerAnswer } from "../hooks/duelSessionTypes";
 import { buildDuelViewStyles } from "./duelViewStyles";
 import { getListenButtonStyle } from "@/lib/sentenceGameplay/listenButton";
 import type { SabotagePhase } from "../hooks/useSabotageEffect";
@@ -36,6 +42,8 @@ export interface FrozenData {
   shuffledAnswers: string[];
   selectedAnswer: string | null;
   opponentAnswer: string | null;
+  /** The partner's side of the round, when they learn another language. */
+  partnerAnswer: PartnerAnswer | null;
   itemIndex: number;
   hasNoneOption: boolean | null;
   difficulty: DifficultyPillData;
@@ -75,6 +83,8 @@ export interface DuelViewProps {
     hasNoneOption: boolean | null;
     eliminatedOptions: string[];
     opponentLastAnswer: string | null;
+    /** Whose options these are, while they are the partner's (giving a hint). */
+    boardCaption: string | null;
     isRevealing: boolean;
     typedText: string;
     revealComplete: boolean;
@@ -112,6 +122,8 @@ export interface DuelViewProps {
     bossType?: BossType;
     livesRemaining?: number;
     livesTotal?: number;
+    languages: ScoreboardLanguages | null;
+    comparison: ReactNode;
   };
   actions: {
     onPauseCountdown: () => void;
@@ -181,6 +193,7 @@ export function DuelView({
             myScore={score.myScore}
             theirScore={score.theirScore}
             livesRemaining={score.livesRemaining}
+            languages={score.languages}
           />
 
           {status !== "completed" && (
@@ -316,6 +329,16 @@ function WordDuelAnswerArea({
         />
       )}
 
+      {answers.boardCaption && (
+        <div
+          className="mb-3 text-center text-sm font-medium"
+          style={{ color: colors.text.muted }}
+          data-testid="duel-board-caption"
+        >
+          {answers.boardCaption}
+        </div>
+      )}
+
       {/* Answer Options */}
       <DuelAnswerGrid
         answers={answers.shuffledAnswers}
@@ -328,6 +351,10 @@ function WordDuelAnswerArea({
         hasNoneOption={answers.hasNoneOption === true}
         isShowingFeedback={isShowingFeedback}
       />
+
+      {round.frozenData?.partnerAnswer && (
+        <PartnerAnswerLine partnerAnswer={round.frozenData.partnerAnswer} />
+      )}
     </>
   );
 }

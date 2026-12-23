@@ -5,9 +5,9 @@ import { useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { api } from "@/convex/_generated/api";
-import type { Doc } from "@/convex/_generated/dataModel";
+import type { ViewerSafeDuel } from "@/convex/helpers/viewerSafeDuel";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
-import { Scoreboard } from "@/app/game/components/duel/Scoreboard";
+import { Scoreboard, getScoreboardLanguages } from "@/app/game/components/duel/Scoreboard";
 import { formatVisibleUser } from "@/lib/userDisplay";
 import { getErrorMessage } from "@/lib/errors";
 import { buildDuelViewStyles } from "./duelViewStyles";
@@ -16,14 +16,14 @@ import type { ViewerSafeSentenceSessionItem } from "../hooks/duelSessionTypes";
 import type { DuelPlayerSummary } from "../hooks/useDuelSessionViewModel";
 
 interface SentenceRoundViewProps {
-  duel: Doc<"duels">;
+  duel: ViewerSafeDuel;
   challenger: DuelPlayerSummary | null;
   opponent: DuelPlayerSummary | null;
   viewerRole: "challenger" | "opponent";
   sessionItem: ViewerSafeSentenceSessionItem;
   /**
    * Server-shipped sentence question for the current position. Tile pool is
-   * pre-shuffled. The `spanishSentence` answer key is masked during active
+   * pre-shuffled. The `targetSentence` answer key is masked during active
    * play and only present in the post-round reveal (`answerRevealedToViewer`).
    */
   question: {
@@ -31,7 +31,7 @@ interface SentenceRoundViewProps {
     englishPrompt: string;
     tilePool: string[];
     tileMeanings?: Array<string | null>;
-    spanishSentence?: string;
+    targetSentence?: string;
     answerRevealedToViewer?: boolean;
   };
 }
@@ -91,6 +91,7 @@ export function SentenceRoundView({
             myScore={myScore}
             theirScore={theirScore}
             livesRemaining={duel.livesRemaining}
+            languages={getScoreboardLanguages(duel)}
           />
           {duel.status !== "completed" && (
             <button

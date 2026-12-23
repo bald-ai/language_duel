@@ -2,7 +2,7 @@
 
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "@/convex/_generated/api";
-import type { Doc } from "@/convex/_generated/dataModel";
+import type { ViewerSafeDuel } from "@/convex/helpers/viewerSafeDuel";
 import { cssVarColors as colors } from "@/app/components/themeCssVars";
 import DuelSession from "../DuelSession";
 
@@ -42,8 +42,7 @@ export function DuelPageContent({
   return <LoadedDuelContent duelData={duelData} />;
 }
 
-function duelContentMessage(duel: Doc<"duels"> | undefined): string | null {
-  if (!duel) return "Duel not found";
+function duelContentMessage(duel: ViewerSafeDuel): string | null {
   if (duel.sessionItems.length === 0)
     return "Duel data is incomplete. Missing session content.";
   if (duel.status === "stopped") return "Redirecting...";
@@ -51,16 +50,15 @@ function duelContentMessage(duel: Doc<"duels"> | undefined): string | null {
 }
 
 function LoadedDuelContent({ duelData }: { duelData: NonNullable<DuelData> }) {
-  // Relay DTOs omit question snapshots; the session recovers its computed fields.
-  const duel = duelData.duel as Doc<"duels">;
+  const { duel } = duelData;
   const message = duelContentMessage(duel);
   if (message) return <FullScreenMessage>{message}</FullScreenMessage>;
   return (
     <DuelSession
       duel={duel}
-      challenger={duelData.challenger ?? null}
-      opponent={duelData.opponent ?? null}
-      viewerRole={(duelData.viewerRole ?? "challenger") as "challenger" | "opponent"}
+      challenger={duelData.challenger}
+      opponent={duelData.opponent}
+      viewerRole={duelData.viewerRole}
     />
   );
 }

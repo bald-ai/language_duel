@@ -5,12 +5,8 @@
  * the unused content field is omitted on persist.
  */
 
-import type { SentenceRoundInput, ThemeContentType } from "./sentenceTypes";
-import type { WordEntry } from "../types";
-
-export type ThemeContentShape =
-  | { contentType: "word"; words: WordEntry[] }
-  | { contentType: "sentence"; sentenceRounds: SentenceRoundInput[] };
+import { getThemeItems, type ThemeItems } from "./languageVersions";
+import type { ThemeContentType } from "./sentenceTypes";
 
 export function isSentenceTheme<T extends { contentType: ThemeContentType }>(
   theme: T
@@ -25,9 +21,6 @@ export function isWordTheme<T extends { contentType: ThemeContentType }>(
 }
 
 /** Total play item count for a theme (words or sentence rounds). */
-export function getThemeItemCount(theme: ThemeContentShape): number {
-  if (isSentenceTheme(theme)) {
-    return theme.sentenceRounds.length;
-  }
-  return theme.words.length;
+export function getThemeItemCount(theme: ThemeItems): number {
+  return getThemeItems(theme).length;
 }

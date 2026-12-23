@@ -66,6 +66,13 @@ const PickAndPruneSentenceReview = dynamic(
     ),
   { loading: () => null },
 );
+const RenameLanguagesModal = dynamic(
+  () =>
+    import("./components/RenameLanguagesModal").then(
+      (mod) => mod.RenameLanguagesModal,
+    ),
+  { loading: () => null },
+);
 const FriendFilterModal = dynamic(
   () =>
     import("./components/FriendFilterModal").then(
@@ -154,6 +161,9 @@ export default function ThemesPage() {
         {...controller.sentenceDiscardConfirmProps}
         generatedItemLabel="sentences"
       />
+      <DeleteConfirmModal {...controller.sentenceDeleteConfirmProps} />
+      <RenameLanguagesModal {...controller.renameLanguagesProps} />
+      <RenameLanguagesModal {...controller.sentenceRenameLanguagesProps} />
     </ThemedPage>
   );
 }

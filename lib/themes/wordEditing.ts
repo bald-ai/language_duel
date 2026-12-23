@@ -1,5 +1,6 @@
 import type { FieldType } from "@/lib/themes/api";
 import type { WordEntry } from "@/lib/types";
+import type { EditedRow } from "./languageVersions";
 
 import { arraysEqual, scalarArraysEqual } from "./arrayEquality";
 
@@ -20,7 +21,21 @@ export function getWordFieldValue(word: WordEntry, field: FieldType, wrongIndex 
   return word.wrongAnswers[wrongIndex] ?? "";
 }
 
-export function invalidateWordTtsIfNeeded(previousWord: WordEntry, nextWord: WordEntry): WordEntry {
+/**
+ * The row after an edit. It keeps pointing at the saved item it came from, and
+ * loses its audio when the text that is read out has changed.
+ */
+function finishWordEdit(
+  previousWord: EditedRow<WordEntry>,
+  nextWord: WordEntry
+): EditedRow<WordEntry> {
+  const word = invalidateWordTtsIfNeeded(previousWord, nextWord);
+  return previousWord.sourcePrompt === undefined
+    ? word
+    : { ...word, sourcePrompt: previousWord.sourcePrompt };
+}
+
+function invalidateWordTtsIfNeeded(previousWord: WordEntry, nextWord: WordEntry): WordEntry {
   const hasWordOrAnswerChange =
     previousWord.word !== nextWord.word || previousWord.answer !== nextWord.answer;
 
@@ -33,22 +48,22 @@ export function invalidateWordTtsIfNeeded(previousWord: WordEntry, nextWord: Wor
 }
 
 export function applyGeneratedWordEdit(params: {
-  previousWord: WordEntry;
+  previousWord: EditedRow<WordEntry>;
   field: FieldType;
   generatedValue: string;
   generatedWordData: WordEntry | null;
   wrongIndex: number;
-}): WordEntry {
+}): EditedRow<WordEntry> {
   const { previousWord, field, generatedValue, generatedWordData, wrongIndex } = params;
 
   if (field === "word") {
     return generatedWordData
-      ? invalidateWordTtsIfNeeded(previousWord, generatedWordData)
+      ? finishWordEdit(previousWord, generatedWordData)
       : previousWord;
   }
 
   if (field === "answer") {
-    return invalidateWordTtsIfNeeded(previousWord, {
+    return finishWordEdit(previousWord, {
       ...previousWord,
       answer: generatedValue,
     });
@@ -60,22 +75,22 @@ export function applyGeneratedWordEdit(params: {
 }
 
 export function applyManualWordEdit(params: {
-  previousWord: WordEntry;
+  previousWord: EditedRow<WordEntry>;
   field: FieldType;
   manualValue: string;
   wrongIndex: number;
-}): WordEntry {
+}): EditedRow<WordEntry> {
   const { previousWord, field, manualValue, wrongIndex } = params;
 
   if (field === "word") {
-    return invalidateWordTtsIfNeeded(previousWord, {
+    return finishWordEdit(previousWord, {
       ...previousWord,
       word: manualValue,
     });
   }
 
   if (field === "answer") {
-    return invalidateWordTtsIfNeeded(previousWord, {
+    return finishWordEdit(previousWord, {
       ...previousWord,
       answer: manualValue,
     });
@@ -87,12 +102,12 @@ export function applyManualWordEdit(params: {
 }
 
 export function applyRegeneratedManualWord(params: {
-  previousWord: WordEntry;
+  previousWord: EditedRow<WordEntry>;
   pendingWord: string;
   answer: string;
   wrongAnswers: string[];
-}): WordEntry {
-  return invalidateWordTtsIfNeeded(params.previousWord, {
+}): EditedRow<WordEntry> {
+  return finishWordEdit(params.previousWord, {
     word: params.pendingWord,
     answer: params.answer,
     wrongAnswers: params.wrongAnswers,

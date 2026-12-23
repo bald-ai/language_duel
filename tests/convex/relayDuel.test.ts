@@ -115,7 +115,7 @@ function relaySentenceDuelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
       {
         kind: "sentence",
         englishPrompt: "I eat bread",
-        spanishSentence: "Yo como pan",
+        targetSentence: "Yo como pan",
         wordMeanings: ["I", "eat", "bread"],
         freeWordPositions: [],
         distractors: ["tú"],
@@ -128,7 +128,7 @@ function relaySentenceDuelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
       {
         kind: "sentence",
         englishPrompt: "I eat bread",
-        spanishSentence: "Yo como pan",
+        targetSentence: "Yo como pan",
         tilePool: ["Yo", "como", "pan", "tú"],
         tileMeanings: [null, null, null, null],
       },
@@ -137,7 +137,7 @@ function relaySentenceDuelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
       {
         kind: "sentence",
         englishPrompt: "I eat bread",
-        spanishSentence: "Yo como pan",
+        targetSentence: "Yo como pan",
         tilePool: ["Yo", "como", "pan", "tú"],
         tileMeanings: [null, null, null, null],
       },
@@ -237,7 +237,7 @@ describe("relayDuel mutations", () => {
             {
               kind: "sentence",
               englishPrompt: "I eat bread",
-              spanishSentence: "Yo como pan",
+              targetSentence: "Yo como pan",
               wordMeanings: ["I", "eat", "bread"],
               freeWordPositions: [],
               distractors: ["tú", "bebes"],
@@ -249,7 +249,7 @@ describe("relayDuel mutations", () => {
             {
               kind: "sentence",
               englishPrompt: "I eat bread",
-              spanishSentence: "Yo como pan",
+              targetSentence: "Yo como pan",
               tilePool: ["Yo", "como", "pan"],
               tileMeanings: [null, null, null],
             },

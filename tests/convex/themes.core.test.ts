@@ -415,7 +415,7 @@ describe("themes core handlers", () => {
       sentenceRounds: [
         {
           englishPrompt: "The cat sleeps",
-          spanishSentence: "El gato duerme",
+          targetSentence: "El gato duerme",
           wordMeanings: ["the", "cat", "sleeps"],
           freeWordPositions: [1],
           distractors: ["come", "corre", "salta"],
@@ -435,7 +435,7 @@ describe("themes core handlers", () => {
           themeId: Id<"themes">;
           sentenceRounds?: Array<{
             englishPrompt: string;
-            spanishSentence: string;
+            targetSentence: string;
             wordMeanings?: string[];
             freeWordPositions?: number[];
             distractors: string[];
@@ -449,7 +449,7 @@ describe("themes core handlers", () => {
       sentenceRounds: [
         {
           englishPrompt: "The cat is sleeping",
-          spanishSentence: "El gato duerme",
+          targetSentence: "El gato duerme",
           wordMeanings: ["stale", "client", "meanings"],
           freeWordPositions: [1],
           distractors: ["come", "corre", "salta"],
@@ -478,7 +478,7 @@ describe("themes core handlers", () => {
           {
             roundIndex: 0,
             englishPrompt: "The cat is sleeping",
-            spanishSentence: "El gato duerme",
+            targetSentence: "El gato duerme",
           },
         ],
       }
@@ -499,7 +499,7 @@ describe("themes core handlers", () => {
       sentenceRounds: [
         {
           englishPrompt: "The cat sleeps",
-          spanishSentence: "El gato duerme",
+          targetSentence: "El gato duerme",
           wordMeanings: ["the", "cat", "sleeps"],
           freeWordPositions: [1],
           distractors: ["come", "corre", "salta"],
@@ -519,7 +519,7 @@ describe("themes core handlers", () => {
           themeId: Id<"themes">;
           sentenceRounds?: Array<{
             englishPrompt: string;
-            spanishSentence: string;
+            targetSentence: string;
             wordMeanings?: string[];
             freeWordPositions?: number[];
             distractors: string[];
@@ -533,7 +533,7 @@ describe("themes core handlers", () => {
       sentenceRounds: [
         {
           englishPrompt: "The cat is sleeping",
-          spanishSentence: "El gato duerme",
+          targetSentence: "El gato duerme",
           wordMeanings: ["stale", "client", "meanings"],
           freeWordPositions: [1],
           distractors: ["come", "corre", "salta"],
@@ -990,12 +990,12 @@ describe("themes core handlers", () => {
       sentenceRounds: [
         {
           englishPrompt: "The cat sleeps",
-          spanishSentence: "El gato duerme",
+          targetSentence: "El gato duerme",
           distractors: ["come", "corre", "salta"],
         },
         {
           englishPrompt: "The dog runs",
-          spanishSentence: "El perro corre",
+          targetSentence: "El perro corre",
           distractors: ["lee", "vuela", "nada"],
         },
       ],

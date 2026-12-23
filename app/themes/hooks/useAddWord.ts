@@ -1,5 +1,6 @@
 import { useState, useCallback } from "react";
 import { addWord, type WordType } from "@/lib/themes/api";
+import type { LearningLanguage } from "@/lib/languages";
 import type { WordEntry } from "@/lib/types";
 import { normalizePlainErrorMessage } from "@/lib/userFacingErrors";
 
@@ -36,6 +37,7 @@ export function useAddWord() {
     async (
       themeName: string,
       wordType: WordType,
+      language: LearningLanguage,
       existingWords: string[]
     ): Promise<WordEntry | null> => {
       const trimmedWord = state.newWordInput.trim();
@@ -45,6 +47,7 @@ export function useAddWord() {
 
       try {
         const result = await addWord({
+          language,
           themeName,
           wordType,
           newWord: trimmedWord,

@@ -22,7 +22,7 @@ vi.mock("convex/react", () => ({
 vi.mock("@/lib/themes/api", () => ({ generateSentenceTheme: (...args: unknown[]) => state.generate(...args), generateMoreSentenceRounds: (...args: unknown[]) => state.more(...args), addSentenceRound: (...args: unknown[]) => state.add(...args) }));
 vi.mock("@/hooks/useTTS", () => ({ useTTS: () => ({ playTTS: vi.fn(), playingWordKey: null }) }));
 vi.mock("sonner", () => ({ toast: { error: state.error, success: state.success, warning: vi.fn() } }));
-const round = { englishPrompt: "The cat sleeps", spanishSentence: "El gato duerme", wordMeanings: ["the", "cat", "sleeps"], freeWordPositions: [1], distractors: ["come", "corre", "salta"] };
+const round = { englishPrompt: "The cat sleeps", targetSentence: "El gato duerme", wordMeanings: ["the", "cat", "sleeps"], freeWordPositions: [1], distractors: ["come", "corre", "salta"] };
 const saved: ThemeWithOwner = {
   _id: "theme" as Id<"themes">, _creationTime: 1, ownerId: "user" as Id<"users">, name: "Animals", description: "Practice", contentType: "sentence", sentenceRounds: [round], createdAt: 1,
   visibility: "private", friendsCanEdit: false, isOwner: true, canEdit: true,

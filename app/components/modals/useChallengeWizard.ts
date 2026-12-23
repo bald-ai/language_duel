@@ -7,6 +7,9 @@ import type { DuelMode } from "@/lib/duelMode";
 import { isSelfDuelSelection } from "@/lib/challengeLobby/isSelfDuelSelection";
 import { isSentenceTheme } from "@/lib/themes/themeContent";
 import type { CreateChallengeOptions, LobbyUser } from "@/hooks/challengeLobby/types";
+import { resolveLearningLanguage, type LearningLanguage } from "@/lib/languages";
+import { getLanguagesInPlay, type PlayerLanguages } from "@/lib/duel/decks";
+import { keepReadyThemeIds } from "./themeLanguages";
 import type { ModalTheme } from "./types";
 
 // One decision per screen. Steps appear/disappear with the choices so the user
@@ -56,6 +59,12 @@ export function useChallengeWizard({ users, viewer, themes, initialOpponentId, o
 
   const isSelfSelected = isSelfDuelSelection(viewer, selectedOpponentId);
   const selectedOpponent = resolveOpponent(viewer, users, selectedOpponentId, isSelfSelected);
+
+  // Each player starts on the language from their profile. Picks made here
+  // apply to this duel only.
+  const [pickedLanguages, setPickedLanguages] = useState<Partial<PlayerLanguages>>({});
+  const languages = resolveWizardLanguages(pickedLanguages, viewer, selectedOpponent, isSelfSelected);
+  const requiredLanguages = getLanguagesInPlay(languages);
 
   // Relay now supports mixed word + sentence decks, so the mode is whatever the
   // user requested. Self-duels never expose Relay (handled by `isSelfSelected`).
@@ -111,8 +120,22 @@ export function useChallengeWizard({ users, viewer, themes, initialOpponentId, o
       transitionTimersRef.current = [exitTimer];
     };
 
+  const handleSelectLanguage = (role: keyof PlayerLanguages, language: LearningLanguage) => {
+    const nextPicked = { ...pickedLanguages, [role]: language };
+    setPickedLanguages(nextPicked);
+    dropUnreadyThemes(resolveWizardLanguages(nextPicked, viewer, selectedOpponent, isSelfSelected));
+  };
+
   const handleSelectOpponent = (id: Id<"users">) => {
     if (isTransitioning) return;
+    if (id !== selectedOpponentId) {
+      const opponent = resolveOpponent(viewer, users, id, isSelfDuelSelection(viewer, id));
+      const nextPicked = { challenger: pickedLanguages.challenger };
+      setPickedLanguages(nextPicked);
+      dropUnreadyThemes(
+        resolveWizardLanguages(nextPicked, viewer, opponent, isSelfDuelSelection(viewer, id))
+      );
+    }
     setSelectedOpponentId(id);
     navigateToStep("theme");
   };
@@ -148,11 +171,18 @@ export function useChallengeWizard({ users, viewer, themes, initialOpponentId, o
     }
   };
 
+  const dropUnreadyThemes = (nextLanguages: PlayerLanguages) => {
+    handleThemeIdsChange(
+      keepReadyThemeIds(themes, selectedThemeIds, getLanguagesInPlay(nextLanguages))
+    );
+  };
+
   const handleCreateChallenge = () => {
     if (!selectedOpponentId || selectedThemeIds.length === 0 || isSelectedModeDisabled) return;
     onCreateChallenge({
       opponentId: selectedOpponentId,
       themeIds: selectedThemeIds,
+      languages,
       duelDifficultyPreset: isRelaySelected ? undefined : selectedDifficulty,
       duelMode: selectedMode,
     });
@@ -168,7 +198,7 @@ export function useChallengeWizard({ users, viewer, themes, initialOpponentId, o
 
   return {
     selectedOpponentId, selectedOpponent, selectedThemeIds, selectedDifficulty, selectedMode,
-    isSelfSelected, isRelaySelected, disabledModes, steps, activeStep, isFirst, isConfirm,
+    languages, requiredLanguages, handleSelectLanguage, isSelfSelected, isRelaySelected, disabledModes, steps, activeStep, isFirst, isConfirm,
     isTransitioning, handleBack, handleSelectOpponent, handleThemeIdsChange, handleSelectMode,
     handleSelectDifficulty, handleCreateChallenge, handleNext, flowClassName, primaryDisabled, primaryLabel,
   };
@@ -177,6 +207,18 @@ export function useChallengeWizard({ users, viewer, themes, initialOpponentId, o
 function resolveOpponent(viewer: WizardInput["viewer"], users: WizardInput["users"], id: Id<"users"> | null, isSelf: boolean) {
   if (isSelf) return viewer ?? null;
   return users?.find(user => user._id === id) ?? null;
+}
+
+/** Against yourself there is one language in play, so both roles use it. */
+function resolveWizardLanguages(
+  picked: Partial<PlayerLanguages>,
+  viewer: WizardInput["viewer"],
+  opponent: LobbyUser | null,
+  isSelf: boolean
+): PlayerLanguages {
+  const challenger = picked.challenger ?? resolveLearningLanguage(viewer);
+  if (isSelf) return { challenger, opponent: challenger };
+  return { challenger, opponent: picked.opponent ?? resolveLearningLanguage(opponent) };
 }
 
 function hasOnlySentenceThemes(themes: WizardInput["themes"], ids: Id<"themes">[]): boolean {

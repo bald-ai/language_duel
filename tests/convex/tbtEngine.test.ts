@@ -15,7 +15,7 @@ function deck(n: number): NonNullable<Doc<"duels">["duelQuestions"]> {
   return Array.from({ length: n }, () => ({
     kind: "sentence" as const,
     englishPrompt: "I eat bread",
-    spanishSentence: "Yo como pan",
+    targetSentence: "Yo como pan",
     tilePool: ["Yo", "como", "pan"],
     tileMeanings: [null, null, null],
   }));

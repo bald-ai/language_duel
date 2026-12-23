@@ -15,6 +15,7 @@ import { GoalParticipantsPanel } from "./GoalParticipantsPanel";
 import { GoalPracticeModalHost } from "./GoalPracticeModalHost";
 import { GoalPracticePanel } from "./GoalPracticePanel";
 import { GoalTimingPanel } from "./GoalTimingPanel";
+import { LanguagePicker } from "@/app/components/LanguagePicker";
 import { MAX_THEMES_PER_GOAL, MIN_THEMES_TO_LOCK_GOAL } from "../constants";
 import { useGoalsPageModel } from "../hooks/useGoalsPageModel";
 
@@ -129,15 +130,17 @@ function GoalThemeControls({ model, selectedGoal }: GoalDetailsProps) {
 }
 
 function GoalLockRequirements({ model }: { model: GoalsPageModel }) {
-  const { hasEndDate, hasEnoughThemesToLock } = model;
+  const { hasEndDate, hasEnoughThemesToLock, languageGaps } = model;
   const colors = useAppearanceColors();
   return (
 <>
-                {(!hasEnoughThemesToLock || !hasEndDate) && (
+                {(!hasEnoughThemesToLock || !hasEndDate || languageGaps.length > 0) && (
                   <p className="text-center text-sm" style={{ color: colors.text.muted }}>
                     {!hasEnoughThemesToLock
                       ? `Add at least ${MIN_THEMES_TO_LOCK_GOAL} themes before locking.`
-                      : "Choose an end date before locking."}
+                      : languageGaps.length > 0
+                        ? "Write the missing languages in Manage Themes before locking."
+                        : "Choose an end date before locking."}
                   </p>
                 )}</>
   );
@@ -185,7 +188,7 @@ function GoalPartnerWait({ model, selectedGoal }: GoalDetailsProps) {
 }
 
 function SelectedGoalDetails({ model, selectedGoal }: GoalDetailsProps) {
-  const { allSelectedThemesCompleted, canEditEndDate, canPracticeGoalThemes, canToggleThemeCompletion, deleteAt, draftExpiresAt, endDate, endDateInput, formattedDraftCountdown, formattedGraceCountdown, handleDelete, handlePracticeGoalThemes, handleRemoveTheme, handleSaveEndDate, handleToggleCompletion, isDraft, isGracePeriod, isSavingEndDate, miniBossDisplayStatus, miniBossLabel, setEndDateInput, startDate } = model;
+  const { allSelectedThemesCompleted, canEditEndDate, canPracticeGoalThemes, canToggleThemeCompletion, deleteAt, draftExpiresAt, endDate, endDateInput, formattedDraftCountdown, formattedGraceCountdown, handleDelete, handlePracticeGoalThemes, handleRemoveTheme, handleSaveEndDate, handleSetGoalLanguage, handleToggleCompletion, isDraft, isGracePeriod, isSavingEndDate, languageGaps, miniBossDisplayStatus, miniBossLabel, setEndDateInput, startDate, viewerLocked } = model;
   const colors = useAppearanceColors();
   const router = useRouter();
   return (
@@ -195,6 +198,23 @@ function SelectedGoalDetails({ model, selectedGoal }: GoalDetailsProps) {
               startDate={startDate}
               endDate={endDate}
             />
+
+            {isDraft && !viewerLocked && (
+              <section
+                className="rounded-2xl border-2 p-4"
+                style={{
+                  backgroundColor: colors.background.elevated,
+                  borderColor: colors.primary.dark,
+                }}
+              >
+                <LanguagePicker
+                  label="You learn this goal in"
+                  value={selectedGoal.viewerLanguage}
+                  onChange={(language) => void handleSetGoalLanguage(language)}
+                  testIdPrefix="goal-language"
+                />
+              </section>
+            )}
 
             <GoalTimingPanel
               selectedGoal={selectedGoal}
@@ -236,6 +256,7 @@ function SelectedGoalDetails({ model, selectedGoal }: GoalDetailsProps) {
 
             <GoalThemeList
               themes={selectedGoal.goal.themes}
+              languageGaps={languageGaps}
               mode={selectedGoal.mode}
               viewerRole={selectedGoal.viewerRole}
               isEditing={isDraft}

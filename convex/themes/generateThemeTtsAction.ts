@@ -3,6 +3,11 @@ import type { ActionCtx } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
 import { api, internal } from "../_generated/api";
 import { TTS_GENERATION_COST } from "../../lib/credits/constants";
+import type { LearningLanguage } from "../../lib/languages";
+import {
+  projectSentenceRounds,
+  projectThemeWords,
+} from "../../lib/themes/languageVersions";
 import type { ThemeTtsShape } from "../../lib/themes/tts";
 import {
   buildGeneratedThemeTtsResult,
@@ -13,9 +18,7 @@ import {
   SENTENCE_TTS_PIPELINE_SHAPE,
   WORD_TTS_PIPELINE_SHAPE,
   type GeneratedThemeTtsResult,
-  type SentenceRoundWithTts,
   type ThemeTtsTarget,
-  type ThemeWordWithTts,
 } from "./ttsPipeline";
 
 const TTS_GENERATION_LOCK_MS = 10 * 60 * 1000;
@@ -121,11 +124,13 @@ async function generateThemeTtsTargets<TRow extends ConvexTtsRow>(
 async function applyGeneratedThemeTts(
   ctx: ActionCtx,
   themeId: Id<"themes">,
+  language: LearningLanguage,
   generated: ChargedGeneratedThemeTtsResult[]
 ) {
   const applyPayload = generated.map(({ creditTransactionId: _creditTransactionId, ...result }) => result);
   const applyResult = await ctx.runMutation(internal.themes.applyGeneratedThemeTts, {
     themeId,
+    language,
     generated: applyPayload,
   });
 
@@ -144,7 +149,7 @@ async function applyGeneratedThemeTts(
 }
 
 /**
- * Content-agnostic generation run: plan against the row list, acquire the
+ * Content-agnostic generation run for one language: plan against the row list, acquire the
  * per-user lock, voice each missing row, then apply the results back. Word and
  * sentence themes flow through here with their own shape + row list.
  */
@@ -152,6 +157,7 @@ async function runThemeTtsGeneration<TRow extends ConvexTtsRow>(
   ctx: ActionCtx,
   params: {
     themeId: Id<"themes">;
+    language: LearningLanguage;
     userId: Id<"users">;
     ttsGenerationsRemaining: number;
     shape: ThemeTtsShape<TRow>;
@@ -197,7 +203,12 @@ async function runThemeTtsGeneration<TRow extends ConvexTtsRow>(
 
     let applyResult: Awaited<ReturnType<typeof applyGeneratedThemeTts>>;
     try {
-      applyResult = await applyGeneratedThemeTts(ctx, params.themeId, successful);
+      applyResult = await applyGeneratedThemeTts(
+        ctx,
+        params.themeId,
+        params.language,
+        successful
+      );
     } catch (error) {
       await cleanupRejectedThemeTtsStorage(
         ctx.storage,
@@ -234,7 +245,8 @@ async function runThemeTtsGeneration<TRow extends ConvexTtsRow>(
 
 export async function generateThemeTtsForCurrentUser(
   ctx: ActionCtx,
-  themeId: Id<"themes">
+  themeId: Id<"themes">,
+  language: LearningLanguage
 ): Promise<GenerateThemeTtsResult> {
   const currentUser = await ctx.runQuery(api.users.getCurrentUser, {});
   if (!currentUser) {
@@ -252,18 +264,20 @@ export async function generateThemeTtsForCurrentUser(
   if (theme.contentType === "sentence") {
     return runThemeTtsGeneration(ctx, {
       themeId,
+      language,
       userId: currentUser._id,
       ttsGenerationsRemaining: currentUser.ttsGenerationsRemaining,
       shape: SENTENCE_TTS_PIPELINE_SHAPE,
-      rows: theme.sentenceRounds as SentenceRoundWithTts[],
+      rows: projectSentenceRounds(theme.sentenceRounds, language),
     });
   }
 
   return runThemeTtsGeneration(ctx, {
     themeId,
+    language,
     userId: currentUser._id,
     ttsGenerationsRemaining: currentUser.ttsGenerationsRemaining,
     shape: WORD_TTS_PIPELINE_SHAPE,
-    rows: theme.words as ThemeWordWithTts[],
+    rows: projectThemeWords(theme.words, language),
   });
 }

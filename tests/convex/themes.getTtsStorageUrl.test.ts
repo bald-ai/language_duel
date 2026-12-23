@@ -221,7 +221,7 @@ describe("themes.getTtsStorageUrl authorization", () => {
       sentenceRounds: [
         {
           englishPrompt: "The cat sleeps",
-          spanishSentence: "El gato duerme",
+          targetSentence: "El gato duerme",
           distractors: ["a", "b", "c"],
           ttsStorageId: STORAGE_ID,
         },
@@ -253,7 +253,7 @@ describe("themes.getTtsStorageUrl authorization", () => {
       sentenceRounds: [
         {
           englishPrompt: "The cat sleeps",
-          spanishSentence: "El gato duerme",
+          targetSentence: "El gato duerme",
           distractors: ["a", "b", "c"],
         },
       ],
@@ -273,7 +273,7 @@ describe("themes.getTtsStorageUrl authorization", () => {
       sentenceRounds: [
         {
           englishPrompt: "The cat sleeps",
-          spanishSentence: "El gato duerme",
+          targetSentence: "El gato duerme",
           distractors: ["a", "b", "c"],
           ttsStorageId: STORAGE_ID,
         },

@@ -27,25 +27,34 @@ import {
   generateThemeTtsForCurrentUser,
   type GenerateThemeTtsResult,
 } from "./themes/generateThemeTtsAction";
-import { optionalWordTypeValidator, themeContentTypeValidator } from "./schema";
+import {
+  learningLanguageValidator,
+  optionalWordTypeValidator,
+  themeContentTypeValidator,
+} from "./schema";
 
 export type { ThemeWithOwner } from "./themes/readModels";
 
-const wordValidator = v.object({
+// Content comes in as flat rows of one language. The mutations merge them into
+// the theme's items (see lib/themes/languageVersions.ts).
+const wordRowFields = {
   word: v.string(),
   answer: v.string(),
   wrongAnswers: v.array(v.string()),
   ttsStorageId: v.optional(v.id("_storage")),
-});
+};
 
-const sentenceRoundValidator = v.object({
+const sentenceRoundRowFields = {
   englishPrompt: v.string(),
-  spanishSentence: v.string(),
+  targetSentence: v.string(),
   wordMeanings: v.optional(v.array(v.string())),
   freeWordPositions: v.optional(v.array(v.number())),
   distractors: v.array(v.string()),
   ttsStorageId: v.optional(v.id("_storage")),
-});
+};
+
+// The saved English text an edited row came from. New rows leave it out.
+const editedRowFields = { sourcePrompt: v.optional(v.string()) };
 
 export const getThemes = query({
   args: {
@@ -108,8 +117,9 @@ export const createTheme = mutation({
     name: v.string(),
     description: v.string(),
     contentType: themeContentTypeValidator,
-    words: v.optional(v.array(wordValidator)),
-    sentenceRounds: v.optional(v.array(sentenceRoundValidator)),
+    language: learningLanguageValidator,
+    words: v.optional(v.array(v.object(wordRowFields))),
+    sentenceRounds: v.optional(v.array(v.object(sentenceRoundRowFields))),
     wordType: optionalWordTypeValidator,
     visibility: v.optional(v.union(v.literal("private"), v.literal("shared"))),
     friendsCanEdit: v.optional(v.boolean()),
@@ -125,8 +135,12 @@ export const updateTheme = mutation({
     themeId: v.id("themes"),
     name: v.optional(v.string()),
     description: v.optional(v.string()),
-    words: v.optional(v.array(wordValidator)),
-    sentenceRounds: v.optional(v.array(sentenceRoundValidator)),
+    language: v.optional(learningLanguageValidator),
+    words: v.optional(v.array(v.object({ ...wordRowFields, ...editedRowFields }))),
+    sentenceRounds: v.optional(
+      v.array(v.object({ ...sentenceRoundRowFields, ...editedRowFields }))
+    ),
+    keepOtherLanguagesOnRename: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     return await handleUpdateTheme(ctx, args);
@@ -170,6 +184,7 @@ export const duplicateTheme = mutation({
 export const applyGeneratedThemeTts = internalMutation({
   args: {
     themeId: v.id("themes"),
+    language: learningLanguageValidator,
     // Content-agnostic apply payload: the mutation routes by the theme's
     // contentType and validates each result against the live row via its
     // `sourceSignature` (captured at generation time).
@@ -187,9 +202,9 @@ export const applyGeneratedThemeTts = internalMutation({
 });
 
 export const generateThemeTTS = action({
-  args: { themeId: v.id("themes") },
+  args: { themeId: v.id("themes"), language: learningLanguageValidator },
   handler: async (ctx, args): Promise<GenerateThemeTtsResult> => {
-    return await generateThemeTtsForCurrentUser(ctx, args.themeId);
+    return await generateThemeTtsForCurrentUser(ctx, args.themeId, args.language);
   },
 });
 

@@ -4,10 +4,19 @@ import { ConvexError, v } from "convex/values";
 import { getDuelParticipant } from "./helpers/auth";
 import { hintTypeValidator, sentenceHintTypeValidator } from "./schema";
 import { assertDuelMode } from "./rules/duelModeGuards";
-import { canFireHint, resolveEffect } from "../lib/hintPool/rules";
-import { resolveSentenceHint } from "../lib/sentenceGameplay/hints";
+import { buildPerLanguage, getDeck } from "../lib/duel/decks";
+import type { LearningLanguage } from "../lib/languages";
+import { canFireHint, getHintTimerBonusSeconds, resolveEffect } from "../lib/hintPool/rules";
+import {
+  getSentenceHintTimerBonusSeconds,
+  resolveSentenceHint,
+} from "../lib/sentenceGameplay/hints";
 import { hashSeed } from "../lib/prng";
 
+/**
+ * One hint helps both players. Each deck gets the effect worked out on its own
+ * options, while the budget and the time bonus are shared.
+ */
 export const fireHint = mutation({
   args: {
     duelId: v.id("duels"),
@@ -28,34 +37,28 @@ export const fireHint = mutation({
       });
     }
 
-    const currentQuestion = requireHintQuestion(duel);
-    // PvE hints don't apply to sentence rounds in v1 (plan: mixed session
-    // behavior). Bail out cleanly rather than fight a missing `options` field.
-    if (currentQuestion.kind !== "word") {
-      throw new ConvexError({
-        code: "HINT_NOT_AVAILABLE",
-        message: "Hints are not available on sentence rounds",
-      });
-    }
-
-    const existingEliminated = duel.eliminatedOptions ?? [];
-    const visibleOptions = currentQuestion.options.filter(
-      (option) => !existingEliminated.includes(option),
-    );
     const hintSeed = hashSeed(
       `${duel.seed}:${duel.currentItemIndex}:${hintType}`,
     );
-    const effect = resolveEffect(
-      hintType,
-      {
-        options: visibleOptions,
-        correctOption: currentQuestion.correctOption,
-      },
-      hintSeed,
-    );
-    const nextEliminatedOptions = Array.from(
-      new Set([...existingEliminated, ...effect.eliminatedOptions]),
-    );
+    const effects = buildPerLanguage(duel.languages, (language) => {
+      const currentQuestion = requireHintQuestion(duel, language);
+      // PvE hints don't apply to sentence rounds in v1 (plan: mixed session
+      // behavior). Bail out cleanly rather than fight a missing `options` field.
+      if (currentQuestion.kind !== "word") {
+        throw new ConvexError({
+          code: "HINT_NOT_AVAILABLE",
+          message: "Hints are not available on sentence rounds",
+        });
+      }
+      return resolveEffect(
+        hintType,
+        {
+          options: currentQuestion.options,
+          correctOption: currentQuestion.correctOption,
+        },
+        hintSeed,
+      );
+    });
     const currentStart =
       typeof duel.questionStartTime === "number"
         ? duel.questionStartTime
@@ -64,9 +67,11 @@ export const fireHint = mutation({
     await ctx.db.patch(duelId, {
       hintPoolUsed: [...duel.hintPoolUsed, hintType],
       currentQuestionHintFired: true,
-      currentQuestionHintReveal: effect.reveal,
-      eliminatedOptions: nextEliminatedOptions,
-      questionStartTime: currentStart + effect.timerBonusSeconds * 1000,
+      currentQuestionHintEffects: buildPerLanguage(duel.languages, (language) => ({
+        eliminatedOptions: effects[language]?.eliminatedOptions,
+        reveal: effects[language]?.reveal,
+      })),
+      questionStartTime: currentStart + getHintTimerBonusSeconds(hintType) * 1000,
     });
   },
 });
@@ -76,9 +81,9 @@ export const fireHint = mutation({
  * build-and-confirm sentence board. Mirrors `fireHint`: PvE-only, one shared
  * pool per duel (`sentenceHintPoolUsed`), one hint per question
  * (`currentQuestionHintFired`, shared with the word pool — safe because a round
- * is one kind only). The effect hits both players' boards via the shared
- * per-question fields; there is no consent step and no self-duel mirror (the
- * fields are not role-specific).
+ * is one kind only). The effect hits both players' boards, worked out on
+ * each language's own tiles; there is no consent step and no self-duel mirror (the
+ * effects are per language, not per role).
  */
 export const fireSentenceHint = mutation({
   args: {
@@ -98,23 +103,22 @@ export const fireSentenceHint = mutation({
       });
     }
 
-    const currentQuestion = requireHintQuestion(duel);
-    if (currentQuestion.kind !== "sentence") {
-      throw new ConvexError({
-        code: "HINT_NOT_AVAILABLE",
-        message: "Sentence hints are only available on sentence rounds",
-      });
-    }
-
-    const existingEliminated = duel.currentQuestionEliminatedTileIndices ?? [];
     const hintSeed = hashSeed(
       `${duel.seed}:${duel.currentItemIndex}:${hintType}`,
     );
-    const effect = resolveSentenceHint(hintType, {
-      tilePool: currentQuestion.tilePool,
-      spanishSentence: currentQuestion.spanishSentence,
-      alreadyEliminated: existingEliminated,
-      seed: hintSeed,
+    const effects = buildPerLanguage(duel.languages, (language) => {
+      const currentQuestion = requireHintQuestion(duel, language);
+      if (currentQuestion.kind !== "sentence") {
+        throw new ConvexError({
+          code: "HINT_NOT_AVAILABLE",
+          message: "Sentence hints are only available on sentence rounds",
+        });
+      }
+      return resolveSentenceHint(hintType, {
+        tilePool: currentQuestion.tilePool,
+        targetSentence: currentQuestion.targetSentence,
+        seed: hintSeed,
+      });
     });
 
     // The bonus field is the single source of truth for the timer clamp — do NOT
@@ -122,14 +126,13 @@ export const fireSentenceHint = mutation({
     await ctx.db.patch(duelId, {
       sentenceHintPoolUsed: [...duel.sentenceHintPoolUsed, hintType],
       currentQuestionHintFired: true,
-      currentQuestionEliminatedTileIndices: Array.from(
-        new Set([...existingEliminated, ...effect.eliminatedTileIndices]),
-      ),
-      currentQuestionRevealedTiles: effect.revealedTiles.length
-        ? effect.revealedTiles
-        : duel.currentQuestionRevealedTiles,
+      currentQuestionHintEffects: buildPerLanguage(duel.languages, (language) => ({
+        eliminatedTileIndices: effects[language]?.eliminatedTileIndices,
+        revealedTiles: effects[language]?.revealedTiles,
+      })),
       currentQuestionTimerBonusSeconds:
-        (duel.currentQuestionTimerBonusSeconds ?? 0) + effect.timerBonusSeconds,
+        (duel.currentQuestionTimerBonusSeconds ?? 0) +
+        getSentenceHintTimerBonusSeconds(hintType),
     });
   },
 });
@@ -153,8 +156,8 @@ function requireHintAvailable(
   }
 }
 
-function requireHintQuestion(duel: Doc<"duels">) {
-  const question = duel.duelQuestions[duel.currentItemIndex];
+function requireHintQuestion(duel: Doc<"duels">, language: LearningLanguage) {
+  const question = getDeck(duel, language).duelQuestions[duel.currentItemIndex];
   if (!question) {
     throw new ConvexError({
       code: "INTERNAL_ERROR",

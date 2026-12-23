@@ -1,5 +1,6 @@
 import { useState, useCallback } from "react";
 import { generateTheme, type WordType } from "@/lib/themes/api";
+import type { LearningLanguage } from "@/lib/languages";
 import type { WordEntry } from "@/lib/types";
 import { normalizePlainErrorMessage } from "@/lib/userFacingErrors";
 import {
@@ -50,13 +51,14 @@ export function useThemeGenerator() {
     });
   }, []);
 
-  const generate = useCallback(async (): Promise<WordEntry[] | null> => {
+  const generate = useCallback(async (language: LearningLanguage): Promise<WordEntry[] | null> => {
     if (!state.themeName.trim()) return null;
 
     setState((prev) => ({ ...prev, isGenerating: true, error: null }));
 
     try {
       const result = await generateTheme({
+        language,
         themeName: state.themeName,
         themePrompt: state.themePrompt.trim() || undefined,
         wordType: state.wordType,

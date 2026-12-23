@@ -1,13 +1,11 @@
 "use client";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { ThemeColors as Colors } from "@/lib/appearance";
 import { RELAY_ANSWER_TIMEOUT_MS } from "@/lib/duelConstants";
 import { NONE_OF_ABOVE } from "@/lib/answerShuffle";
 import { useRelayCountdown } from "../hooks/useRelayCountdown";
-import type {
-  RelaySafeDuel,
-  RelayServedQuestion,
-} from "../hooks/relaySessionTypes";
+import type { ViewerSafeDuel } from "@/convex/helpers/viewerSafeDuel";
+import type { RelayServedQuestion } from "../hooks/relaySessionTypes";
 import {
   AnswerOptionButton,
   computeOptionState,
@@ -22,7 +20,9 @@ interface RelayAnswerAreaProps {
   active: boolean;
   startedAt: number | undefined;
   onTimeout: () => void;
-  lastResult: RelaySafeDuel["relayLastResult"] | null;
+  lastResult: ViewerSafeDuel["relayLastResult"] | null;
+  /** The item in the language that wasn't played. Shown with the feedback. */
+  otherLanguage: ReactNode;
   theirName: string;
   isLastItem: boolean;
   onAnswer: (value: string) => void;
@@ -40,6 +40,7 @@ export function RelayAnswerArea({
   startedAt,
   onTimeout,
   lastResult,
+  otherLanguage,
   theirName,
   isLastItem,
   onAnswer,
@@ -84,6 +85,7 @@ export function RelayAnswerArea({
         theirName={theirName}
         colors={colors}
       />
+      {showFeedback && otherLanguage}
       <RelayWordActions
         amAnswerer={amAnswerer}
         showFeedback={showFeedback}
@@ -99,10 +101,7 @@ export function RelayAnswerArea({
 function getRevealedWordAnswer(
   served: RelayServedQuestion | null,
 ): string | null {
-  const revealed = served?.answerRevealedToViewer === true;
-  return revealed && served && "correctOption" in served
-    ? served.correctOption
-    : null;
+  return served?.kind === "word" ? (served.correctOption ?? null) : null;
 }
 function getRelayOptionContext({
   selectedAnswer,

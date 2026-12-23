@@ -123,7 +123,7 @@ function sentenceRoundItemSchema() {
     type: "object" as const,
     properties: {
       englishPrompt: { type: "string" as const },
-      spanishSentence: { type: "string" as const },
+      targetSentence: { type: "string" as const },
       wordMeanings: {
         type: "array" as const,
         items: { type: "string" as const },
@@ -135,7 +135,7 @@ function sentenceRoundItemSchema() {
         maxItems: SENTENCE_DISTRACTOR_COUNT,
       },
     },
-    required: ["englishPrompt", "spanishSentence", "wordMeanings", "distractors"],
+    required: ["englishPrompt", "targetSentence", "wordMeanings", "distractors"],
     additionalProperties: false,
   };
 }
