@@ -25,8 +25,9 @@ interface InviteLanguageChoiceProps {
 
 /**
  * Who answers in what on an incoming invite, with a picker when the viewer may
- * switch. Only languages the invite's themes are ready in can be picked, and
- * weekly goal duels keep the goal's language.
+ * switch. Only languages the invite's themes are ready in can be picked. That can
+ * leave out the invite's own language, when a theme got new words since. Weekly
+ * goal duels keep the goal's language.
  */
 export function InviteLanguageChoice({
   challengeId,
@@ -38,14 +39,15 @@ export function InviteLanguageChoice({
 }: InviteLanguageChoiceProps) {
   const options = useQuery(api.challenges.getInviteLanguageOptions, { challengeId });
   const pickable = options?.inviteeLanguages ?? [];
+  const canSwitch = pickable.some((language) => language !== languages.opponent);
 
   return (
     <div className="mt-2 space-y-2" data-testid={`${testIdPrefix}-languages`}>
       <p className="text-xs" style={{ color: colors.text.muted }}>
         {challengerName} answers in {getLanguageName(languages.challenger)}
-        {pickable.length <= 1 && `, you answer in ${getLanguageName(value)}`}
+        {!canSwitch && `, you answer in ${getLanguageName(value)}`}
       </p>
-      {pickable.length > 1 && (
+      {canSwitch && (
         <LanguagePicker
           label="You answer in"
           value={value}
@@ -53,6 +55,12 @@ export function InviteLanguageChoice({
           disabledLanguages={LEARNING_LANGUAGES.filter((language) => !pickable.includes(language))}
           testIdPrefix={`${testIdPrefix}-language`}
         />
+      )}
+      {options && !pickable.includes(value) && (
+        <p className="text-xs" style={{ color: colors.text.muted }} data-testid={`${testIdPrefix}-not-ready`}>
+          Something in these themes is not in {getLanguageName(value)} yet.{" "}
+          {canSwitch ? "Pick another language or ask" : "Ask"} {challengerName} to add it.
+        </p>
       )}
     </div>
   );

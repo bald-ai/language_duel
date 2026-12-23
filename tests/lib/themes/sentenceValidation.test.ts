@@ -32,6 +32,11 @@ describe("tokenizeTargetSentence", () => {
       "veux?",
     ]);
     expect(tokenizeTargetSentence("J'ai soif !")).toEqual(["J'ai", "soif!"]);
+    expect(tokenizeTargetSentence("Elle dit\u202f: «\u00a0Bonjour\u00a0!\u00a0»")).toEqual([
+      "Elle",
+      "dit:",
+      "«Bonjour!»",
+    ]);
   });
 
   it("gives a German separable prefix its own tile", () => {

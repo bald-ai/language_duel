@@ -133,6 +133,25 @@ describe("InviteLanguageChoice", () => {
       renderChoice(inviteeLanguages);
       expect(screen.getByText("Alice answers in German, you answer in French")).toBeInTheDocument();
       expect(screen.queryByTestId("invite-language-fr")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("invite-not-ready")).not.toBeInTheDocument();
     }
   );
+
+  it("offers a way on when a theme got words that are not in the invite's language", () => {
+    renderChoice(["de"]);
+    expect(screen.getByTestId("invite-language-fr")).toBeDisabled();
+    expect(screen.getByTestId("invite-not-ready")).toHaveTextContent(
+      "Something in these themes is not in French yet. Pick another language or ask Alice to add it."
+    );
+    fireEvent.click(screen.getByTestId("invite-language-de"));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("de");
+  });
+
+  it("says who can help when the themes are ready in no language", () => {
+    renderChoice([]);
+    expect(screen.queryByTestId("invite-language-fr")).not.toBeInTheDocument();
+    expect(screen.getByTestId("invite-not-ready")).toHaveTextContent(
+      "Something in these themes is not in French yet. Ask Alice to add it."
+    );
+  });
 });

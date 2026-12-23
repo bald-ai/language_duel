@@ -195,6 +195,12 @@ export function normalizeThemeDescription(description: string): string {
   });
 }
 
+/**
+ * Pasted text can hold "é" as "e" plus a separate accent. Stored answers use the
+ * single character, so that a word has one letter box per letter.
+ */
+const composeAccents = (value: string): string => value.normalize("NFC");
+
 export function normalizeThemeWords(words: ThemeWordInput[]): ThemeWordInput[] {
   if (words.length < THEME_MIN_WORD_COUNT || words.length > THEME_MAX_WORD_COUNT) {
     throw new Error(
@@ -210,8 +216,8 @@ export function normalizeThemeWords(words: ThemeWordInput[]): ThemeWordInput[] {
   return words.map((word) => ({
     ...word,
     word: word.word.trim(),
-    answer: word.answer.trim(),
-    wrongAnswers: word.wrongAnswers.map((w) => (typeof w === "string" ? w : "").trim()),
+    answer: composeAccents(word.answer).trim(),
+    wrongAnswers: word.wrongAnswers.map((w) => composeAccents(typeof w === "string" ? w : "").trim()),
   }));
 }
 
