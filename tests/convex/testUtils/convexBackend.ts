@@ -120,6 +120,15 @@ export class ConvexBackend {
     return id as Id<TTable>;
   }
 
+  /** Bring in stored documents as they are, like a Convex import does. */
+  importRows(table: TableNames, rows: Record<string, unknown>[]): void {
+    for (const row of rows) {
+      const { _id, _creationTime, ...fields } = row as StoredRow;
+      this.assertFitsSchema(table, fields);
+      this.rows(table).push({ _id, _creationTime, ...fields });
+    }
+  }
+
   get<TTable extends TableNames>(id: Id<TTable>): Doc<TTable> {
     const row = this.find(id);
     if (!row) throw new Error(`No document ${id}`);

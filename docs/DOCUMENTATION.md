@@ -18,7 +18,10 @@ files, use the existing `npm run test:run -- <test files>` command.
 
 The completed Convex compatibility cleanup, deployment targets, authorized data
 reset, and live verification are recorded in
-[`convex-reset-verification.md`](convex-reset-verification.md).
+[`convex-reset-verification.md`](convex-reset-verification.md). Data stored before
+learning languages existed needs the conversion in
+[`language-versions-data-conversion.md`](language-versions-data-conversion.md)
+before this schema can be deployed over it.
 
 ## Personal notes and future ideas
 
@@ -40,6 +43,8 @@ The product name makes it sound more competitive than it currently feels in prac
 
 Side-by-side real-life use is an important mental model for this product. A good way to think about it is that the mechanics create rhythm for two people learning together, even when the UI still uses more competitive language.
 
+Each player learns their own language (Spanish, French or German) and two players never need the same one. The language follows the player, the game stays shared: same prompts, same rounds, same rules, own answers. This exists so that two friends can spend time together, not to make the app a deeper language course.
+
 The direction is still evolving. AI should treat this thesis as the current best description, not as a finished product definition.
 
 ## Core User Experiences
@@ -60,14 +65,14 @@ The direction is still evolving. AI should treat this thesis as the current best
 
 ## Data Model Overview
 
-- `users`: user identity, profile, credits, TTS preferences, theme presentation preferences, archived themes, and presence-related state.
-- `themes`: user-created word collections with metadata, sharing state, edit permissions, and stored words.
+- `users`: user identity, profile, learning language, credits, TTS preferences, theme presentation preferences, archived themes, and presence-related state.
+- `themes`: user-created word or sentence collections with metadata, sharing state and edit permissions. An item is one English concept with a `versions` entry per learning language.
 - `friendRequests`: pending or resolved requests that let users connect before collaborating directly.
 - `friends`: accepted user-to-user relationships used across duels, goals, and shared content flows.
-- `challenges`: pending person-to-person duel invites, including participants, chosen themes, and optional weekly-goal linkage.
-- `duels`: accepted two-person gameplay sessions, including participants, chosen themes, generated session content, game state, and optional weekly-goal linkage.
-- `soloPracticeSessions`: single-player practice sessions, including chosen themes, generated session content, and optional weekly-goal linkage.
-- `weeklyGoals`: solo or shared goals that track chosen themes, participant lock state, lifecycle state, completion progress, and boss readiness.
+- `challenges`: pending person-to-person duel invites, including participants, both players' languages, chosen themes, and optional weekly-goal linkage.
+- `duels`: accepted two-person gameplay sessions, including participants, frozen `languages`, chosen themes, one generated deck per language in play (`decks`), game state, and optional weekly-goal linkage.
+- `soloPracticeSessions`: single-player practice sessions in one language, including chosen themes, generated session content, and optional weekly-goal linkage.
+- `weeklyGoals`: solo or shared goals that track chosen themes, each participant's language, participant lock state, lifecycle state, completion progress, and boss readiness.
 - `notifications`: in-app event records for friend requests, challenges, duel activity, and weekly-goal events.
 - `notificationPreferences`: per-user settings controlling which notification and reminder events should fire.
 - `emailNotificationLog`: idempotency and audit support for sent email notifications and reminders.
@@ -79,13 +84,28 @@ Important relationships:
 - Challenges reference users and themes, and accepted challenges create duels. Some challenges and duels are created in the context of a weekly goal.
 - Notifications and reminder systems reflect activity from friend, challenge, duel, and weekly-goal flows instead of being standalone features.
 
+Learning languages:
+
+- Supported languages and their grammar facts live in `lib/languages.ts`. Prompts are always English. A new language needs an entry there, in `perLanguage` in `convex/schema.ts`, a word-type grammar in `lib/themes/wordTypeGrammar/`, sentence rules in `lib/generate/prompts.ts` and infinitive endings in `lib/generate/semanticValidation.ts`; the compiler names most of the places.
+- A theme is playable in a language only when every item has that version (`isThemeReadyForLanguage`). A missing version is shown in the pickers and blocks launching, accepting and locking a goal. Duels never silently shrink to the items both languages share.
+- Most code reads one language as flat rows (`projectThemeWords`, `projectSentenceRounds`) and writes them back through the merges in `lib/themes/languageVersions.ts`. A merge touches one language only, so two people can edit different languages of one theme. Changing the English of an item asks whether the other languages keep their versions. Deleting an item removes it in every language.
+- "Add a language" drafts the missing versions with AI, in batches, using an existing translation to settle the meaning. Drafts land in the editor as unsaved rows, so they are reviewed there before saving.
+- `duels.languages` is frozen when the invite is accepted. The invited player may switch their own language on a normal invite, among the languages its themes are ready in. Weekly-goal duels keep the goal's languages.
+- `duels.decks` holds one deck per language in play. Decks are parallel: one `itemOrder`, and position N is the same English item, difficulty and point value in each. Players learning the same language share a deck.
+- `convex/helpers/viewerSafeDuel.ts` builds what a client receives, from an explicit list of fields. A player gets their own deck, never the partner's, until the round is over. After that `partnerAnswers` shows how the partner says it, which is the point of playing across languages. `tests/convex/crossLanguageDuels.test.ts` checks every mode for leaked answers.
+- Hint budgets, timers and lives are shared by the pair. What a hint does (`currentQuestionHintEffects`) is per language, because options and tiles are. A PvP hint giver sees the requester's options.
+- Goals store a language per participant, taken from their profile, changeable until they lock. Locking checks both languages. Bosses, practice and spaced repetition use those languages from then on.
+- French nouns whose article is elided carry their gender as a marker, `l'eau (f)`. It is removed from options and shown only on the reveal, because it would point at the right option. `(Irr)` on verbs works the same way.
+- Typing accepts missing accents, `ss` for `ß`, `ae`/`oe`/`ue` for umlauts, `oe` for `œ`, and either apostrophe.
+- Tile casing is settled when the tile pool is built (`caseSentenceTile`): everything is lowercase, except that German nouns keep the capital that belongs to them.
+
 Theme generation lifecycle:
 
 - Word batch generation always uses Pick & Prune; unused direct-generation modes and their count controls have been removed. For a new word theme it requests `20` generated words, shows them in a review screen, lets the user remove and restore entries, and only creates the unsaved theme draft from the kept words.
 - Adding generated words to an existing theme also opens Pick & Prune first. It over-generates `10` words, opens the same review screen, and appends only the kept words to the current local theme words.
 - Removed Pick & Prune words are not deleted from a saved theme because the review happens before the new generated words are saved. The removed list is just a temporary review bucket.
 - Continuing Pick & Prune requires at least one kept word. Discarding a new-theme Pick & Prune review drops the generated list and returns to the theme list; discarding an existing-theme review returns to the theme detail without appending anything.
-- Sentence themes use the same review-first flow. Generating a sentence theme over-generates rounds (2× the requested count) and opens a sentence Pick & Prune review (each row shows the English prompt and Spanish answer with remove/restore) before the kept rounds open in the sentence editor. Adding generated sentence rounds to an existing theme opens that same review screen before appending kept rounds.
+- Sentence themes use the same review-first flow. Generating a sentence theme over-generates rounds (2× the requested count) and opens a sentence Pick & Prune review (each row shows the English prompt and its answer with remove/restore) before the kept rounds open in the sentence editor. Adding generated sentence rounds to an existing theme opens that same review screen before appending kept rounds.
 - Generated content is validated through the shared theme-generation API and semantic validation rules before it reaches the review or draft flow. Word-field editing also requires a complete response for the requested field: a word includes its answer and wrong answers, an answer includes its text, and a wrong answer includes its text. Incomplete responses show a generation error and preserve the current edit for retry.
 
 Duel mode lifecycle:
@@ -103,13 +123,13 @@ Duel mode lifecycle:
 - Sentence rounds get their OWN PvE hint pool (separate budget from the word pool, `sentenceHintPoolUsed`): three one-use hints — `Freeze (+30s)`, `Remove distractors` (greys out every decoy tile), and `Reveal 2 tiles` (marks up to 2 correct slots, never the whole sentence). Same shared-team semantics as the word pool (either player fires, hits both boards, no consent, one hint per question). Every sentence hint also grants a universal +10s; Freeze is the dedicated time hint at 30s total. The reveal mark is a top-right amber slot badge that turns green ✓ once the tile is placed in its slot, with a gentle pulse on the next-due tile; marks persist through Reset. The accumulated hint time rides on `currentQuestionTimerBonusSeconds` (the single timer source — the mutation never pushes `questionStartTime`).
 - PvP sentence rounds get sabotages (the symmetric counterpart to the PvE hint pool), reusing all four existing effects (`sticky`, `bounce`, `trampoline`, `reverse`) on the build board — PvP-only, shared 5-per-duel budget, one-per-question. Only the UNPLACED pool tiles fly (bounce/trampoline) or scramble (reverse); placed tiles and the Confirm/Reset row stay anchored so the player can keep building. Sticky is a drop-in full-screen overlay. The first Confirm clears any active sabotage, so the retry is always a clean board.
 - The challenge difficulty preset (Easy/Medium/Hard) shapes both content types. For word positions it drives the progressive difficulty mix; for sentence rounds it decides how many of the 3 stored distractors actually appear on the board (Easy → 1, Medium → 2, Hard → 3). No sentence content is regenerated — every sentence still stores 3 decoys; we just show a subset at play time. The single source of the 1/2/3 mapping is `SENTENCE_DISTRACTOR_COUNT_BY_LEVEL`; the count is selected once in `buildDuelQuestionSet` (`lib/answerShuffle.ts`) and passed into the one tile-board builder, `buildSentenceQuestionSnapshot` (`lib/sentenceGameplay/engine.ts`). Because the preset now affects sentences, the difficulty picker shows for sentence-only duels too. Boss duels have no picker and fall back to the default Easy → 1 distractor. Scoring stays flat regardless of difficulty (clean = 2, messy = 1, timeout = 0). Spaced Repetition uses the same mixed word + sentence session-item path.
-- Sentence tiles render with their leading capital and trailing sentence punctuation stripped so the first and last tiles do not reveal their position. Matching still uses the raw token, and the post-round reveal shows the canonical Spanish sentence with the English prompt stacked above it in the same type so the two languages line up.
+- Sentence tiles render with their leading capital and trailing sentence punctuation stripped so the first and last tiles do not reveal their position. Matching still uses the raw token, and the post-round reveal shows the canonical sentence with the English prompt stacked above it in the same type so the two languages line up.
 - `Relay` is a turn-based hand-off mode with no sabotages, no shared hint pool, and no per-turn difficulty preset. The picker hands a single round to the rival, the rival answers it, then the rival becomes the next picker. See the Relay duel lifecycle below for details.
-- `Tag Team` is a sentence-only cooperative mode. Both players share one sentence tile board, alternate turns placing the next tile, and score a shared point only when the sentence is completed before the shared timer expires.
+- `Tag Team` is a sentence-only cooperative mode. Players alternate turns placing the next tile and score a shared point only when the sentence is completed before the shared timer expires. Players learning the same language share one board. Players learning different languages each build the sentence on their own board and see the partner's grow; the point needs both boards, whoever finishes first leaves the remaining turns to the other, and the shared clock is `TBT_MIXED_QUESTION_TIMEOUT_SECONDS`. The interface prototype in `Dev/` left mixed-language Tag Team out, so treat the two boards as an open design choice.
 
 Relay duel lifecycle:
 
-- Relay supports mixed word + sentence decks. Each position renders its own answer surface based on its kind: words use the six-option MC grid, sentences use the build-and-confirm tile board (the picker watches the answerer's board fill live).
+- Relay supports mixed word + sentence decks. Each position renders its own answer surface based on its kind: words use the six-option MC grid, sentences use the build-and-confirm tile board (the picker watches the answerer's board fill live). With two languages the round is served in the answerer's language, and the feedback shows the item in the picker's too.
 - Relay has three phases tracked on the duel record: `pick`, `answer`, and `feedback`. Only `answer` is timed.
 - The challenger always picks first. After every answered round (correct, wrong, or timed out) the answerer becomes the next picker, so turns alternate by outcome of play rather than by a fixed schedule.
 - The pick phase shows the picker the remaining positions (resolved and currently assigned positions are excluded) plus a per-player hard-upgrade budget. The non-picker sees a waiting screen.
@@ -146,20 +166,23 @@ Weekly goal lifecycle:
 - Theme: the core content unit, made of words and answers plus metadata like description, word type, sharing, and editability.
 - Pick & Prune: a generation review flow where the app intentionally creates more candidate words or sentence rounds than needed, then the user removes weak entries before saving or appending the kept content.
 - Padded handle: the canonical concrete user label, formatted like `Alex#0123`. Generic status copy can still use product words like "Someone" when no user label is available.
-- Adjective themes use Spanish masculine singular/base-form adjectives, without articles or irregular markers.
-- Adverb themes use Spanish adverbs in canonical form, preferring the -mente form when derivable; pure adverbs (bien, siempre, aquí, muy) stay as-is. Wrong answers may include at most one bare-adjective distractor (for example, "rápido" as a distractor for "rápidamente").
+- Learning language: the language a player answers in. It belongs to the player, not to a theme or a duel.
+- Version: how one theme item is said in one learning language, with its own wrong answers, tiles and recording.
+- Deck: a duel's session items and questions in one language.
+- Adjective themes use the masculine singular/base form in Spanish and French and the undeclined form in German, without articles or irregular markers.
+- Adverb themes use adverbs in canonical form, preferring -mente / -ment when derivable; pure adverbs (bien, siempre, toujours, immer) stay as-is. German uses the undeclined adjective. In Spanish and French, wrong answers may include at most one bare-adjective distractor (for example, "rápido" as a distractor for "rápidamente").
 - Duel: a structured two-person practice session. The name sounds more competitive than the broader product intent.
 - Challenge: a proposal sent to another person to start a duel.
 - PvP: competitive duel mode with sabotages and request-hint mechanics.
 - PvE: cooperative duel mode with a shared hint pool and no sabotage/request-help mechanics.
 - Relay: turn-based duel mode. The picker hands a single position from the remaining content to the rival, the rival answers it, then the rival becomes the next picker. Six-option word questions, uniform medium difficulty, with a per-player hard-upgrade token budget.
-- Tag Team: sentence-only cooperative duel mode. Two players share one tile board, alternate turns placing the next tile, and build the same sentence together.
+- Tag Team: sentence-only cooperative duel mode. Two players alternate turns placing the next tile and build the same sentence together, on one board or on one per language.
 - Hard upgrade (Relay): a token the picker can spend when handing over an eligible word position to swap the served question for the pre-built hard variant of that word. Per-player budget is `ceil(poolSize / 10)`.
 - Shared hint pool: the PvE team hint budget. It belongs to the duel, not to one player.
 - Solo practice: a single-player learning flow without another player.
 - Weekly goal: a solo or shared study plan, built from selected themes and tracked toward completion.
 - Boss: a milestone challenge generated from weekly-goal progress, used to turn shared progress into a more game-like event.
-- TTS: text-to-speech audio generated in the theme editor and attached to a content row — a word's answer, or a sentence theme's canonical Spanish sentence. Word TTS plays in studying and challenge flows; sentence TTS also plays from stored audio in solo study/practice reveal moments and duel sentence reveal/feedback moments.
+- TTS: text-to-speech audio generated in the theme editor and attached to a content row — a word's answer, or a sentence theme's canonical sentence, in each language. Word TTS plays in studying and challenge flows; sentence TTS also plays from stored audio in solo study/practice reveal moments and duel sentence reveal/feedback moments.
 
 ## App-Specific Gotchas
 
@@ -175,6 +198,8 @@ Weekly goal lifecycle:
 
 ## Risks And Active Decisions
 
+- French and German recordings are unverified. Both TTS providers get plain text without a language setting, and the default Resemble voice and preset were set up for Spanish. Listen to a few before relying on them.
+- The French and German prompts and rules are covered by tests with fixed model answers, not by a run against the real model.
 - Product positioning is still unsettled. The current experience is more collaborative than the name "Language Duel" suggests.
 - Naming tension matters: some code and UI language still lean competitive, while the broader product thesis is moving toward learning together.
 - AI should be careful not to over-optimize for one play style. The app supports in-app play, solo play, and side-by-side real-life learning rhythms.
