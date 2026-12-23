@@ -64,10 +64,14 @@ export function RelayDuelView({
     void timeout({ duelId: duel._id }).catch(() => {});
   }, [timeout, duel._id]);
 
-  const handlePick = (position: number, hardUpgrade: boolean) => {
-    void pick({ duelId: duel._id, position, hardUpgrade }).catch((error) =>
-      toast.error(getErrorMessage(error, "Could not hand over the round")),
-    );
+  const handlePick = async (position: number, hardUpgrade: boolean) => {
+    try {
+      await pick({ duelId: duel._id, position, hardUpgrade });
+      return true;
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Could not hand over the round"));
+      return false;
+    }
   };
 
   const handleAnswer = (value: string) => {
@@ -188,7 +192,7 @@ interface RelayPickListProps {
   isSentenceAt: (position: number) => boolean;
   theirName: string;
   budget: number;
-  onPick: (position: number, hardUpgrade: boolean) => void;
+  onPick: RelayActiveRoundProps["onPick"];
   colors: Colors;
 }
 
@@ -208,10 +212,12 @@ function RelayPickList({
   const [hardPosition, setHardPosition] = useState<number | null>(null);
   const [pickingPosition, setPickingPosition] = useState<number | null>(null);
 
-  const handlePick = (position: number) => {
+  const handlePick = async (position: number) => {
     if (pickingPosition !== null) return;
     setPickingPosition(position);
-    onPick(position, hardPosition === position);
+    const handedOver = await onPick(position, hardPosition === position);
+    // A successful pick unmounts this list; a refused one must stay pickable.
+    if (!handedOver) setPickingPosition(null);
   };
 
   return (
@@ -242,7 +248,7 @@ function RelayPickList({
             <div key={position} className="relative">
               <button
                 type="button"
-                onClick={() => handlePick(position)}
+                onClick={() => void handlePick(position)}
                 disabled={pickInFlight && !isPicking}
                 className={`w-full text-left rounded-xl border-2 px-4 py-3 text-base font-semibold transition-all active:scale-[0.98] hover:brightness-110 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:brightness-100 ${
                   isSentence ? "pr-4" : "pr-24"
@@ -295,7 +301,8 @@ function Waiting({
 type RelayActiveRoundProps = Pick<RelayDuelViewProps, "duel" | "viewerRole"> & {
   theirName: string;
   colors: Colors;
-  onPick: (position: number, hardUpgrade: boolean) => void;
+  /** Resolves to whether the server accepted the pick. */
+  onPick: (position: number, hardUpgrade: boolean) => Promise<boolean>;
   onAnswer: (value: string) => void;
   onAdvance: () => void;
   onTimeout: () => void;

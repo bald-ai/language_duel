@@ -70,7 +70,7 @@ export function useDuelSessionViewModel({
   const {
     myScore,
     theirScore,
-    myAnswered,
+    myAnswered: hasAnswered,
     theirAnswered,
     mySabotage,
     theirSabotage,
@@ -98,7 +98,6 @@ export function useDuelSessionViewModel({
     lockedAnswerRef,
     setSelectedAnswer,
     setIsLocked,
-    getHasAnsweredForIndex,
   } = phaseState;
 
   const { activeSabotage, sabotagePhase } = useSabotageEffect({
@@ -126,7 +125,7 @@ export function useDuelSessionViewModel({
     questionTimerPausedAt: duel.questionTimerPausedAt,
     currentItemIndex: duel.currentItemIndex,
     questionIndex: index,
-    myAnswered,
+    myAnswered: hasAnswered,
     hasTimedOutRef,
     onTimeout: actions.submitTimeoutAnswer,
   });
@@ -142,7 +141,6 @@ export function useDuelSessionViewModel({
   const isChallenger = viewerRole === "challenger";
   const isPve = duel.duelMode === "pve";
 
-  const hasAnswered = getHasAnsweredForIndex(index, myAnswered);
   const eliminatedOptions = duel.eliminatedOptions || [];
   const displayed =
     frozenData ??

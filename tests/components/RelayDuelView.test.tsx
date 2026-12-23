@@ -375,15 +375,22 @@ describe("RelayDuelView", () => {
     expect(errorMock).not.toHaveBeenCalled();
     view.unmount(); expect(vi.getTimerCount()).toBe(0);
   });
-  it("locks other picks while handing off a round and reports a failed request", async () => {
-    mutationMocks.relayPick.mockRejectedValue(new Error("Pick failed"));
+  it("locks other picks while a round is being handed over", async () => {
+    mutationMocks.relayPick.mockReturnValue(new Promise(() => {}));
     render(<RelayDuelView duel={relayDuel()} viewerRole="challenger" challenger={challenger} opponent={opponent} />);
     fireEvent.click(screen.getByTestId("relay-hard-toggle-0")); fireEvent.click(screen.getByTestId("relay-hard-toggle-0"));
     await act(async () => fireEvent.click(screen.getByTestId("relay-pick-0")));
     fireEvent.click(screen.getByTestId("relay-pick-0")); fireEvent.click(screen.getByTestId("relay-pick-1"));
     expect(mutationMocks.relayPick).toHaveBeenCalledExactlyOnceWith({ duelId: "duel_1", position: 0, hardUpgrade: false });
-    expect((screen.getByTestId("relay-pick-1") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId("relay-pick-1")).toBeDisabled();
+  });
+  it("reports a refused pick and lets the picker try again", async () => {
+    mutationMocks.relayPick.mockRejectedValueOnce(new Error("Pick failed")).mockResolvedValue(undefined);
+    render(<RelayDuelView duel={relayDuel()} viewerRole="challenger" challenger={challenger} opponent={opponent} />);
+    await act(async () => fireEvent.click(screen.getByTestId("relay-pick-0")));
     expect(errorMock).toHaveBeenCalledExactlyOnceWith("Pick failed");
+    await act(async () => fireEvent.click(screen.getByTestId("relay-pick-1")));
+    expect(mutationMocks.relayPick).toHaveBeenLastCalledWith({ duelId: "duel_1", position: 1, hardUpgrade: false });
   });
   it("disables upgrades when the budget is exhausted", () => {
     render(<RelayDuelView duel={relayDuel({ relayHardBudget: { challenger: 0, opponent: 0 } })} viewerRole="challenger" challenger={challenger} opponent={opponent} />);

@@ -31,7 +31,6 @@ export type DuelPhaseState = {
   lockedAnswerRef: React.MutableRefObject<string | null>;
   setSelectedAnswer: (value: string | null, expectedIndex?: number) => void;
   setIsLocked: (value: boolean) => void;
-  getHasAnsweredForIndex: (questionIndex: number, hasAnsweredRaw: boolean) => boolean;
 };
 
 /**
@@ -59,8 +58,7 @@ export function useDuelPhaseState({
     setIsLocked,
     getSelectedAnswerForIndex,
     getIsLockedForIndex,
-    getHasAnsweredForIndex,
-  } = useIndexedAnswerLock(() => activeQuestionIndexRef.current);
+  } = useIndexedAnswerLock(activeQuestionIndexRef);
 
   const selectedAnswer = getSelectedAnswerForIndex(index);
   const isLocked = getIsLockedForIndex(index);
@@ -90,10 +88,7 @@ export function useDuelPhaseState({
   });
 
   const transitionToQuestion = useCallback((nextIndex: number, prevIndex: number) => {
-    const shouldShowTransition =
-      isLocked || lockedAnswerRef.current || hasTimedOutRef.current;
-
-    if (shouldShowTransition) {
+    if (lockedAnswerRef.current || hasTimedOutRef.current) {
       setPhase("transition");
       setFrozenData(
         buildFrozenData({
@@ -117,7 +112,7 @@ export function useDuelPhaseState({
     }
 
     activeQuestionIndexRef.current = nextIndex;
-  }, [duel, isLocked, items.length, setCountdown, setIsLocked, setSelectedAnswer, theirLastAnswer]);
+  }, [duel, items.length, setCountdown, setIsLocked, setSelectedAnswer, theirLastAnswer]);
 
   useEffect(() => {
     if (!items.length) return;
@@ -137,8 +132,7 @@ export function useDuelPhaseState({
     if (selectedAnswer && eliminated.includes(selectedAnswer)) {
       setSelectedAnswer(null);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- setSelectedAnswer is a stable useCallback ref
-  }, [duel.eliminatedOptions, selectedAnswer]);
+  }, [duel.eliminatedOptions, selectedAnswer, setSelectedAnswer]);
 
   // Single phase-edge detector for the feature: the first transition into the
   // "answering" phase both clears the timeout guard and stamps the duel start
@@ -177,6 +171,5 @@ export function useDuelPhaseState({
     lockedAnswerRef,
     setSelectedAnswer,
     setIsLocked,
-    getHasAnsweredForIndex,
   };
 }

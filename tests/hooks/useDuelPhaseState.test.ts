@@ -47,6 +47,22 @@ describe("duel answer phase transitions", () => {
     expect(result.current.hasTimedOutRef.current).toBe(false);
   });
 
+  it("keeps the reveal countdown running while the screen re-renders", () => {
+    vi.useFakeTimers();
+    const initial = duel();
+    const { result, rerender } = renderHook(props => useDuelPhaseState(props), {
+      initialProps: { duel: initial, index: 0, theirLastAnswer: "casa" },
+    });
+    result.current.lockedAnswerRef.current = "gato";
+    const advanced = { duel: { ...initial, currentItemIndex: 1 }, index: 1, theirLastAnswer: "casa" };
+    rerender(advanced);
+    for (let elapsed = 0; elapsed < 1000; elapsed += 100) {
+      act(() => vi.advanceTimersByTime(100));
+      rerender({ ...advanced });
+    }
+    expect(result.current.countdown).toBe(TRANSITION_COUNTDOWN_SECONDS - 1);
+  });
+
   it("freezes a timed-out question even without an answer", () => {
     const initial = duel();
     const { result, rerender } = renderHook(props => useDuelPhaseState(props), {

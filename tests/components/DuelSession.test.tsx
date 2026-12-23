@@ -741,6 +741,15 @@ describe("DuelSession", () => {
     );
   });
 
+  it("keeps a submitted answer locked in after the page is reloaded", () => {
+    // A fresh mount has no local record of the click; only the server knows about it.
+    render(<DuelSession duel={createDuel({ challengerAnswered: true, hintRequestedBy: "opponent" })} challenger={challenger} opponent={opponent} viewerRole="challenger" />);
+    expect(getDuelViewProps().answers.hasAnswered).toBe(true);
+    expect(getDuelViewProps().hints.canAcceptHint).toBe(true);
+    act(() => getDuelViewProps().actions.onOptionClick("perro", false, false));
+    expect(getDuelViewProps().answers.selectedAnswer).toBeNull();
+  });
+
   it("passes revealed answer data after the viewer has answered", async () => {
     render(
       <DuelSession

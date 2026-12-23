@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, type RefObject } from "react";
 
 /**
  * Invariant: a selection/lock is only honored for the question index it was made
@@ -6,21 +6,21 @@ import { useCallback, useRef, useState } from "react";
  * readers return the empty value (null / false) for any other index, so a stale
  * selection is discarded the moment the server advances to the next question.
  */
-export function useIndexedAnswerLock(getCurrentIndex: () => number | null) {
+export function useIndexedAnswerLock(currentIndexRef: RefObject<number | null>) {
   const [selectedAnswerRaw, setSelectedAnswerRaw] = useState<string | null>(null);
   const selectedAnswerIndexRef = useRef<number | null>(null);
   const [isLockedRaw, setIsLockedRaw] = useState(false);
   const isLockedIndexRef = useRef<number | null>(null);
 
   const setSelectedAnswer = useCallback((value: string | null, forIndex?: number) => {
-    selectedAnswerIndexRef.current = value === null ? null : (forIndex ?? getCurrentIndex());
+    selectedAnswerIndexRef.current = value === null ? null : (forIndex ?? currentIndexRef.current);
     setSelectedAnswerRaw(value);
-  }, [getCurrentIndex]);
+  }, [currentIndexRef]);
 
   const setIsLocked = useCallback((value: boolean) => {
-    isLockedIndexRef.current = value ? getCurrentIndex() : null;
+    isLockedIndexRef.current = value ? currentIndexRef.current : null;
     setIsLockedRaw(value);
-  }, [getCurrentIndex]);
+  }, [currentIndexRef]);
 
   const getSelectedAnswerForIndex = useCallback(
     (index: number) => (selectedAnswerIndexRef.current === index ? selectedAnswerRaw : null),
@@ -32,16 +32,10 @@ export function useIndexedAnswerLock(getCurrentIndex: () => number | null) {
     [isLockedRaw]
   );
 
-  const getHasAnsweredForIndex = useCallback(
-    (index: number, hasAnsweredRaw: boolean) => hasAnsweredRaw && isLockedIndexRef.current === index,
-    []
-  );
-
   return {
     setSelectedAnswer,
     setIsLocked,
     getSelectedAnswerForIndex,
     getIsLockedForIndex,
-    getHasAnsweredForIndex,
   };
 }
