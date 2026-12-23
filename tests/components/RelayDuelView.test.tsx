@@ -417,7 +417,8 @@ describe("RelayDuelView", () => {
     fireEvent.click(screen.getByTestId("relay-answer-0"));
     await act(async () => fireEvent.click(screen.getByTestId("relay-confirm")));
     expect(errorMock).toHaveBeenLastCalledWith("Answer failed");
-    view.rerender(<RelayDuelView duel={{ ...value, relayPhase: "feedback", relayServedQuestion: revealedQuestion(), relayLastResult: { position: 0, chosen: "wrong", correct: false, scorer: "challenger" } }} viewerRole="opponent" challenger={challenger} opponent={opponent} />);
+    const sessionItems = value.sessionItems.map((item) => ({ ...item, answer: "gato" }));
+    view.rerender(<RelayDuelView duel={{ ...value, sessionItems, relayAssignedIndex: 0, relayPhase: "feedback", relayServedQuestion: revealedQuestion(), relayLastResult: { position: 0, chosen: "wrong", correct: false, scorer: "challenger" } }} viewerRole="opponent" challenger={challenger} opponent={opponent} />);
     expect(screen.getByTestId("relay-feedback")).toHaveTextContent("You missed — answer: gato");
     await act(async () => fireEvent.click(screen.getByTestId("relay-continue")));
     expect(errorMock).toHaveBeenLastCalledWith("Advance failed");

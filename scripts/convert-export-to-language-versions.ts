@@ -14,6 +14,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { caseSentenceTile } from "../lib/sentenceGameplay/displayTile";
 import type { LearningLanguage } from "../lib/languages";
+import { stripAnswerMarker } from "../lib/stringUtils";
 
 const STORED_LANGUAGE: LearningLanguage = "es";
 const BOTH_PLAYERS = { challenger: STORED_LANGUAGE, opponent: STORED_LANGUAGE };
@@ -61,8 +62,19 @@ function convertSessionItem(item: Row): Row {
   return item.kind === "sentence" ? renameTargetSentence(item) : item;
 }
 
+/** "(Irr)" used to be removed on screen. Now options, and picks of them, are stored without it. */
+function convertPick<T>(pick: T): T | string {
+  return typeof pick === "string" ? stripAnswerMarker(pick) : pick;
+}
+
 function convertQuestion(question: Row): Row {
-  if (question.kind !== "sentence") return question;
+  if (question.kind !== "sentence") {
+    return {
+      ...question,
+      options: (question.options as string[]).map(convertPick),
+      correctOption: convertPick(question.correctOption),
+    };
+  }
   // Tiles used to be lowercased on screen. Now the stored tile is shown as is.
   const tilePool = (question.tilePool as string[]).map((tile) =>
     caseSentenceTile(tile, null, STORED_LANGUAGE)
@@ -79,10 +91,13 @@ function convertDuel({
   currentQuestionEliminatedTileIndices,
   currentQuestionRevealedTiles,
   tbtLastWrongTileIndex,
+  challengerLastAnswer,
+  opponentLastAnswer,
+  relayLastResult,
   ...duel
 }: Row): Row {
   const hintEffects = definedOnly({
-    eliminatedOptions,
+    eliminatedOptions: (eliminatedOptions as string[] | undefined)?.map(convertPick),
     reveal: currentQuestionHintReveal,
     eliminatedTileIndices: currentQuestionEliminatedTileIndices,
     revealedTiles: currentQuestionRevealedTiles,
@@ -90,6 +105,12 @@ function convertDuel({
   return definedOnly({
     ...duel,
     languages: BOTH_PLAYERS,
+    challengerLastAnswer: convertPick(challengerLastAnswer),
+    opponentLastAnswer: convertPick(opponentLastAnswer),
+    relayLastResult: relayLastResult && {
+      ...(relayLastResult as Row),
+      chosen: convertPick((relayLastResult as Row).chosen),
+    },
     decks: {
       [STORED_LANGUAGE]: definedOnly({
         sessionItems: requireRows(sessionItems, `sessionItems of ${String(duel._id)}`).map(

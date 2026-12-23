@@ -183,8 +183,8 @@ function writeExport(tables: Record<string, object[]>): { exportDir: string; out
 }
 
 /** Convert the export and load the result into a backend that enforces the schema. */
-function importConverted(): ConvexBackend {
-  const { exportDir, outputDir } = writeExport(SPANISH_ONLY_EXPORT);
+function importConverted(tables = SPANISH_ONLY_EXPORT): ConvexBackend {
+  const { exportDir, outputDir } = writeExport(tables);
   convertExport(exportDir, outputDir);
   const backend = new ConvexBackend();
   for (const file of readdirSync(outputDir)) {
@@ -251,6 +251,32 @@ describe("converting an export from before learning languages", () => {
   it("lowercases stored tiles, so the first word does not stand out", () => {
     const question = importConverted().get("duels_pve" as Id<"duels">).decks.es!.duelQuestions[1];
     expect(question).toMatchObject({ tilePool: ["pan.", "bebo", "yo", "como", "agua", "tú"] });
+  });
+
+  it("stores the options of a duel in progress without the note of an irregular verb", async () => {
+    const question = {
+      ...wordQuestion,
+      options: ["ir (Irr)", "venir (Irr)", "andar"],
+      correctOption: "ir (Irr)",
+    };
+    const backend = importConverted({
+      ...SPANISH_ONLY_EXPORT,
+      duels: [
+        stored("duels_verb", {
+          ...duel,
+          duelMode: "pvp",
+          duelQuestions: [question, sentenceQuestion],
+          eliminatedOptions: ["venir (Irr)"],
+          challengerAnswered: true,
+          challengerLastAnswer: "ir (Irr)",
+        }),
+      ],
+    });
+    expect(backend.get("duels_verb" as Id<"duels">)).toMatchObject({
+      decks: { es: { duelQuestions: [{ options: ["ir", "venir", "andar"], correctOption: "ir" }, {}] } },
+      currentQuestionHintEffects: { es: { eliminatedOptions: ["venir"] } },
+      challengerLastAnswer: "ir",
+    });
   });
 
   it("lets a duel in progress be played on", async () => {

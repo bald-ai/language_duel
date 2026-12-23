@@ -1,6 +1,7 @@
 "use client";
 
 import { NONE_OF_ABOVE } from "@/lib/answerShuffle";
+import { stripAnswerMarker } from "@/lib/stringUtils";
 
 import { cssVarColors as colors } from "@/app/components/themeCssVars";
 import type { LearningLanguage } from "@/lib/languages";
@@ -13,7 +14,7 @@ export interface OptionContext {
   answer: string;
   /** Currently selected answer (if any), already resolved to the displayed question */
   selectedAnswer: string | null;
-  /** The correct answer for this question, once the backend has revealed it */
+  /** The correct answer with its gender note ("l'eau (f)"), once the backend has revealed it */
   correctAnswer: string | null;
   /** Whether "None of the above" is the correct choice, once revealed */
   hasNoneOption: boolean | null;
@@ -90,6 +91,8 @@ const OPTION_TONE_STYLES: Record<OptionTone, React.CSSProperties> = {
  * Computed state for an answer option button.
  */
 export interface OptionState {
+  /** The option as it reads now. The correct one gains its gender note when revealed. */
+  text: string;
   isSelected: boolean;
   isCorrectOption: boolean;
   isEliminated: boolean;
@@ -143,7 +146,11 @@ export function computeOptionState(
     isCorrectOption,
   });
 
+  const showsCorrectAnswer =
+    isShowingFeedback && isCorrectOption && !isNoneOfAbove && correctAnswer !== null;
+
   return {
+    text: showsCorrectAnswer ? correctAnswer : answer,
     isSelected,
     isCorrectOption,
     isEliminated,
@@ -243,15 +250,17 @@ function getAnswerTruth(
 ) {
   const isNoneOfAbove = answer === NONE_OF_ABOVE;
   const answerIsRevealed = correctAnswer !== null && hasNoneOption !== null;
+  // Options never carry the note a stored answer can end with.
+  const matchesAnswer = correctAnswer !== null && answer === stripAnswerMarker(correctAnswer);
   const isWrongAnswer = answerIsRevealed
     ? isNoneOfAbove
       ? !hasNoneOption
-      : answer !== correctAnswer
+      : !matchesAnswer
     : false;
   const isCorrectOption = answerIsRevealed
     ? hasNoneOption
       ? answer === NONE_OF_ABOVE
-      : answer === correctAnswer
+      : matchesAnswer
     : false;
   return { answerIsRevealed, isWrongAnswer, isCorrectOption };
 }

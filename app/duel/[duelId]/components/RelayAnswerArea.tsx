@@ -24,7 +24,7 @@ interface RelayAnswerAreaProps {
   startedAt: number | undefined;
   onTimeout: () => void;
   lastResult: ViewerSafeDuel["relayLastResult"] | null;
-  /** The word they had to know, once revealed. "None of the above" hides it. */
+  /** The word they had to know, once revealed. */
   playedAnswer: string | null;
   /** The item in the language that wasn't played. Shown with the feedback. */
   otherLanguage: ReactNode;
@@ -62,12 +62,13 @@ export function RelayAnswerArea({
     onTimeout,
   );
 
-  const correctAnswer = getRevealedWordAnswer(served);
+  const correctOption = getRevealedCorrectOption(served);
   const optionContext = getRelayOptionContext({
     selectedAnswer,
     showFeedback,
     lastResult,
-    correctAnswer,
+    correctOption,
+    playedAnswer,
   });
   return (
     <>
@@ -81,7 +82,6 @@ export function RelayAnswerArea({
         language={language}
         amAnswerer={amAnswerer}
         showFeedback={showFeedback}
-        correctAnswer={correctAnswer}
         optionContext={optionContext}
         setSelectedAnswer={setSelectedAnswer}
       />
@@ -89,7 +89,7 @@ export function RelayAnswerArea({
         showFeedback={showFeedback}
         lastResult={lastResult}
         amAnswerer={amAnswerer}
-        correctAnswer={correctAnswer}
+        isHidden={correctOption === NONE_OF_ABOVE}
         playedAnswer={playedAnswer}
         theirName={theirName}
         colors={colors}
@@ -107,7 +107,7 @@ export function RelayAnswerArea({
     </>
   );
 }
-function getRevealedWordAnswer(
+function getRevealedCorrectOption(
   served: RelayServedQuestion | null,
 ): string | null {
   return served?.kind === "word" ? (served.correctOption ?? null) : null;
@@ -116,19 +116,20 @@ function getRelayOptionContext({
   selectedAnswer,
   showFeedback,
   lastResult,
-  correctAnswer,
-}: Pick<RelayAnswerAreaProps, "showFeedback" | "lastResult"> & {
+  correctOption,
+  playedAnswer,
+}: Pick<RelayAnswerAreaProps, "showFeedback" | "lastResult" | "playedAnswer"> & {
   selectedAnswer: string | null;
-  correctAnswer: string | null;
+  correctOption: string | null;
 }): OptionContext {
   return {
     answer: "",
     selectedAnswer: showFeedback
       ? (lastResult?.chosen ?? null)
       : selectedAnswer,
-    correctAnswer,
+    correctAnswer: playedAnswer,
     hasNoneOption:
-      correctAnswer !== null ? correctAnswer === NONE_OF_ABOVE : null,
+      correctOption !== null ? correctOption === NONE_OF_ABOVE : null,
     isShowingFeedback: showFeedback,
     eliminatedOptions: [],
     canEliminate: false,
@@ -165,11 +166,9 @@ function RelayWordOptions({
   language,
   amAnswerer,
   showFeedback,
-  correctAnswer,
   optionContext,
   setSelectedAnswer,
 }: Pick<RelayAnswerAreaProps, "served" | "language" | "amAnswerer" | "showFeedback"> & {
-  correctAnswer: string | null;
   optionContext: OptionContext;
   setSelectedAnswer: (value: string) => void;
 }) {
@@ -186,14 +185,14 @@ function RelayWordOptions({
               <AnswerOptionButton
                 key={`${option}-${index}`}
                 answer={option}
-                displayText={option}
+                displayText={state.text}
                 language={language}
                 state={state}
                 onClick={() => {
                   if (amAnswerer && !showFeedback) setSelectedAnswer(option);
                 }}
                 isShowingFeedback={showFeedback}
-                hasNoneOption={correctAnswer === NONE_OF_ABOVE}
+                hasNoneOption={optionContext.hasNoneOption === true}
                 dataTestId={`relay-answer-${index}`}
               />
             );
@@ -207,14 +206,17 @@ function RelayWordFeedback({
   showFeedback,
   lastResult,
   amAnswerer,
-  correctAnswer,
+  isHidden,
   playedAnswer,
   theirName,
   colors,
 }: Pick<
   RelayAnswerAreaProps,
   "showFeedback" | "lastResult" | "amAnswerer" | "playedAnswer" | "theirName" | "colors"
-> & { correctAnswer: string | null }) {
+> & {
+  /** "None of the above" was right, so the word is not among the options. */
+  isHidden: boolean;
+}) {
   return (
     <>
       {showFeedback && lastResult ? (
@@ -227,7 +229,7 @@ function RelayWordFeedback({
           }}
           data-testid="relay-feedback"
         >
-          {feedbackText(lastResult.correct, amAnswerer, correctAnswer, playedAnswer)}
+          {feedbackText(lastResult.correct, amAnswerer, isHidden, playedAnswer)}
         </div>
       ) : (
         !amAnswerer && (
@@ -291,12 +293,10 @@ function RelayWordActions({
 function feedbackText(
   correct: boolean,
   mine: boolean,
-  correctAnswer: string | null,
+  isHidden: boolean,
   playedAnswer: string | null,
 ): string {
   const who = mine ? "You" : "They";
-  const isHidden = correctAnswer === NONE_OF_ABOVE;
   if (correct) return `${who} got it${isHidden ? ` — it's ${playedAnswer}` : ""}`;
-  const answer = isHidden ? playedAnswer : correctAnswer;
-  return `${who} missed${answer ? ` — answer: ${answer}` : ""}`;
+  return `${who} missed${playedAnswer ? ` — answer: ${playedAnswer}` : ""}`;
 }

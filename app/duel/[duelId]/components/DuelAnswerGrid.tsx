@@ -1,7 +1,6 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { stripAnswerMarker } from "@/lib/stringUtils";
 import type { LearningLanguage } from "@/lib/languages";
 import type { SabotageEffect } from "@/lib/sabotage/types";
 import {
@@ -66,11 +65,10 @@ export function DuelAnswerGrid({
 
   const renderOption = (ans: string, i: number, flyStyle?: CSSProperties) => {
     const state = computeOptionState(ans, { ...optionContext, answer: ans });
-    const cleanAns = stripAnswerMarker(ans);
     const displayText =
       !flyStyle && activeSabotage === "reverse"
-        ? reverseAnimatedAnswers?.[i] ?? reverseText(cleanAns)
-        : cleanAns;
+        ? reverseAnimatedAnswers?.[i] ?? reverseText(ans)
+        : state.text;
 
     return (
       <AnswerOptionButton

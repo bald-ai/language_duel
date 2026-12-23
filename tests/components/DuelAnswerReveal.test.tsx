@@ -1,7 +1,7 @@
 /**
  * The real duel screen around one answered word round. Options lose the note a
- * stored answer ends with, "(Irr)" or "(f)", so the reveal has to recognise the
- * right option without it.
+ * stored answer ends with, "(Irr)" or "(f)", so the reveal has to recognize the
+ * right option without it. The gender comes back once the answer is out.
  */
 
 import { fireEvent, render, screen } from "@testing-library/react";
@@ -64,16 +64,16 @@ function wordRound(answer: string, language: LearningLanguage) {
 
 describe("the reveal of an answered word", () => {
   it.each([
-    ["ir (Irr)", "ir", "es"],
-    ["l'eau (f)", "l'eau", "fr"],
-    ["der Hund", "der Hund", "de"],
-  ] as const)("marks the right pick for %s as right", (answer, option, language) => {
+    ["ir (Irr)", "ir", "ir", "es"],
+    ["l'eau (f)", "l'eau", "l'eau (f)", "fr"],
+    ["der Hund", "der Hund", "der Hund", "de"],
+  ] as const)("marks the right pick for %s as right", (answer, option, revealed, language) => {
     const { open, answered } = wordRound(answer, language);
     const view = render(<DuelSession {...PLAYERS} duel={open} viewerRole="challenger" />);
     fireEvent.click(screen.getByText(option));
     fireEvent.click(screen.getByTestId("duel-confirm"));
     view.rerender(<DuelSession {...PLAYERS} duel={answered} viewerRole="challenger" />);
 
-    expect(screen.getByText(option).style.borderColor).toBe(colors.status.success.DEFAULT);
+    expect(screen.getByText(revealed).style.borderColor).toBe(colors.status.success.DEFAULT);
   });
 });
