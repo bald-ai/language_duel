@@ -105,7 +105,7 @@ export function useDuelSessionViewModel({
 
   const actions = useDuelActions({ duelId: duel._id, setIsLocked, lockedAnswerRef });
   const countdownActions = useDuelCountdownActions(duel);
-  const exitDuel = useExitDuel(duel._id);
+  const exitDuel = useExitDuel(duel._id, "Failed to stop duel");
   const { isPlaying: isPlayingAudio, playTTS } = useTTS();
 
   const questionTimer = useDuelQuestionTimer({

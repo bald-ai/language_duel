@@ -74,7 +74,7 @@ export function useThemeSelection<
     options: {
       setPending: (isPending: boolean) => void;
       store: (themeId: Id<"themes">) => Promise<unknown>;
-      successMessage: string;
+      successMessage?: string;
       failureMessage: string;
     },
   ) => {
@@ -90,7 +90,7 @@ export function useThemeSelection<
           ? { kind: "saved", theme: { ...current.theme, ...changes } }
           : current,
       );
-      toast.success(options.successMessage);
+      if (options.successMessage) toast.success(options.successMessage);
     } catch (error) {
       toast.error(getErrorMessage(error, options.failureMessage));
     } finally {
@@ -117,15 +117,13 @@ export function useThemeSelection<
         },
       ),
     isUpdatingFriendsCanEdit,
-    changeFriendsCanEdit: (friendsCanEdit: boolean) =>
+    changeFriendsCanEdit: (friendsCanEdit: boolean, successMessage?: string) =>
       changeSharing(
         { friendsCanEdit },
         {
           setPending: setIsUpdatingFriendsCanEdit,
           store: (themeId) => updateFriendsCanEdit({ themeId, friendsCanEdit }),
-          successMessage: friendsCanEdit
-            ? "Friends can now edit this theme"
-            : "Theme is now view-only for friends",
+          successMessage,
           failureMessage: "Failed to update edit permissions",
         },
       ),

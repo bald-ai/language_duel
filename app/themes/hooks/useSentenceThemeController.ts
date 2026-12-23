@@ -455,7 +455,8 @@ export function useSentenceThemeController({
       setLocalRounds((rounds) => rounds.filter((_, index) => index !== roundIndex)),
     handleThemeNameChange: themeSelection.rename,
     handleVisibilityChange: themeSelection.changeVisibility,
-    handleFriendsCanEditChange: themeSelection.changeFriendsCanEdit,
+    handleFriendsCanEditChange: (friendsCanEdit: boolean) =>
+      themeSelection.changeFriendsCanEdit(friendsCanEdit),
     handleSave,
     handleCancel,
     confirmDiscard,

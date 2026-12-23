@@ -153,7 +153,11 @@ export function useThemeDetailController({
     closeTheme,
     handleThemeNameChange: themeSelection.rename,
     handleVisibilityChange: themeSelection.changeVisibility,
-    handleFriendsCanEditChange: themeSelection.changeFriendsCanEdit,
+    handleFriendsCanEditChange: (friendsCanEdit: boolean) =>
+      themeSelection.changeFriendsCanEdit(
+        friendsCanEdit,
+        friendsCanEdit ? "Friends can now edit this theme" : "Theme is now view-only for friends",
+      ),
     handleDeleteTheme,
     handleDeleteWord,
     confirmDeleteWord,

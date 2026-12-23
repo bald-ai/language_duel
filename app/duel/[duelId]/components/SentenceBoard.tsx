@@ -160,7 +160,7 @@ function SentenceTools({
         usedHints={duel.sentenceHintPoolUsed}
         currentQuestionHintFired={duel.currentQuestionHintFired}
         onFireHint={(hintType) => {
-          fireHint({ duelId: duel._id, hintType }).catch(reportDuelError("Could not use hint"));
+          fireHint({ duelId: duel._id, hintType }).catch(reportDuelError("Failed to use hint"));
         }}
       />
     </div>
