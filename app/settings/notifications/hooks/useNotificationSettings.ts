@@ -11,7 +11,12 @@ import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/errors";
 
 export function useNotificationSettings() {
-  const prefs = useQuery(api.notificationPreferences.getMyNotificationPreferences);
+  // On a direct page load the sign-in is still pending, and the server refuses this read until it is done.
+  const currentUser = useQuery(api.users.getCurrentUser);
+  const prefs = useQuery(
+    api.notificationPreferences.getMyNotificationPreferences,
+    currentUser ? {} : "skip"
+  );
   const setPrefs = useMutation(api.notificationPreferences.updateNotificationPreferences);
   const currentPrefs: NotificationPreferences = useMemo(
     () => normalizeNotificationPreferences(prefs),
