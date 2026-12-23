@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getWeeklyGoalPracticeThemes } from "@/convex/weeklyGoals";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { createAuthCtx, createIndexedQuery } from "./testUtils/inMemoryDb";
+import { themeWord } from "@/tests/testUtils/languageFixtures";
 
 type UserDoc = Doc<"users">;
 type ThemeDoc = Extract<Doc<"themes">, { contentType: "word" }>;
@@ -61,7 +62,7 @@ function buildTheme(overrides: Partial<ThemeDoc> = {}): ThemeDoc {
     description: "Live theme",
     contentType: "word",
     wordType: "nouns",
-    words: [{ word: "cat", answer: "kocka", wrongAnswers: ["pes", "dum", "les"] }],
+    words: [themeWord({ word: "cat", answer: "kocka", wrongAnswers: ["pes", "dum", "les"] })],
     createdAt: 1,
     ownerId: "user_creator" as Id<"users">,
     ...overrides,
@@ -69,7 +70,7 @@ function buildTheme(overrides: Partial<ThemeDoc> = {}): ThemeDoc {
 }
 
 function buildGoal(overrides: Partial<WeeklyGoalDoc> = {}): WeeklyGoalDoc {
-  return {
+  return { creatorLanguage: "es", partnerLanguage: "es", 
     _id: "goal_1" as Id<"weeklyGoals">,
     _creationTime: 1,
     creatorId: "user_creator" as Id<"users">,
@@ -112,7 +113,7 @@ function buildSnapshot(overrides: Partial<SnapshotDoc> = {}): SnapshotDoc {
     description: "Snapshot theme",
     contentType: "word",
     wordType: "nouns",
-    words: [{ word: "snapshot-cat", answer: "snapshot-kocka", wrongAnswers: ["pes", "dum", "les"] }],
+    words: [themeWord({ word: "snapshot-cat", answer: "snapshot-kocka", wrongAnswers: ["pes", "dum", "les"] })],
     lockedAt: 2,
     createdAt: 2,
     ...overrides,
@@ -146,7 +147,7 @@ function createDb(goal: WeeklyGoalDoc, snapshots: SnapshotDoc[] = []) {
       buildTheme({
         _id: "theme_2" as Id<"themes">,
         name: "Live Theme 2",
-        words: [{ word: "dog", answer: "pes", wrongAnswers: ["cat", "dum", "les"] }],
+        words: [themeWord({ word: "dog", answer: "pes", wrongAnswers: ["cat", "dum", "les"] })],
       }),
     ],
     [goal],

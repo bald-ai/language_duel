@@ -2,12 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { deleteTheme, duplicateTheme } from "@/convex/themes";
 import { createAuthCtx, createIndexedQuery } from "./testUtils/inMemoryDb";
+import { themeSentence } from "@/tests/testUtils/languageFixtures";
 const themeId = "theme" as Id<"themes">;
 const ownerId = "owner" as Id<"users">;
 const duplicate = (duplicateTheme as unknown as { _handler: (ctx: unknown, args: { themeId: Id<"themes"> }) => Promise<Id<"themes">> })._handler;
 const remove = (deleteTheme as unknown as { _handler: (ctx: unknown, args: { themeId: Id<"themes"> }) => Promise<void> })._handler;
 function fixture() {
-  const original: Extract<Doc<"themes">, { contentType: "sentence" }> = { _id: themeId, _creationTime: 1, name: "ANIMALS", description: "Sentence practice", contentType: "sentence", sentenceRounds: [{ englishPrompt: "The cat sleeps", targetSentence: "El gato duerme", wordMeanings: ["the", "cat", "sleeps"], freeWordPositions: [1], distractors: ["perro", "come", "pez"], ttsStorageId: "audio" as Id<"_storage"> }], createdAt: 1, ownerId, visibility: "shared", friendsCanEdit: true };
+  const original: Extract<Doc<"themes">, { contentType: "sentence" }> = { _id: themeId, _creationTime: 1, name: "ANIMALS", description: "Sentence practice", contentType: "sentence", sentenceRounds: [themeSentence({ englishPrompt: "The cat sleeps", targetSentence: "El gato duerme", wordMeanings: ["the", "cat", "sleeps"], freeWordPositions: [1], distractors: ["perro", "come", "pez"], ttsStorageId: "audio" as Id<"_storage"> })], createdAt: 1, ownerId, visibility: "shared", friendsCanEdit: true };
   const themes: Doc<"themes">[] = [original];
   const users: Doc<"users">[] = [{ nickname: "Learner", llmCreditsRemaining: 150, ttsGenerationsRemaining: 20, creditsMonth: "2026-09", _id: ownerId, _creationTime: 1, clerkId: "owner", email: "owner@example.test" }];
   const snapshots: Doc<"weeklyGoalThemeSnapshots">[] = [];
@@ -31,10 +32,11 @@ describe("sentence theme duplication and deletion", () => {
     const copy = f.themes.find(theme => theme._id === id);
     expect(copy).toMatchObject({ name: "ANIMALS(DUPLICATE)", description: "Sentence practice", contentType: "sentence", visibility: "private", ownerId });
     if (copy?.contentType !== "sentence") throw new Error("Expected sentence duplicate");
-    const { ttsStorageId: _audio, ...content } = f.original.sentenceRounds[0];
-    expect(copy.sentenceRounds).toEqual([content]); expect(copy.friendsCanEdit).toBeUndefined();
-    f.original.sentenceRounds[0].wordMeanings[0] = "changed"; f.original.sentenceRounds[0].freeWordPositions.push(2); f.original.sentenceRounds[0].distractors[0] = "changed";
-    expect(copy.sentenceRounds[0]).toMatchObject({ wordMeanings: ["the", "cat", "sleeps"], freeWordPositions: [1], distractors: ["perro", "come", "pez"] });
+    const source = f.original.sentenceRounds[0].versions.es!;
+    const { ttsStorageId: _audio, ...content } = source;
+    expect(copy.sentenceRounds).toEqual([{ englishPrompt: "The cat sleeps", versions: { es: content } }]); expect(copy.friendsCanEdit).toBeUndefined();
+    source.wordMeanings[0] = "changed"; source.freeWordPositions.push(2); source.distractors[0] = "changed";
+    expect(copy.sentenceRounds[0].versions.es).toMatchObject({ wordMeanings: ["the", "cat", "sleeps"], freeWordPositions: [1], distractors: ["perro", "come", "pez"] });
     expect(f.storageDelete).not.toHaveBeenCalled();
   });
   it("removes an owned sentence theme and its unreferenced audio", async () => {
@@ -43,6 +45,6 @@ describe("sentence theme duplication and deletion", () => {
   });
   it("preserves sentence audio retained by a locked goal snapshot", async () => {
     const f = fixture(); f.snapshots.push({ _id: "snapshot" as Id<"weeklyGoalThemeSnapshots">, _creationTime: 1, weeklyGoalId: "goal" as Id<"weeklyGoals">, originalThemeId: themeId, order: 0, name: f.original.name, description: f.original.description, contentType: "sentence", sentenceRounds: structuredClone(f.original.sentenceRounds), lockedAt: 1, createdAt: 1 });
-    await remove(f.ctx, { themeId }); expect(f.themes).toEqual([]); expect(f.storageDelete).not.toHaveBeenCalled(); expect(f.snapshots[0]).toMatchObject({ sentenceRounds: [{ ttsStorageId: "audio" }] });
+    await remove(f.ctx, { themeId }); expect(f.themes).toEqual([]); expect(f.storageDelete).not.toHaveBeenCalled(); expect(f.snapshots[0]).toMatchObject({ sentenceRounds: [{ versions: { es: { ttsStorageId: "audio" } } }] });
   });
 });

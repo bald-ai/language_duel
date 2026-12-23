@@ -13,7 +13,7 @@ vi.mock("convex/react", () => ({
   useMutation: (reference: Parameters<typeof getFunctionName>[0]) => mocks.mutations[getFunctionName(reference)],
 }));
 function view(changes: Partial<GoalWithUsers> = {}): GoalWithUsers {
-  return { goal: { _id: "goal" as Id<"weeklyGoals">, _creationTime: 1, createdAt: 1, creatorId: "creator" as Id<"users">,
+  return { goal: { creatorLanguage: "es",  _id: "goal" as Id<"weeklyGoals">, _creationTime: 1, createdAt: 1, creatorId: "creator" as Id<"users">,
     mode: "solo", themes: [1, 2].map(i => ({ themeId: `theme${i}` as Id<"themes">, themeName: `Theme ${i}`, creatorCompleted: false })),
     creatorLocked: false, status: "draft", miniBossStatus: "unavailable", bigBossStatus: "unavailable", endDate: Date.now() + 172800000 },
     mode: "solo", creator: { nickname: "Creator", _id: "creator" as Id<"users">, name: "Creator" }, partner: null, viewerRole: "creator",

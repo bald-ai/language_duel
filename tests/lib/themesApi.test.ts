@@ -42,6 +42,7 @@ describe("themes api response validation", () => {
     );
 
     const result = await generateTheme({
+      language: "es",
       themeName: "animals",
       wordType: "nouns",
       wordCount: 10,
@@ -60,6 +61,7 @@ describe("themes api response validation", () => {
     );
 
     const result = await generateTheme({
+      language: "es",
       themeName: "animals",
       wordType: "nouns",
       wordCount: 10,
@@ -78,6 +80,7 @@ describe("themes api response validation", () => {
     );
 
     const result = await generateField({
+      language: "es",
       fieldType: "wrong",
       themeName: "animals",
       wordType: "nouns",
@@ -101,6 +104,7 @@ describe("themes api response validation", () => {
     );
 
     const result = await regenerateForWord({
+      language: "es",
       themeName: "animals",
       wordType: "nouns",
       newWord: "dog",
@@ -123,6 +127,7 @@ describe("themes api response validation", () => {
     );
 
     const result = await addWord({
+      language: "es",
       themeName: "animals",
       wordType: "nouns",
       newWord: "cat",
@@ -148,6 +153,7 @@ describe("themes api response validation", () => {
     );
 
     const result = await addSentenceRound({
+      language: "es",
       themeName: "animals",
       englishPrompt: "The cat sleeps",
       existingEnglishPrompts: ["The dog runs"],
@@ -182,6 +188,7 @@ describe("themes api response validation", () => {
     );
 
     const result = await generateMoreWords({
+      language: "es",
       themeName: "animals",
       wordType: "nouns",
       count: 3,
@@ -207,6 +214,7 @@ describe("themes api response validation", () => {
     );
 
     await generateTheme({
+      language: "es",
       themeName: "animals",
       wordType: "nouns",
       wordCount: 7,
@@ -237,6 +245,7 @@ describe("themes api response validation", () => {
     );
 
     const result = await generateMoreWords({
+      language: "es",
       themeName: "animals",
       wordType: "nouns",
       count: 3,
@@ -255,6 +264,7 @@ describe("themes api response validation", () => {
     );
 
     const result = await generateMoreWords({
+      language: "es",
       themeName: "animals",
       wordType: "nouns",
       count: 2,
@@ -269,6 +279,7 @@ describe("themes api response validation", () => {
     fetchMock.mockRejectedValue(new Error("Failed to fetch"));
 
     const result = await generateMoreWords({
+      language: "es",
       themeName: "animals",
       wordType: "nouns",
       count: 2,
@@ -287,6 +298,7 @@ describe("themes api response validation", () => {
     );
 
     const result = await generateMoreWords({
+      language: "es",
       themeName: "animals",
       wordType: "nouns",
       count: 2,

@@ -7,7 +7,7 @@ const creator = "creator" as Id<"users">;
 const partner = "partner" as Id<"users">;
 const now = 2_000_000_000_000;
 function existingGoal(overrides: Partial<Doc<"weeklyGoals">> = {}): Doc<"weeklyGoals"> {
-  return { _id: "existing" as Id<"weeklyGoals">, _creationTime: 1, createdAt: now, mode: "shared", creatorId: creator, partnerId: partner, status: "draft", creatorLocked: false, partnerLocked: false, miniBossStatus: "unavailable", bigBossStatus: "unavailable", themes: [], ...overrides };
+  return { creatorLanguage: "es", partnerLanguage: "es",  _id: "existing" as Id<"weeklyGoals">, _creationTime: 1, createdAt: now, mode: "shared", creatorId: creator, partnerId: partner, status: "draft", creatorLocked: false, partnerLocked: false, miniBossStatus: "unavailable", bigBossStatus: "unavailable", themes: [], ...overrides };
 }
 function fixture() {
   const users = [{ _id: creator, clerkId: "clerk" }, { _id: partner, clerkId: "partner" }];
@@ -35,7 +35,7 @@ describe("shared goal creation", () => {
     f.goals.push(existingGoal({ status: "completed" }), existingGoal({ _id: "finished_boss" as Id<"weeklyGoals">, bigBossStatus: "defeated" }));
     await expect(f.run()).resolves.toBe("weeklyGoals_created");
     expect(f.insert.mock.calls).toEqual([
-      ["weeklyGoals", { creatorId: creator, partnerId: partner, mode: "shared", themes: [], creatorLocked: false, partnerLocked: false, miniBossStatus: "unavailable", bigBossStatus: "unavailable", status: "draft", createdAt: now }],
+      ["weeklyGoals", { creatorId: creator, partnerId: partner, creatorLanguage: "es", partnerLanguage: "es", mode: "shared", themes: [], creatorLocked: false, partnerLocked: false, miniBossStatus: "unavailable", bigBossStatus: "unavailable", status: "draft", createdAt: now }],
       ["notifications", { type: "weekly_goal_invitation", fromUserId: creator, toUserId: partner, payload: { goalId: "weeklyGoals_created", themeCount: 0, event: "invite" }, status: "pending", createdAt: now }],
     ]);
     expect(f.runAfter).toHaveBeenCalledOnce();
@@ -54,7 +54,7 @@ describe("shared goal creation", () => {
   it.each(["draft", "locked", "grace_period"] as const)("rejects an existing %s goal in either creator direction", async status => {
     for (const reversed of [false, true]) {
       const f = fixture();
-      f.goals.push(existingGoal({ status, creatorId: reversed ? partner : creator, partnerId: reversed ? creator : partner, endDate: now + 1000 }));
+      f.goals.push(existingGoal({ creatorLanguage: "es", partnerLanguage: "es",  status, creatorId: reversed ? partner : creator, partnerId: reversed ? creator : partner, endDate: now + 1000 }));
       await expect(f.run()).rejects.toThrow("already have a goal with this partner");
       expect(f.insert).not.toHaveBeenCalled();
       expect(f.runAfter).not.toHaveBeenCalled();

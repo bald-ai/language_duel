@@ -5,7 +5,7 @@ import { AddWordModal } from "@/app/themes/components/AddWordModal";
 describe("AddWordModal", () => {
   it("renders nothing when closed", () => {
     const { queryByTestId } = render(
-      <AddWordModal
+      <AddWordModal language="es"
         isOpen={false}
         newWordInput=""
         isAdding={false}
@@ -25,7 +25,7 @@ describe("AddWordModal", () => {
     const onClose = vi.fn();
 
     render(
-      <AddWordModal
+      <AddWordModal language="es"
         isOpen
         newWordInput="cat"
         isAdding={false}
@@ -50,7 +50,7 @@ describe("AddWordModal", () => {
 
   it("shows error + loading state and disables controls while adding", () => {
     render(
-      <AddWordModal
+      <AddWordModal language="es"
         isOpen
         newWordInput=""
         isAdding
@@ -70,7 +70,7 @@ describe("AddWordModal", () => {
     const onAdd = vi.fn();
 
     render(
-      <AddWordModal
+      <AddWordModal language="es"
         isOpen
         newWordInput="   "
         isAdding={false}

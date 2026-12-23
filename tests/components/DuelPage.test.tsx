@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import DuelPage from "@/app/duel/[duelId]/page";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
+import { sameLanguageDuel } from "@/tests/testUtils/languageFixtures";
 const state = vi.hoisted(() => ({
   params: { duelId: "duel" } as { duelId?: string | string[] },
   user: { id: "clerk" } as { id: string } | null,
@@ -53,7 +54,7 @@ function data(overrides: Partial<Doc<"duels">> = {}) {
     hintPoolUsed: [],
     sentenceHintPoolUsed: [],
     currentQuestionHintFired: false,
-    sessionItems: [
+    ...sameLanguageDuel({ sessionItems: [
       {
         kind: "word",
         word: "cat",
@@ -62,10 +63,9 @@ function data(overrides: Partial<Doc<"duels">> = {}) {
         themeId: "theme" as Id<"themes">,
         themeName: "Animals",
       },
-    ],
-    duelQuestions: [
+    ], duelQuestions: [
       { kind: "word", options: ["gato"], correctOption: "", difficulty: "easy", points: 1 },
-    ],
+    ] }),
     ...overrides,
   };
   return {

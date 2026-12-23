@@ -54,6 +54,7 @@ vi.mock("sonner", () => ({
 }));
 
 import { useSentenceThemeController } from "@/app/themes/hooks/useSentenceThemeController";
+import { themeSentence } from "@/tests/testUtils/languageFixtures";
 
 function resetMockFns() {
   mocks.addSentenceRound.mockReset();
@@ -123,7 +124,7 @@ describe("useSentenceThemeController TTS generation guard", () => {
   it("asks to save a reviewed sentence draft before generating its audio", async () => {
     mocks.generateSentenceTheme.mockResolvedValue({ success: true, data: sentenceRounds });
     const { result } = renderHook(() => useSentenceThemeController({ onAfterCancel: vi.fn(), onAfterSave: vi.fn() }));
-    await act(async () => result.current.generateAndReview({ themeName: "Animals", themePrompt: "", targetRoundCount: 5 }));
+    await act(async () => result.current.generateAndReview({ language: "es", themeName: "Animals", themePrompt: "", targetRoundCount: 5 }));
     act(() => result.current.reviewProps.onContinue());
     expect(result.current.selectedState?.kind).toBe("unsaved");
     await act(async () => result.current.handleGenerateSentenceTTS());
@@ -439,28 +440,28 @@ describe("useSentenceThemeController generate-more Pick & Prune review", () => {
 
     const themeWithBlankRound = makeSavedSentenceTheme({
       sentenceRounds: [
-        {
+        themeSentence({
           englishPrompt: "The cat sleeps",
           targetSentence: "El gato duerme",
           wordMeanings: ["the", "cat", "sleeps"],
           freeWordPositions: [1],
           distractors: ["come", "corre", "salta"],
           ttsStorageId: "storage_1" as Id<"_storage">,
-        },
-        {
+        }),
+        themeSentence({
           englishPrompt: "",
           targetSentence: "   ",
           wordMeanings: [],
           freeWordPositions: [],
           distractors: ["", "", ""],
-        },
-        {
+        }),
+        themeSentence({
           englishPrompt: "I read books",
           targetSentence: "  Leo libros  ",
           wordMeanings: ["I read", "books"],
           freeWordPositions: [],
           distractors: ["como", "tomo", "veo"],
-        },
+        }),
       ],
     });
 
@@ -534,13 +535,13 @@ describe("useSentenceThemeController free words", () => {
   it("toggles repeated Spanish words together", () => {
     const repeatedTheme = makeSavedSentenceTheme({
       sentenceRounds: [
-        {
+        themeSentence({
           englishPrompt: "that I want that",
           targetSentence: "que quiero que",
           wordMeanings: ["that", "I want", "that"],
           freeWordPositions: [],
           distractors: ["pero", "cuando", "porque"],
-        },
+        }),
       ],
     });
     const { result } = renderHook(() =>

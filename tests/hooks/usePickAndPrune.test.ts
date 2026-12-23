@@ -15,6 +15,7 @@ describe("usePickAndPrune", () => {
 
     act(() => {
       result.current.initialize({
+        language: "es",
         name: "ANIMALS",
         description: "Generated theme for: Animals",
         wordType: "nouns",
@@ -54,6 +55,7 @@ describe("usePickAndPrune", () => {
 
     act(() => {
       result.current.initialize({
+        language: "es",
         name: "ANIMALS",
         description: "Generated theme for: Animals",
         wordType: "nouns",
@@ -92,6 +94,7 @@ describe("usePickAndPrune", () => {
 
     act(() => {
       result.current.initialize({
+        language: "es",
         kind: "existing-theme",
         words,
       });

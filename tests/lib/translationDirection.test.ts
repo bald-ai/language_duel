@@ -9,7 +9,7 @@ describe("getDirectionalCopy", () => {
           word: "cat",
           answer: "gato",
         },
-        "forward"
+        "forward", "es"
       )
     ).toEqual({
       cueText: "cat",
@@ -26,7 +26,7 @@ describe("getDirectionalCopy", () => {
           word: "to speak",
           answer: "hablar (Irr)",
         },
-        "reverse"
+        "reverse", "es"
       )
     ).toEqual({
       cueText: "hablar",

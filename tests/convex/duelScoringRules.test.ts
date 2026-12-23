@@ -6,6 +6,7 @@ import {
   hasLivesLeft,
   isBossAttempt,
 } from "@/convex/rules/duelScoringRules";
+import { sameLanguageDuel } from "@/tests/testUtils/languageFixtures";
 
 function duelDoc(overrides: Partial<Doc<"duels">> = {}): Doc<"duels"> {
   return { duelDifficultyPreset: "easy",
@@ -14,7 +15,7 @@ function duelDoc(overrides: Partial<Doc<"duels">> = {}): Doc<"duels"> {
     challengerId: "user_1" as Id<"users">,
     opponentId: "user_2" as Id<"users">,
     themeIds: ["theme_1" as Id<"themes">],
-    sessionItems: [
+    ...sameLanguageDuel({ sessionItems: [
       {
         kind: "word",
         themeName: "Animals",
@@ -23,15 +24,14 @@ function duelDoc(overrides: Partial<Doc<"duels">> = {}): Doc<"duels"> {
         wrongAnswers: ["perro", "mesa", "casa"],
         themeId: "theme_1" as Id<"themes">,
       },
-    ],
-    duelQuestions: [
+    ], duelQuestions: [
       {
         kind: "word" as const, options: ["gato", "perro", "mesa", "casa"],
         correctOption: "gato",
         difficulty: "easy",
         points: 1,
       },
-    ],
+    ] }),
     sourceType: "normal",
     duelMode: "pvp",
     hintPoolUsed: [],
@@ -99,14 +99,14 @@ describe("duel scoring rules", () => {
     const correctRequester = duelDoc({
       hintRequestedBy: "challenger",
       hintAccepted: true,
-      eliminatedOptions: ["mesa"],
+      currentQuestionHintEffects: { es: { eliminatedOptions: ["mesa"] } },
       challengerLastAnswer: "gato",
       opponentScore: 1,
     });
     const wrongRequester = duelDoc({
       hintRequestedBy: "challenger",
       hintAccepted: true,
-      eliminatedOptions: ["mesa"],
+      currentQuestionHintEffects: { es: { eliminatedOptions: ["mesa"] } },
       challengerLastAnswer: "perro",
       opponentScore: 1,
     });
@@ -122,21 +122,21 @@ describe("duel scoring rules", () => {
 it.each([
   { hintAccepted: false },
   { hintRequestedBy: undefined },
-  { eliminatedOptions: undefined },
-  { eliminatedOptions: [] },
+  { currentQuestionHintEffects: { es: { eliminatedOptions: undefined } } },
+  { currentQuestionHintEffects: { es: { eliminatedOptions: [] } } },
 ] satisfies Partial<Doc<"duels">>[])("does not award a bonus without an accepted, applied hint (%#)", overrides => {
-  const duel = duelDoc({ hintAccepted: true, hintRequestedBy: "opponent", eliminatedOptions: ["mesa"], opponentLastAnswer: "gato", ...overrides });
+  const duel = duelDoc({ hintAccepted: true, hintRequestedBy: "opponent", currentQuestionHintEffects: { es: { eliminatedOptions: ["mesa"] } }, opponentLastAnswer: "gato", ...overrides });
   expect(getHintProviderBonusPatch(duel)).toEqual({});
 });
 
 it.each([0, 3])("awards the challenger provider from an opponent request at score %i", score => {
-  const duel = duelDoc({ hintAccepted: true, hintRequestedBy: "opponent", eliminatedOptions: ["mesa"], opponentLastAnswer: "gato", challengerScore: score });
+  const duel = duelDoc({ hintAccepted: true, hintRequestedBy: "opponent", currentQuestionHintEffects: { es: { eliminatedOptions: ["mesa"] } }, opponentLastAnswer: "gato", challengerScore: score });
   expect(getHintProviderBonusPatch(duel)).toEqual({ challengerScore: score + 0.5 });
 });
 
 it("awards a provider starting at zero and ignores sentence-round bonuses", () => {
-  const duel = duelDoc({ hintAccepted: true, hintRequestedBy: "challenger", eliminatedOptions: ["mesa"], challengerLastAnswer: "gato" });
+  const duel = duelDoc({ hintAccepted: true, hintRequestedBy: "challenger", currentQuestionHintEffects: { es: { eliminatedOptions: ["mesa"] } }, challengerLastAnswer: "gato" });
   expect(getHintProviderBonusPatch(duel)).toEqual({ opponentScore: 0.5 });
-  duel.duelQuestions = [{ kind: "sentence", englishPrompt: "I eat", targetSentence: "Yo como", tilePool: ["Yo", "como"], tileMeanings: [null, null] }];
+  Object.assign(duel, sameLanguageDuel({ duelQuestions: [{ kind: "sentence", englishPrompt: "I eat", targetSentence: "Yo como", tilePool: ["Yo", "como"], tileMeanings: [null, null] }] }));
   expect(getHintProviderBonusPatch(duel)).toEqual({});
 });

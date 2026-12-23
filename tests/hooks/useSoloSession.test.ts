@@ -35,6 +35,7 @@ async function initializeSession(
 ) {
   const hook = renderHook(() =>
     useSoloSession({
+      language: "es",
       items,
       initialConfidenceByItemIndex: { 0: masteryLevel },
     })

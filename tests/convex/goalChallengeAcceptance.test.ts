@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { acceptChallenge } from "@/convex/challenges";
 import { createAuthCtx, createIndexedQuery } from "./testUtils/inMemoryDb";
+import { SPANISH_PLAYERS, themeWord } from "@/tests/testUtils/languageFixtures";
 const now = 2_000_000_000_000;
 const creatorId = "creator" as Id<"users">,
   partnerId = "partner" as Id<"users">,
@@ -20,7 +21,7 @@ function fixture(
   bossType: "mini" | "big" = "mini",
   miniDefeated = false,
 ) {
-  const goal: Doc<"weeklyGoals"> = {
+  const goal: Doc<"weeklyGoals"> = { creatorLanguage: "es", partnerLanguage: "es", 
     _id: goalId,
     _creationTime: 1,
     createdAt: now,
@@ -39,7 +40,7 @@ function fixture(
       partnerCompleted: true,
     })),
   };
-  const challenge: Doc<"challenges"> = {
+  const challenge: Doc<"challenges"> = { languages: SPANISH_PLAYERS, 
     _id: "challenge" as Id<"challenges">,
     _creationTime: 1,
     challengerId: creatorId,
@@ -79,11 +80,11 @@ function fixture(
       contentType: "word",
       wordType: "nouns",
       words: [
-        {
+        themeWord({
           word: "cat",
           answer: "gato",
           wrongAnswers: ["perro", "pez", "ave", "oso", "vaca", "caballo"],
-        },
+        }),
       ],
       lockedAt: now - 1000,
       createdAt: now - 1000,
@@ -146,13 +147,17 @@ describe("goal-linked challenge acceptance", () => {
           livesTotal: lives,
           livesRemaining: lives,
           themeIds: [themeId],
-          sessionItems: [
-            expect.objectContaining({
-              kind: "word",
-              themeName: "Frozen Animals",
-              answer: "gato",
+          decks: {
+            es: expect.objectContaining({
+              sessionItems: [
+                expect.objectContaining({
+                  kind: "word",
+                  themeName: "Frozen Animals",
+                  answer: "gato",
+                }),
+              ],
             }),
-          ],
+          },
         }),
       );
       expect(f.challenge).toMatchObject({

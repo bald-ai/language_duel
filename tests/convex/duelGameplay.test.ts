@@ -17,6 +17,7 @@ import {
   findRowById,
   patchRow,
 } from "./testUtils/inMemoryDb";
+import { sameLanguageDuel } from "@/tests/testUtils/languageFixtures";
 
 type UserDoc = Pick<
   Doc<"users">,
@@ -31,7 +32,8 @@ type DuelDoc = Partial<Doc<"duels">> &
     | "challengerId"
     | "opponentId"
     | "themeIds"
-    | "sessionItems"
+    | "languages"
+    | "decks"
     | "sourceType"
     | "duelMode"
     | "status"
@@ -41,8 +43,7 @@ type DuelDoc = Partial<Doc<"duels">> &
     | "challengerScore"
     | "opponentScore"
     | "createdAt"
-    | "duelQuestions"
-    | "seed"
+        | "seed"
   >;
 
 type Row = UserDoc | DuelDoc;
@@ -96,7 +97,7 @@ function duelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
     challengerId: "user_1" as Id<"users">,
     opponentId: "user_2" as Id<"users">,
     themeIds: ["theme_1" as Id<"themes">],
-    sessionItems: [
+    ...sameLanguageDuel({ sessionItems: [
       {
         kind: "word" as const, word: "cat",
         answer: "gato",
@@ -104,19 +105,19 @@ function duelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
         themeId: "theme_1" as Id<"themes">,
         themeName: "Animals",
       },
-    ],
-    duelQuestions: [
+    ], duelQuestions: [
       {
         kind: "word" as const, options: ["perro", "mesa", "casa", "libro", NONE_OF_ABOVE],
         correctOption: "gato",
         difficulty: "hard",
         points: 2,
       },
-    ],
+    ] }),
     sourceType: "normal",
     duelMode: "pvp",
     status: "active",
     currentItemIndex: 0,
+    itemOrder: [0],
     challengerAnswered: false,
     opponentAnswered: false,
     challengerScore: 0,
@@ -139,14 +140,14 @@ describe("duel gameplay", () => {
     );
     db.duels.push(
       duelDoc({
-        duelQuestions: [
+        ...sameLanguageDuel({ duelQuestions: [
           {
             kind: "word" as const, options: ["perro", "mesa", "casa", "libro", NONE_OF_ABOVE],
             correctOption: NONE_OF_ABOVE,
             difficulty: "hard",
             points: 2,
           },
-        ],
+        ] }),
       })
     );
 
@@ -181,15 +182,15 @@ describe("duel gameplay", () => {
         opponentLastAnswer: "perro",
         hintRequestedBy: "challenger",
         hintAccepted: true,
-        eliminatedOptions: ["mesa"],
-        duelQuestions: [
+        currentQuestionHintEffects: { es: { eliminatedOptions: ["mesa"] } },
+        ...sameLanguageDuel({ duelQuestions: [
           {
             kind: "word" as const, options: ["gato", "perro", "mesa", "casa"],
             correctOption: "gato",
             difficulty: "easy",
             points: 1,
           },
-        ],
+        ] }),
       })
     );
 
@@ -224,14 +225,14 @@ describe("duel gameplay", () => {
         opponentAnswered: true,
         hintRequestedBy: "challenger",
         hintAccepted: true,
-        duelQuestions: [
+        ...sameLanguageDuel({ duelQuestions: [
           {
             kind: "word" as const, options: ["perro", "mesa", "casa", "libro", NONE_OF_ABOVE],
             correctOption: NONE_OF_ABOVE,
             difficulty: "hard",
             points: 2,
           },
-        ],
+        ] }),
       })
     );
 
@@ -265,14 +266,14 @@ describe("duel gameplay", () => {
         livesRemaining: 3,
         challengerPerfectRun: true,
         opponentPerfectRun: true,
-        duelQuestions: [
+        ...sameLanguageDuel({ duelQuestions: [
           {
             kind: "word" as const, options: ["gato", "perro", "mesa", "casa"],
             correctOption: "gato",
             difficulty: "easy",
             points: 1,
           },
-        ],
+        ] }),
       })
     );
 
@@ -365,7 +366,7 @@ describe("duel gameplay", () => {
     db.duels.push(
       duelDoc({
         currentItemIndex: 1,
-        sessionItems: [
+        ...sameLanguageDuel({ sessionItems: [
           {
             kind: "word" as const, word: "cat",
             answer: "gato",
@@ -380,8 +381,7 @@ describe("duel gameplay", () => {
             themeId: "theme_1" as Id<"themes">,
             themeName: "Animals",
           },
-        ],
-        duelQuestions: [
+        ], duelQuestions: [
           {
             kind: "word" as const, options: ["gato", "perro", "mesa", "casa"],
             correctOption: "gato",
@@ -394,7 +394,7 @@ describe("duel gameplay", () => {
             difficulty: "medium",
             points: 1.5,
           },
-        ],
+        ] }),
       })
     );
 
@@ -579,7 +579,7 @@ describe("self-duel gameplay", () => {
     db.users.push(userDoc());
     db.duels.push(
       selfDuelDoc({
-        sessionItems: [
+        ...sameLanguageDuel({ sessionItems: [
           {
             kind: "word" as const, word: "cat",
             answer: "gato",
@@ -587,15 +587,14 @@ describe("self-duel gameplay", () => {
             themeId: "theme_1" as Id<"themes">,
             themeName: "Animals",
           },
-        ],
-        duelQuestions: [
+        ], duelQuestions: [
           {
             kind: "word" as const, options: ["gato", "perro", "mesa", "casa"],
             correctOption: "gato",
             difficulty: "easy",
             points: 1,
           },
-        ],
+        ] }),
       })
     );
 
@@ -767,8 +766,7 @@ describe("two-player countdown handshake", () => {
 describe("sentence answer mutation", () => {
   const submit = (answerSentenceRound as unknown as { _handler: (ctx: unknown, args: { duelId: Id<"duels">; questionIndex: number; timedOut: boolean }) => Promise<unknown> })._handler;
   function setup() {
-    const duel = duelDoc({ sessionItems: [{ kind: "sentence", englishPrompt: "I want coffee", targetSentence: "Quiero cafe", wordMeanings: ["I want", "coffee"], freeWordPositions: [], distractors: ["leche", "agua", "pan"], themeId: "theme_1" as Id<"themes">, themeName: "Cafe" }],
-      duelQuestions: [{ kind: "sentence", englishPrompt: "I want coffee", targetSentence: "Quiero cafe", tilePool: ["Quiero", "cafe", "leche"], tileMeanings: ["I want", "coffee", "milk"] }],
+    const duel = duelDoc({ ...sameLanguageDuel({ sessionItems: [{ kind: "sentence", englishPrompt: "I want coffee", targetSentence: "Quiero cafe", wordMeanings: ["I want", "coffee"], freeWordPositions: [], distractors: ["leche", "agua", "pan"], themeId: "theme_1" as Id<"themes">, themeName: "Cafe" }], duelQuestions: [{ kind: "sentence", englishPrompt: "I want coffee", targetSentence: "Quiero cafe", tilePool: ["Quiero", "cafe", "leche"], tileMeanings: ["I want", "coffee", "milk"] }] }),
       sentenceProgress: [{ questionIndex: 0, role: "challenger", placedTileIndices: [0, 1], mistakes: 0, completed: true, finalized: false, failedConfirms: 0 }],
     });
     const db = new InMemoryDb(); db.duels.push(duel); db.users.push(userDoc(), userDoc({ _id: "user_2" as Id<"users">, clerkId: "clerk_2" }));
@@ -789,7 +787,7 @@ describe("sentence answer mutation", () => {
     expect(f.duel.sentenceProgress?.find(progress => progress.role === "opponent")).toMatchObject({ finalized: true, completed: false });
   });
   it("rejects a word question before recording sentence progress", async () => {
-    const f = setup(); f.duel.duelQuestions = duelDoc().duelQuestions;
+    const f = setup(); f.duel.decks = duelDoc().decks;
     await expect(f.run()).rejects.toThrow("Use answerDuel instead"); expect(f.patch).not.toHaveBeenCalled();
   });
   it("rejects stale question submissions before applying points", async () => {

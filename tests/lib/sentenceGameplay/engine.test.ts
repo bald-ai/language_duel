@@ -10,6 +10,7 @@ import {
 describe("buildSentenceQuestionSnapshot", () => {
   it("produces a tile pool containing every correct word and every distractor", () => {
     const snapshot = buildSentenceQuestionSnapshot({
+      language: "es",
       englishPrompt: "I want coffee",
       targetSentence: "Quiero cafe.",
       distractors: ["Tengo", "agua", "pan"],
@@ -26,12 +27,14 @@ describe("buildSentenceQuestionSnapshot", () => {
 
   it("is deterministic for the same sentence + questionIndex seed", () => {
     const a = buildSentenceQuestionSnapshot({
+      language: "es",
       englishPrompt: "x",
       targetSentence: "uno dos tres",
       distractors: ["a", "b", "c"],
       questionIndex: 3,
     });
     const b = buildSentenceQuestionSnapshot({
+      language: "es",
       englishPrompt: "x",
       targetSentence: "uno dos tres",
       distractors: ["a", "b", "c"],
@@ -42,6 +45,7 @@ describe("buildSentenceQuestionSnapshot", () => {
 
   it("attaches free-word meanings to the matching shuffled correct tiles only", () => {
     const snapshot = buildSentenceQuestionSnapshot({
+      language: "es",
       englishPrompt: "I want coffee",
       targetSentence: "Quiero cafe.",
       wordMeanings: ["I want", "coffee"],
@@ -61,6 +65,7 @@ describe("buildSentenceQuestionSnapshot", () => {
 
   it("does not expose placeholder free-word meanings as tile hints", () => {
     const snapshot = buildSentenceQuestionSnapshot({
+      language: "es",
       englishPrompt: "I want coffee",
       targetSentence: "Quiero cafe.",
       wordMeanings: ["I want", SENTENCE_WORD_MEANING_PLACEHOLDER],
@@ -98,7 +103,7 @@ describe("buildSentenceQuestionSnapshot distractorCount (sentence difficulty)", 
     ["medium", SENTENCE_DISTRACTOR_COUNT_BY_LEVEL.medium],
     ["hard", SENTENCE_DISTRACTOR_COUNT_BY_LEVEL.hard],
   ] as const)("shows %s → %i decoy(s): tokens + N tiles", (_level, distractorCount) => {
-    const snapshot = buildSentenceQuestionSnapshot({ ...baseArgs, distractorCount });
+    const snapshot = buildSentenceQuestionSnapshot({ language: "es", ...baseArgs, distractorCount });
     expect(snapshot.tilePool).toHaveLength(correctTokenCount + distractorCount);
     expect(countDistractors(snapshot.tilePool)).toBe(distractorCount);
     // Every shown decoy comes from the stored set — no correct token leaks in.
@@ -107,18 +112,18 @@ describe("buildSentenceQuestionSnapshot distractorCount (sentence difficulty)", 
   });
 
   it("always keeps every correct token regardless of how few decoys show", () => {
-    const snapshot = buildSentenceQuestionSnapshot({ ...baseArgs, distractorCount: 1 });
+    const snapshot = buildSentenceQuestionSnapshot({ language: "es", ...baseArgs, distractorCount: 1 });
     expect(snapshot.tilePool).toEqual(expect.arrayContaining(["Quiero", "cafe."]));
   });
 
   it("clamps distractorCount above the stored count to what exists", () => {
-    const snapshot = buildSentenceQuestionSnapshot({ ...baseArgs, distractorCount: 99 });
+    const snapshot = buildSentenceQuestionSnapshot({ language: "es", ...baseArgs, distractorCount: 99 });
     expect(snapshot.tilePool).toHaveLength(correctTokenCount + baseArgs.distractors.length);
   });
 
   it("is deterministic for the same seed + distractorCount", () => {
-    const a = buildSentenceQuestionSnapshot({ ...baseArgs, distractorCount: 2 });
-    const b = buildSentenceQuestionSnapshot({ ...baseArgs, distractorCount: 2 });
+    const a = buildSentenceQuestionSnapshot({ language: "es", ...baseArgs, distractorCount: 2 });
+    const b = buildSentenceQuestionSnapshot({ language: "es", ...baseArgs, distractorCount: 2 });
     expect(b.tilePool).toEqual(a.tilePool);
   });
 });

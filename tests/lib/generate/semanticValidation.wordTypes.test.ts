@@ -20,17 +20,17 @@ describe("generate semantic word-type validation", () => {
         answer: "perro",
         wrongAnswers: ["gato", ...nounEntry.wrongAnswers.slice(1)],
       },
-    ], "nouns");
+    ], "nouns", "es");
 
     expect(issues.join("\n")).toContain("must include a definite article");
   });
 
   it("requires verb answers to be infinitives and keeps markers out of wrong answers", () => {
-    expect(validateGeneratedAnswer("go", "va", [], "verbs").join("\n")).toContain(
+    expect(validateGeneratedAnswer("go", "va", [], "verbs", "es").join("\n")).toContain(
       "must be a Spanish infinitive"
     );
     expect(
-      validateGeneratedWrongAnswer("go", "ir(Irr)", ["correr", "hablar"], 0, "ser(Irr)", "verbs").join("\n")
+      validateGeneratedWrongAnswer("go", "ir(Irr)", ["correr", "hablar"], 0, "ser(Irr)", "verbs", "es").join("\n")
     ).toContain('must not include the "(Irr)" or "*" marker');
   });
 
@@ -39,12 +39,12 @@ describe("generate semantic word-type validation", () => {
       ...nounEntry,
       answer: "la roja",
       wrongAnswers: ["rápido", "lento", "feliz", "triste", "alto", "bajo"],
-    }, "adjectives").join("\n")).toContain("must not include an article");
+    }, "adjectives", "es").join("\n")).toContain("must not include an article");
 
     expect(validateGeneratedWordEntry({
       ...nounEntry,
       answer: "rápidamente(Irr)",
       wrongAnswers: ["bien", "mal", "siempre", "aquí", "muy", "lentamente"],
-    }, "adverbs").join("\n")).toContain('must not include the "(Irr)" or "*" marker');
+    }, "adverbs", "es").join("\n")).toContain('must not include the "(Irr)" or "*" marker');
   });
 });

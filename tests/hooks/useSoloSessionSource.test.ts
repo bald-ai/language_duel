@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSoloSessionSource } from "@/app/solo/hooks/useSoloSessionSource";
 import type { SessionItem, SessionThemeInput } from "@/lib/sessionItems";
 import type { Id } from "@/convex/_generated/dataModel";
+import { themeSentence, themeWord } from "@/tests/testUtils/languageFixtures";
 
 // Per-test search params. The hook only ever calls `.get(key)`.
 let searchParams: Record<string, string | null> = {};
@@ -35,13 +36,13 @@ const sentenceTheme: SessionThemeInput = {
   name: "Basics",
   contentType: "sentence",
   sentenceRounds: [
-    {
+    themeSentence({
       englishPrompt: "I eat",
       targetSentence: "Yo como",
       wordMeanings: ["I", "eat"],
       freeWordPositions: [],
       distractors: ["bebo", "leo", "duermo"],
-    },
+    }),
   ],
 };
 
@@ -136,7 +137,7 @@ const wordTheme: SessionThemeInput = {
   _id: "theme_2" as Id<"themes">,
   name: "Greetings",
   contentType: "word",
-  words: [{ word: "hello", answer: "hola", wrongAnswers: ["adios"] }],
+  words: [themeWord({ word: "hello", answer: "hola", wrongAnswers: ["adios"] })],
 };
 
 function sourceWith(data: Record<string, unknown>) {

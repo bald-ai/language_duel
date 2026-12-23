@@ -308,7 +308,7 @@ it("deletes orphaned word and sentence audio while preserving remaining snapshot
   const db = new InMemoryDb();
   db.tables.users.push({ _id: "user_1" });
   db.tables.themes.push({ _id: "owned", ownerId: "user_1", contentType: "word", words: [
-    { ttsStorageId: "live_only" }, { ttsStorageId: "kept_audio" },
+    { versions: { es: { ttsStorageId: "live_only" } } }, { versions: { es: { ttsStorageId: "kept_audio" } } },
   ] });
   db.tables.weeklyGoals.push(
     { _id: "remove", mode: "solo", creatorId: "user_1", status: "completed" },
@@ -316,11 +316,11 @@ it("deletes orphaned word and sentence audio while preserving remaining snapshot
   );
   db.tables.weeklyGoalThemeSnapshots.push(
     { _id: "word_snapshot", weeklyGoalId: "remove", originalThemeId: "owned", order: 0,
-      contentType: "word", words: [{ ttsStorageId: "old_word_audio" }, { ttsStorageId: "kept_audio" }] },
+      contentType: "word", words: [{ versions: { es: { ttsStorageId: "old_word_audio" } } }, { versions: { es: { ttsStorageId: "kept_audio" } } }] },
     { _id: "sentence_snapshot", weeklyGoalId: "remove", originalThemeId: "sentences", order: 1,
-      contentType: "sentence", sentenceRounds: [{ ttsStorageId: "old_sentence_audio" }] },
+      contentType: "sentence", sentenceRounds: [{ versions: { es: { ttsStorageId: "old_sentence_audio" } } }] },
     { _id: "keep_snapshot", weeklyGoalId: "keep", originalThemeId: "owned", order: 0,
-      contentType: "word", words: [{ ttsStorageId: "kept_audio" }] },
+      contentType: "word", words: [{ versions: { es: { ttsStorageId: "kept_audio" } } }] },
   );
   const deleteStorage = vi.fn();
   const handler = deleteUserFully as unknown as { _handler: (ctx: unknown, args: { userId: string }) => Promise<unknown> };

@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { forRole } from "@/lib/duelRole";
+import { sameLanguageDuel } from "@/tests/testUtils/languageFixtures";
 
 function duelDoc(overrides: Partial<Doc<"duels">> = {}): Doc<"duels"> {
-  return { duelDifficultyPreset: "easy", duelQuestions: [],
+  return { duelDifficultyPreset: "easy",
     _id: "duel_1" as Id<"duels">,
     _creationTime: 1,
     challengerId: "user_1" as Id<"users">,
     opponentId: "user_2" as Id<"users">,
     themeIds: ["theme_1" as Id<"themes">],
-    sessionItems: [],
+    ...sameLanguageDuel({ sessionItems: [], duelQuestions: [] }),
     sourceType: "normal",
     duelMode: "pvp",
     status: "active",

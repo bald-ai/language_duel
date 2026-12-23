@@ -4,11 +4,12 @@ import type { QueryCtx } from "@/convex/_generated/server";
 import { loadLaunchPreviewForUser, loadRepetitionBoardForUser } from "@/convex/weeklyGoalRepetitions/board";
 import { createIndexedQuery } from "./testUtils/inMemoryDb";
 import { DAY_MS } from "@/lib/spacedRepetition";
+import { themeWord } from "@/tests/testUtils/languageFixtures";
 const userId = "user" as Id<"users">;
 const partnerId = "partner" as Id<"users">;
 const now = 100 * DAY_MS;
 function goal(id: string, changes: Partial<Doc<"weeklyGoals">> = {}): Doc<"weeklyGoals"> {
-  return { _id: id as Id<"weeklyGoals">, _creationTime: 1, createdAt: 1, creatorId: userId, mode: "solo", status: "completed", completedAt: now - 4 * DAY_MS,
+  return { creatorLanguage: "es",  _id: id as Id<"weeklyGoals">, _creationTime: 1, createdAt: 1, creatorId: userId, mode: "solo", status: "completed", completedAt: now - 4 * DAY_MS,
     creatorLocked: true, miniBossStatus: "defeated", bigBossStatus: "defeated", themes: [{ themeId: "theme" as Id<"themes">, themeName: "Words", creatorCompleted: true }], ...changes };
 }
 function repetition(g: Doc<"weeklyGoals">, changes: Partial<Doc<"weeklyGoalRepetitions">> = {}): Doc<"weeklyGoalRepetitions"> {
@@ -17,7 +18,7 @@ function repetition(g: Doc<"weeklyGoals">, changes: Partial<Doc<"weeklyGoalRepet
 function snapshot(g: Doc<"weeklyGoals">): Doc<"weeklyGoalThemeSnapshots"> {
   return { wordType: "nouns", _id: `snapshot-${g._id}` as Id<"weeklyGoalThemeSnapshots">, _creationTime: 1, weeklyGoalId: g._id,
     originalThemeId: "theme" as Id<"themes">, name: "Saved words", description: "", order: 0, lockedAt: 1, createdAt: 1, contentType: "word",
-    words: [{ word: "cat", answer: "gato", wrongAnswers: ["perro"] }] };
+    words: [themeWord({ word: "cat", answer: "gato", wrongAnswers: ["perro"] })] };
 }
 function database(goals: Doc<"weeklyGoals">[], records = goals.map(g => repetition(g)), snapshots = goals.map(snapshot), hasPartner = true) {
   const users = hasPartner ? [{ nickname: "Partner", _id: partnerId, name: "Partner" }] : [];
@@ -38,7 +39,7 @@ describe("repetition board loading", () => {
     const goals = [goal("ready-late"), goal("ready-early", { completedAt: now - 5 * DAY_MS }),
       goal("future-late", { completedAt: now }), goal("future-early", { completedAt: now - DAY_MS }),
       goal("done-old"), goal("done-new"), goal("missing-record"),
-      goal("outsider", { creatorId: partnerId })];
+      goal("outsider", { creatorLanguage: "es",  creatorId: partnerId })];
     const records = goals.filter(g => g._id !== "missing-record").map(g => repetition(g, String(g._id).startsWith("done") ? {
       updatedAt: g._id === "done-new" ? 20 : 10,
       completedSteps: Array.from({ length: 6 }, (_, i) => ({ completedAt: i + 1, completedVia: "duel" as const })),
@@ -52,7 +53,7 @@ describe("repetition board loading", () => {
     expect(db.query.mock.calls.filter(([table]) => table === "weeklyGoalThemeSnapshots")).toHaveLength(2);
   });
   it("includes partner goals and surfaces missing snapshots without loading live content", async () => {
-    const current = goal("shared", { mode: "shared", creatorId: partnerId, partnerId: userId, partnerLocked: true });
+    const current = goal("shared", { creatorLanguage: "es", partnerLanguage: "es",  mode: "shared", creatorId: partnerId, partnerId: userId, partnerLocked: true });
     const db = database([current], [repetition(current)], []);
     const board = await loadRepetitionBoardForUser(db.ctx, userId);
     expect(board.ready[0]).toMatchObject({ canStart: false, contentAvailable: false, duelAvailable: true, partner: { nickname: "Partner", _id: partnerId, name: "Partner" } });
@@ -63,7 +64,7 @@ describe("repetition board loading", () => {
 
 describe("repetition launch previews", () => {
   it.each(["missing", "not-completed", "outsider", "no-record"])("rejects %s previews", async scenario => {
-    const current = goal("goal", scenario === "not-completed" ? { status: "draft" } : scenario === "no-date" ? { completedAt: undefined } : scenario === "outsider" ? { creatorId: partnerId } : {});
+    const current = goal("goal", scenario === "not-completed" ? { status: "draft" } : scenario === "no-date" ? { completedAt: undefined } : scenario === "outsider" ? { creatorLanguage: "es",  creatorId: partnerId } : {});
     const db = database(scenario === "missing" ? [] : [current], scenario === "no-record" ? [] : [repetition(current)]);
     expect(await loadLaunchPreviewForUser(db.ctx, userId, current._id)).toBeNull();
     expect(db.query.mock.calls.some(([table]) => table === "weeklyGoalThemeSnapshots")).toBe(false);

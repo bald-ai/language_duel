@@ -6,6 +6,7 @@ import DuelSession from "@/app/duel/[duelId]/DuelSession";
 import { QUESTION_TIMER_SECONDS, TRANSITION_COUNTDOWN_SECONDS } from "@/lib/duelConstants";
 import { SABOTAGE_DURATION_MS } from "@/lib/sabotage/constants";
 import { SENTENCE_TIMER_SECONDS } from "@/lib/themes/sentenceConstants";
+import { sameLanguageDuel } from "@/tests/testUtils/languageFixtures";
 
 const routerMocks = vi.hoisted(() => ({
   push: vi.fn(),
@@ -159,7 +160,7 @@ function createDuel(overrides: Partial<Doc<"duels">> = {}): Doc<"duels"> {
     challengerId: "user_1" as Id<"users">,
     opponentId: "user_2" as Id<"users">,
     themeIds: ["theme_1" as Id<"themes">],
-    sessionItems: [
+    ...sameLanguageDuel({ sessionItems: [
       {
         kind: "word" as const, word: "cat",
         answer: "gato",
@@ -174,8 +175,7 @@ function createDuel(overrides: Partial<Doc<"duels">> = {}): Doc<"duels"> {
         themeId: "theme_1" as Id<"themes">,
         themeName: "Animals",
       },
-    ],
-    duelQuestions: [
+    ], duelQuestions: [
       {
         kind: "word" as const, options: ["gato", "perro", "mesa", "casa"],
         correctOption: "gato",
@@ -188,7 +188,7 @@ function createDuel(overrides: Partial<Doc<"duels">> = {}): Doc<"duels"> {
         difficulty: "medium",
         points: 1.5,
       },
-    ],
+    ] }),
     itemOrder: [0, 1],
     sourceType: "normal",
     duelMode: "pvp",
@@ -299,20 +299,20 @@ describe("DuelSession", () => {
   });
 
   it.each([false, true])("only discloses the live answer when the reveal flag is %s", revealed => {
-    render(<DuelSession duel={createDuel({ duelQuestions: [wordQuestion({ answerRevealedToViewer: revealed }), wordQuestion()] })} challenger={challenger} opponent={opponent} viewerRole="challenger" />);
+    render(<DuelSession duel={createDuel({ ...sameLanguageDuel({ duelQuestions: [wordQuestion({ answerRevealedToViewer: revealed }), wordQuestion()] }) })} challenger={challenger} opponent={opponent} viewerRole="challenger" />);
     expect(getDuelViewProps().answers.correctAnswer).toBe(revealed ? "gato" : null);
     expect(getDuelViewProps().answers.hasNoneOption).toBe(revealed ? false : null);
     expect(getDuelViewProps().round.word).toBe("cat");
   });
 
   it("uses the word answer when the published option is None of the above", () => {
-    render(<DuelSession duel={createDuel({ duelQuestions: [wordQuestion({ answerRevealedToViewer: true, correctOption: "None of the above" }), wordQuestion()] })} challenger={challenger} opponent={opponent} viewerRole="challenger" />);
+    render(<DuelSession duel={createDuel({ ...sameLanguageDuel({ duelQuestions: [wordQuestion({ answerRevealedToViewer: true, correctOption: "None of the above" }), wordQuestion()] }) })} challenger={challenger} opponent={opponent} viewerRole="challenger" />);
     expect(getDuelViewProps().answers.correctAnswer).toBe("gato");
     expect(getDuelViewProps().answers.hasNoneOption).toBe(true);
   });
 
   it("maps the displayed round through item order with its theme and stored audio", () => {
-    const duel = createDuel({ itemOrder: [1, 0], sessionItems: [wordItem(), wordItem({ word: "dog", answer: "perro", themeId: "theme_2" as Id<"themes">, themeName: "Pets", ttsStorageId: "audio_dog" as Id<"_storage"> })] });
+    const duel = createDuel({ itemOrder: [1, 0], ...sameLanguageDuel({ sessionItems: [wordItem(), wordItem({ word: "dog", answer: "perro", themeId: "theme_2" as Id<"themes">, themeName: "Pets", ttsStorageId: "audio_dog" as Id<"_storage"> })] }) });
     render(<DuelSession duel={duel} challenger={challenger} opponent={opponent} viewerRole="challenger" />);
     expect(getDuelViewProps().round).toMatchObject({ index: 0, word: "dog", sourceThemeName: "Pets" });
     act(() => getDuelViewProps().actions.onPlayAudio());
@@ -364,7 +364,7 @@ describe("DuelSession", () => {
           challengerAnswered: false,
           opponentAnswered: false,
           opponentLastAnswer: "perro",
-          duelQuestions: [
+          ...sameLanguageDuel({ duelQuestions: [
             {
               kind: "word" as const,
               options: ["gato", "perro", "mesa", "casa"],
@@ -380,7 +380,7 @@ describe("DuelSession", () => {
               points: 1.5,
               answerRevealedToViewer: false,
             },
-          ] as unknown as Doc<"duels">["duelQuestions"],
+          ] as unknown as Doc<"duels">["duelQuestions"] }),
           questionStartTime: Date.now() + 1_000,
         })}
         challenger={challenger}
@@ -408,11 +408,10 @@ describe("DuelSession", () => {
     const { rerender } = render(
       <DuelSession
         duel={createDuel({
-          sessionItems: [wordItem(), sentenceItem()],
-          duelQuestions: [
+          ...sameLanguageDuel({ sessionItems: [wordItem(), sentenceItem()], duelQuestions: [
             wordQuestion(),
             sentenceQuestion({ answerRevealedToViewer: false }),
-          ] as unknown as Doc<"duels">["duelQuestions"],
+          ] as unknown as Doc<"duels">["duelQuestions"] }),
           itemOrder: [0, 1],
         })}
         challenger={challenger}
@@ -426,11 +425,10 @@ describe("DuelSession", () => {
     rerender(
       <DuelSession
         duel={createDuel({
-          sessionItems: [wordItem(), sentenceItem()],
-          duelQuestions: [
+          ...sameLanguageDuel({ sessionItems: [wordItem(), sentenceItem()], duelQuestions: [
             wordQuestion({ answerRevealedToViewer: true }),
             sentenceQuestion({ answerRevealedToViewer: false }),
-          ] as unknown as Doc<"duels">["duelQuestions"],
+          ] as unknown as Doc<"duels">["duelQuestions"] }),
           itemOrder: [0, 1],
           currentItemIndex: 1,
           challengerAnswered: false,
@@ -454,7 +452,7 @@ describe("DuelSession", () => {
     vi.useFakeTimers();
     vi.setSystemTime(100_000);
     const sharedRound = {
-      sessionItems: [wordItem(), sentenceItem()],
+      ...sameLanguageDuel({ sessionItems: [wordItem(), sentenceItem()] }),
       itemOrder: [0, 1],
       questionStartTime: 100_000,
     } as Partial<Doc<"duels">>;
@@ -463,10 +461,10 @@ describe("DuelSession", () => {
       <DuelSession
         duel={createDuel({
           ...sharedRound,
-          duelQuestions: [
+          ...sameLanguageDuel({ duelQuestions: [
             wordQuestion(),
             sentenceQuestion({ answerRevealedToViewer: false }),
-          ] as unknown as Doc<"duels">["duelQuestions"],
+          ] as unknown as Doc<"duels">["duelQuestions"] }),
         })}
         challenger={challenger}
         opponent={opponent}
@@ -478,10 +476,10 @@ describe("DuelSession", () => {
       <DuelSession
         duel={createDuel({
           ...sharedRound,
-          duelQuestions: [
+          ...sameLanguageDuel({ duelQuestions: [
             wordQuestion({ answerRevealedToViewer: true }),
             sentenceQuestion({ answerRevealedToViewer: false }),
-          ] as unknown as Doc<"duels">["duelQuestions"],
+          ] as unknown as Doc<"duels">["duelQuestions"] }),
           currentItemIndex: 1,
           challengerAnswered: false,
           opponentAnswered: false,
@@ -508,11 +506,10 @@ describe("DuelSession", () => {
     const { rerender } = render(
       <DuelSession
         duel={createDuel({
-          sessionItems: [sentenceItem(), wordItem({ word: "dog", answer: "perro" })],
-          duelQuestions: [
+          ...sameLanguageDuel({ sessionItems: [sentenceItem(), wordItem({ word: "dog", answer: "perro" })], duelQuestions: [
             sentenceQuestion({ answerRevealedToViewer: false }),
             wordQuestion({ correctOption: "perro" }),
-          ] as unknown as Doc<"duels">["duelQuestions"],
+          ] as unknown as Doc<"duels">["duelQuestions"] }),
           itemOrder: [0, 1],
         })}
         challenger={challenger}
@@ -524,11 +521,10 @@ describe("DuelSession", () => {
     rerender(
       <DuelSession
         duel={createDuel({
-          sessionItems: [sentenceItem(), wordItem({ word: "dog", answer: "perro" })],
-          duelQuestions: [
+          ...sameLanguageDuel({ sessionItems: [sentenceItem(), wordItem({ word: "dog", answer: "perro" })], duelQuestions: [
             sentenceQuestion({ answerRevealedToViewer: true }),
             wordQuestion({ correctOption: "perro", answerRevealedToViewer: false }),
-          ] as unknown as Doc<"duels">["duelQuestions"],
+          ] as unknown as Doc<"duels">["duelQuestions"] }),
           itemOrder: [0, 1],
           currentItemIndex: 1,
           challengerAnswered: false,
@@ -553,11 +549,10 @@ describe("DuelSession", () => {
     const { rerender } = render(
       <DuelSession
         duel={createDuel({
-          sessionItems: [
+          ...sameLanguageDuel({ sessionItems: [
             sentenceItem(),
             sentenceItem({ englishPrompt: "You drink water", targetSentence: "Tú bebes agua" }),
-          ],
-          duelQuestions: [
+          ], duelQuestions: [
             sentenceQuestion({ answerRevealedToViewer: false }),
             sentenceQuestion({
               englishPrompt: "You drink water",
@@ -565,7 +560,7 @@ describe("DuelSession", () => {
               tilePool: ["Tú", "bebes", "agua"],
               answerRevealedToViewer: false,
             }),
-          ] as unknown as Doc<"duels">["duelQuestions"],
+          ] as unknown as Doc<"duels">["duelQuestions"] }),
           itemOrder: [0, 1],
         })}
         challenger={challenger}
@@ -577,11 +572,10 @@ describe("DuelSession", () => {
     rerender(
       <DuelSession
         duel={createDuel({
-          sessionItems: [
+          ...sameLanguageDuel({ sessionItems: [
             sentenceItem(),
             sentenceItem({ englishPrompt: "You drink water", targetSentence: "Tú bebes agua" }),
-          ],
-          duelQuestions: [
+          ], duelQuestions: [
             sentenceQuestion({ answerRevealedToViewer: true }),
             sentenceQuestion({
               englishPrompt: "You drink water",
@@ -589,7 +583,7 @@ describe("DuelSession", () => {
               tilePool: ["Tú", "bebes", "agua"],
               answerRevealedToViewer: false,
             }),
-          ] as unknown as Doc<"duels">["duelQuestions"],
+          ] as unknown as Doc<"duels">["duelQuestions"] }),
           itemOrder: [0, 1],
           currentItemIndex: 1,
           challengerAnswered: false,
@@ -613,12 +607,11 @@ describe("DuelSession", () => {
     render(
       <DuelSession
         duel={createDuel({
-          sessionItems: [
+          ...sameLanguageDuel({ sessionItems: [
             sentenceItem({ ttsStorageId: "sentence_audio_1" as Id<"_storage"> }),
-          ],
-          duelQuestions: [
+          ], duelQuestions: [
             sentenceQuestion({ answerRevealedToViewer: true }),
-          ] as unknown as Doc<"duels">["duelQuestions"],
+          ] as unknown as Doc<"duels">["duelQuestions"] }),
           itemOrder: [0],
           challengerAnswered: true,
         })}
@@ -645,10 +638,9 @@ describe("DuelSession", () => {
     const { rerender } = render(
       <DuelSession
         duel={createDuel({
-          sessionItems: [sentenceItem()],
-          duelQuestions: [
+          ...sameLanguageDuel({ sessionItems: [sentenceItem()], duelQuestions: [
             sentenceQuestion({ answerRevealedToViewer: false }),
-          ] as unknown as Doc<"duels">["duelQuestions"],
+          ] as unknown as Doc<"duels">["duelQuestions"] }),
           itemOrder: [0],
         })}
         challenger={challenger}
@@ -661,10 +653,9 @@ describe("DuelSession", () => {
       <DuelSession
         duel={createDuel({
           status: "completed",
-          sessionItems: [sentenceItem()],
-          duelQuestions: [
+          ...sameLanguageDuel({ sessionItems: [sentenceItem()], duelQuestions: [
             sentenceQuestion({ answerRevealedToViewer: true }),
-          ] as unknown as Doc<"duels">["duelQuestions"],
+          ] as unknown as Doc<"duels">["duelQuestions"] }),
           itemOrder: [0],
           currentItemIndex: 0,
           challengerAnswered: false,
@@ -689,7 +680,7 @@ describe("DuelSession", () => {
     render(
       <DuelSession
         duel={createDuel({
-          sessionItems: [
+          ...sameLanguageDuel({ sessionItems: [
             {
               kind: "word" as const, word: "cat",
               answer: "",
@@ -697,8 +688,7 @@ describe("DuelSession", () => {
               themeId: "theme_1" as Id<"themes">,
               themeName: "Animals",
             },
-          ],
-          duelQuestions: [
+          ], duelQuestions: [
             {
               kind: "word" as const,
               options: ["gato", "perro", "mesa", "casa"],
@@ -706,7 +696,7 @@ describe("DuelSession", () => {
               points: 1,
               answerRevealedToViewer: false,
             },
-          ] as unknown as Doc<"duels">["duelQuestions"],
+          ] as unknown as Doc<"duels">["duelQuestions"] }),
           itemOrder: [0],
         })}
         challenger={challenger}
@@ -725,8 +715,7 @@ describe("DuelSession", () => {
       <DuelSession
         duel={createDuel({
           duelMode: "tbt",
-          sessionItems: [sentenceItem()],
-          duelQuestions: [sentenceQuestion()] as unknown as Doc<"duels">["duelQuestions"],
+          ...sameLanguageDuel({ sessionItems: [sentenceItem()], duelQuestions: [sentenceQuestion()] as unknown as Doc<"duels">["duelQuestions"] }),
           itemOrder: [0],
           tbtTurn: undefined,
           sentenceProgress: [],
@@ -747,7 +736,7 @@ describe("DuelSession", () => {
       <DuelSession
         duel={createDuel({
           challengerAnswered: true,
-          duelQuestions: [
+          ...sameLanguageDuel({ duelQuestions: [
             {
               kind: "word" as const,
               options: ["gato", "perro", "mesa", "casa"],
@@ -764,7 +753,7 @@ describe("DuelSession", () => {
               points: 1.5,
               answerRevealedToViewer: false,
             },
-          ] as unknown as Doc<"duels">["duelQuestions"],
+          ] as unknown as Doc<"duels">["duelQuestions"] }),
         })}
         challenger={challenger}
         opponent={opponent}
@@ -937,7 +926,7 @@ describe("DuelSession", () => {
     viewerRole?: "challenger" | "opponent";
   } = {}) {
     const sharedBase = {
-      sessionItems: [sentenceItem(), wordItem({ word: "dog", answer: "perro" })],
+      ...sameLanguageDuel({ sessionItems: [sentenceItem(), wordItem({ word: "dog", answer: "perro" })] }),
       itemOrder: [0, 1],
       ...baseOverrides,
     } as Partial<Doc<"duels">>;
@@ -946,10 +935,10 @@ describe("DuelSession", () => {
       <DuelSession
         duel={createDuel({
           ...sharedBase,
-          duelQuestions: [
+          ...sameLanguageDuel({ duelQuestions: [
             sentenceQuestion({ answerRevealedToViewer: false }),
             wordQuestion({ correctOption: "perro" }),
-          ] as unknown as Doc<"duels">["duelQuestions"],
+          ] as unknown as Doc<"duels">["duelQuestions"] }),
         })}
         challenger={challenger}
         opponent={opponent}
@@ -961,10 +950,10 @@ describe("DuelSession", () => {
       <DuelSession
         duel={createDuel({
           ...sharedBase,
-          duelQuestions: [
+          ...sameLanguageDuel({ duelQuestions: [
             sentenceQuestion({ answerRevealedToViewer: true }),
             wordQuestion({ correctOption: "perro", answerRevealedToViewer: false }),
-          ] as unknown as Doc<"duels">["duelQuestions"],
+          ] as unknown as Doc<"duels">["duelQuestions"] }),
           currentItemIndex: 1,
           challengerAnswered: false,
           opponentAnswered: false,
@@ -999,10 +988,10 @@ describe("DuelSession", () => {
     it("plays stored sentence audio on a cross-kind sentence reveal", () => {
       renderSentenceToWordTransition({
         baseOverrides: {
-          sessionItems: [
+          ...sameLanguageDuel({ sessionItems: [
             sentenceItem({ ttsStorageId: "sentence_audio_1" as Id<"_storage"> }),
             wordItem({ word: "dog", answer: "perro" }),
-          ],
+          ] }),
         },
       });
 
@@ -1083,11 +1072,10 @@ describe("DuelSession", () => {
       render(
         <DuelSession
           duel={createDuel({
-            sessionItems: [sentenceItem(), wordItem({ word: "dog", answer: "perro" })],
-            duelQuestions: [
+            ...sameLanguageDuel({ sessionItems: [sentenceItem(), wordItem({ word: "dog", answer: "perro" })], duelQuestions: [
               sentenceQuestion({ answerRevealedToViewer: true }),
               wordQuestion({ correctOption: "perro", answerRevealedToViewer: false }),
-            ] as unknown as Doc<"duels">["duelQuestions"],
+            ] as unknown as Doc<"duels">["duelQuestions"] }),
             itemOrder: [0, 1],
             currentItemIndex: 1,
             challengerAnswered: false,
@@ -1112,11 +1100,10 @@ describe("DuelSession", () => {
       render(
         <DuelSession
           duel={createDuel({
-            sessionItems: [sentenceItem(), wordItem({ word: "dog", answer: "perro" })],
-            duelQuestions: [
+            ...sameLanguageDuel({ sessionItems: [sentenceItem(), wordItem({ word: "dog", answer: "perro" })], duelQuestions: [
               sentenceQuestion({ answerRevealedToViewer: true }),
               wordQuestion({ correctOption: "perro", answerRevealedToViewer: false }),
-            ] as unknown as Doc<"duels">["duelQuestions"],
+            ] as unknown as Doc<"duels">["duelQuestions"] }),
             itemOrder: [0, 1],
             currentItemIndex: 1,
             challengerAnswered: false,
@@ -1133,7 +1120,7 @@ describe("DuelSession", () => {
 
     it("shows local controls on the completed wrapping-up state", () => {
       const sharedBase = {
-        sessionItems: [sentenceItem()],
+        ...sameLanguageDuel({ sessionItems: [sentenceItem()] }),
         itemOrder: [0],
       } as Partial<Doc<"duels">>;
 
@@ -1141,9 +1128,9 @@ describe("DuelSession", () => {
         <DuelSession
           duel={createDuel({
             ...sharedBase,
-            duelQuestions: [
+            ...sameLanguageDuel({ duelQuestions: [
               sentenceQuestion({ answerRevealedToViewer: false }),
-            ] as unknown as Doc<"duels">["duelQuestions"],
+            ] as unknown as Doc<"duels">["duelQuestions"] }),
           })}
           challenger={challenger}
           opponent={opponent}
@@ -1156,9 +1143,9 @@ describe("DuelSession", () => {
           duel={createDuel({
             ...sharedBase,
             status: "completed",
-            duelQuestions: [
+            ...sameLanguageDuel({ duelQuestions: [
               sentenceQuestion({ answerRevealedToViewer: true }),
-            ] as unknown as Doc<"duels">["duelQuestions"],
+            ] as unknown as Doc<"duels">["duelQuestions"] }),
             currentItemIndex: 0,
             challengerAnswered: false,
             opponentAnswered: false,

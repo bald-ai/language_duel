@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { getDuel } from "@/convex/duels";
+import type { ViewerSafeDuel, ViewerSafeDuelQuestion } from "@/convex/helpers/viewerSafeDuel";
 import { NONE_OF_ABOVE } from "@/lib/answerShuffle";
 import { createIndexedQuery } from "./testUtils/inMemoryDb";
+import { sameLanguageDuel, themeWord } from "@/tests/testUtils/languageFixtures";
 
 type UserDoc = Pick<
   Doc<"users">,
@@ -11,9 +13,6 @@ type UserDoc = Pick<
 type WordThemeDoc = Extract<Doc<"themes">, { contentType: "word" }>;
 type ThemeDoc = Pick<WordThemeDoc, "_id" | "_creationTime" | "name" | "words">;
 type DuelDoc = Doc<"duels">;
-type ViewerSafeQuestion = NonNullable<DuelDoc["duelQuestions"]>[number] & {
-  answerRevealedToViewer?: boolean;
-};
 
 class InMemoryDb {
   constructor(
@@ -66,7 +65,7 @@ function duelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
     challengerId: "user_1" as Id<"users">,
     opponentId: "user_2" as Id<"users">,
     themeIds: ["theme_1" as Id<"themes">],
-    sessionItems: [
+    ...sameLanguageDuel({ sessionItems: [
       {
         kind: "word" as const, word: "cat",
         answer: "gato",
@@ -74,21 +73,20 @@ function duelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
         themeId: "theme_1" as Id<"themes">,
         themeName: "Animals",
       },
-    ],
-    sourceType: "normal",
-    duelMode: "pvp",
-    status: "active",
-    createdAt: 1,
-    currentItemIndex: 0,
-    itemOrder: [0],
-    duelQuestions: [
+    ], duelQuestions: [
       {
         kind: "word" as const, options: ["gato", "perro", "pez", "ave"],
         correctOption: "gato",
         difficulty: "easy",
         points: 1,
       },
-    ],
+    ] }),
+    sourceType: "normal",
+    duelMode: "pvp",
+    status: "active",
+    createdAt: 1,
+    currentItemIndex: 0,
+    itemOrder: [0],
     challengerAnswered: false,
     opponentAnswered: false,
     challengerScore: 0,
@@ -109,11 +107,11 @@ function themeDoc(): ThemeDoc {
     _creationTime: 1,
     name: "Animals",
     words: [
-      {
+      themeWord({
         word: "hidden source word",
         answer: "secret-answer-from-theme",
         wrongAnswers: ["wrong one", "wrong two", "wrong three"],
-      },
+      }),
     ],
   };
 }
@@ -122,7 +120,7 @@ const getDuelHandler = (getDuel as unknown as {
   _handler: (
     ctx: unknown,
     args: { duelId: Id<"duels"> }
-  ) => Promise<{ duel: DuelDoc; themes: Array<{ _id: Id<"themes">; name: string }> } | null>;
+  ) => Promise<{ duel: ViewerSafeDuel; themes: Array<{ _id: Id<"themes">; name: string }> } | null>;
 })._handler;
 
 describe("duels.getDuel viewer-safe DTO", () => {
@@ -144,12 +142,11 @@ describe("duels.getDuel viewer-safe DTO", () => {
   it.each(["active", "completed", "stopped"] as const)("reveals past/current/future answers according to %s status and the opponent's answer", async status => {
     const base = duelDoc();
     const duel = duelDoc({ status, currentItemIndex: 1, opponentAnswered: true, challengerAnswered: false,
-      sessionItems: Array.from({ length: 3 }, () => ({ ...base.sessionItems[0] })),
-      duelQuestions: Array.from({ length: 3 }, () => ({ ...base.duelQuestions![0] })), itemOrder: [0, 1, 2],
+      ...sameLanguageDuel({ sessionItems: Array.from({ length: 3 }, () => ({ ...base.decks.es!.sessionItems[0] })), duelQuestions: Array.from({ length: 3 }, () => ({ ...base.decks.es!.duelQuestions[0] })) }), itemOrder: [0, 1, 2],
     });
     const db = new InMemoryDb([userDoc({}), userDoc({ nickname: "Learner", _id: "user_2" as Id<"users">, clerkId: "clerk_opponent" })], [themeDoc()], [duel]);
     const result = await getDuelHandler(createCtx(db, "clerk_opponent"), { duelId: duel._id });
-    expect((result?.duel.duelQuestions as ViewerSafeQuestion[]).map(q => q.answerRevealedToViewer)).toEqual(status === "active" ? [true, true, false] : [true, true, true]);
+    expect(result?.duel.duelQuestions.map(q => q.answerRevealedToViewer)).toEqual(status === "active" ? [true, true, false] : [true, true, true]);
     expect(result?.duel.sessionItems.map(item => item.kind === "word" ? item.answer : item.targetSentence)).toEqual(status === "active" ? ["gato", "gato", ""] : ["gato", "gato", "gato"]);
   });
 
@@ -168,7 +165,7 @@ describe("duels.getDuel viewer-safe DTO", () => {
     const firstItem = result?.duel.sessionItems[0];
     expect(firstItem && firstItem.kind === "word" ? firstItem.answer : undefined).toBe("");
     expect(result?.duel.duelQuestions?.[0]).not.toHaveProperty("correctOption");
-    expect((result?.duel.duelQuestions?.[0] as ViewerSafeQuestion | undefined)?.answerRevealedToViewer).toBe(false);
+    expect(result?.duel.duelQuestions[0].answerRevealedToViewer).toBe(false);
     expect(result).not.toHaveProperty("theme");
     expect(result?.themes).toEqual([{ _id: "theme_1", name: "Animals" }]);
     expect(JSON.stringify(result)).not.toContain("secret-answer-from-theme");
@@ -190,7 +187,7 @@ describe("duels.getDuel viewer-safe DTO", () => {
     expect(firstItemRevealed && firstItemRevealed.kind === "word" ? firstItemRevealed.answer : undefined).toBe("gato");
     const firstQuestion = result?.duel.duelQuestions?.[0];
     expect(firstQuestion && firstQuestion.kind === "word" ? firstQuestion.correctOption : undefined).toBe("gato");
-    expect((firstQuestion as ViewerSafeQuestion | undefined)?.answerRevealedToViewer).toBe(true);
+    expect(firstQuestion?.answerRevealedToViewer).toBe(true);
   });
 });
 
@@ -202,22 +199,20 @@ type RelaySafeResult = {
       targetSentence?: string;
       ttsStorageId?: unknown;
     }>;
-    relayServedQuestion: (ViewerSafeQuestion & { correctOption?: string }) | null;
+    relayServedQuestion: (ViewerSafeDuelQuestion & { correctOption?: string }) | null;
     relayRemainingPositions: number[];
-    duelQuestions?: unknown;
-    relayHardQuestions?: unknown;
+    duelQuestions: unknown[];
   };
 };
 
 function relayDuelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
   return duelDoc({
     duelMode: "relay",
-    duelQuestions: [
+    ...sameLanguageDuel({ sessionItems: duelDoc().decks.es!.sessionItems, duelQuestions: [
       { kind: "word" as const, options: ["gato", "perro", "pez", "ave", "casa", "mesa"], correctOption: "gato", difficulty: "medium", points: 1 },
-    ],
-    relayHardQuestions: [
+    ], relayHardQuestions: [
       { kind: "word" as const, options: ["gato", "perro", "pez", "ave", "casa", NONE_OF_ABOVE], correctOption: NONE_OF_ABOVE, difficulty: "hard", points: 1 },
-    ],
+    ] }),
     relayPicker: "challenger",
     relayPhase: "answer",
     relayAssignedIndex: 0,
@@ -231,7 +226,7 @@ function relayDuelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
 
 function relaySentenceDuelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
   return relayDuelDoc({
-    sessionItems: [
+    ...sameLanguageDuel({ sessionItems: [
       {
         kind: "sentence",
         englishPrompt: "I want coffee",
@@ -243,28 +238,25 @@ function relaySentenceDuelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
         themeId: "theme_1" as Id<"themes">,
         themeName: "Cafe",
       },
-    ],
+    ], duelQuestions: [
+      {
+        kind: "sentence",
+        englishPrompt: "I want coffee",
+        targetSentence: "secret-relay-sentence",
+        tilePool: ["Quiero", "cafe", "leak1"],
+        tileMeanings: [null, "coffee", null],
+      },
+    ], relayHardQuestions: [
+      {
+        kind: "sentence",
+        englishPrompt: "I want coffee",
+        targetSentence: "secret-relay-sentence",
+        tilePool: ["Quiero", "cafe", "leak1"],
+        tileMeanings: [null, "coffee", null],
+      },
+    ] }),
     itemOrder: [0],
-    duelQuestions: [
-      {
-        kind: "sentence",
-        englishPrompt: "I want coffee",
-        targetSentence: "secret-relay-sentence",
-        tilePool: ["Quiero", "cafe", "leak1"],
-        tileMeanings: [null, "coffee", null],
-      },
-    ],
-    relayHardQuestions: [
-      {
-        kind: "sentence",
-        englishPrompt: "I want coffee",
-        targetSentence: "secret-relay-sentence",
-        tilePool: ["Quiero", "cafe", "leak1"],
-        tileMeanings: [null, "coffee", null],
-      },
-    ],
     relayAssignedIndex: 0,
-    relayRemainingPositions: undefined,
     ...overrides,
   } as Partial<DuelDoc>);
 }
@@ -284,8 +276,9 @@ async function getRelayDuel(duel: DuelDoc): Promise<RelaySafeResult | null> {
 describe("duels.getDuel relay viewer-safe DTO", () => {
   it("never ships the relay answer keys", async () => {
     const result = await getRelayDuel(relayDuelDoc());
-    expect(result?.duel.duelQuestions).toBeUndefined();
-    expect(result?.duel.relayHardQuestions).toBeUndefined();
+    expect(result?.duel.duelQuestions).toEqual([]);
+    expect(result?.duel).not.toHaveProperty("decks");
+    expect(result?.duel).not.toHaveProperty("relayHardQuestions");
     expect(JSON.stringify(result)).not.toContain("secret-answer-from-theme");
   });
 
@@ -349,7 +342,7 @@ describe("duels.getDuel relay viewer-safe DTO", () => {
 describe("duels.getDuel sentence masking (Task 21)", () => {
   function sentenceDuelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
     return duelDoc({
-      sessionItems: [
+      ...sameLanguageDuel({ sessionItems: [
         {
           kind: "sentence",
           englishPrompt: "I want coffee",
@@ -361,10 +354,7 @@ describe("duels.getDuel sentence masking (Task 21)", () => {
           themeId: "theme_1" as Id<"themes">,
           themeName: "Cafe",
         },
-      ],
-      itemOrder: [0],
-      currentItemIndex: 0,
-      duelQuestions: [
+      ], duelQuestions: [
         {
           kind: "sentence",
           englishPrompt: "I want coffee",
@@ -372,7 +362,9 @@ describe("duels.getDuel sentence masking (Task 21)", () => {
           tilePool: ["Quiero", "cafe", "leak1", "leak2", "leak3"],
           tileMeanings: [null, "coffee", null, null, null],
         },
-      ],
+      ] }),
+      itemOrder: [0],
+      currentItemIndex: 0,
       ...overrides,
     });
   }

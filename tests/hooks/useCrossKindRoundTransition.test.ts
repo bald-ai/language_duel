@@ -3,9 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Doc } from "@/convex/_generated/dataModel";
 import { useCrossKindRoundTransition } from "@/app/duel/[duelId]/hooks/useCrossKindRoundTransition";
 import { TRANSITION_COUNTDOWN_SECONDS } from "@/lib/duelConstants";
+import { sameLanguageDuel } from "@/tests/testUtils/languageFixtures";
 
 function duel(kinds: ("word" | "sentence")[], overrides: Partial<Doc<"duels">> = {}): Doc<"duels"> {
-  return { duelDifficultyPreset: "easy", currentItemIndex: 0, status: "active", duelQuestions: kinds.map(kind => ({ kind })), ...overrides } as Doc<"duels">;
+  return { duelDifficultyPreset: "easy", currentItemIndex: 0, status: "active", ...sameLanguageDuel({ duelQuestions: kinds.map(kind => ({ kind })) }), ...overrides } as Doc<"duels">;
 }
 function tick(seconds: number) {
   for (let i = 0; i < seconds; i++) act(() => vi.advanceTimersByTime(1000));

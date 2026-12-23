@@ -24,12 +24,12 @@ function deferred<T>() {
   const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; });
   return { promise, resolve, reject };
 }
-function useHarness(initial: SelectedThemeState = { kind: "saved", theme: saved }) {
+function useHarness(initial: SelectedThemeState = { language: "es", kind: "saved", theme: saved }) {
   const [selected, setSelected] = useState(initial);
   const [words, setWords] = useState<WordEntry[]>([word]);
   const [dirty, setDirty] = useState(false);
   const selectedTheme = selected ? { ...saved, canEdit: selected.kind === "saved" ? selected.theme.canEdit : true } : null;
-  return { ...useThemeTtsController({ selectedTheme, selectedThemeState: selected, setSelectedThemeState: setSelected,
+  return { ...useThemeTtsController({ language: "es", selectedTheme, selectedThemeState: selected, setSelectedThemeState: setSelected,
     setLocalWords: setWords, hasUnsavedThemeChanges: dirty }), selected, setSelected, words, setWords, setDirty };
 }
 beforeEach(() => { vi.resetAllMocks(); mocks.generate.mockResolvedValue(resultData); mocks.query.mockResolvedValue(refreshed); });
@@ -42,7 +42,7 @@ describe("theme audio generation controller", () => {
     let work!: Promise<void>;
     act(() => { work = result.current.handleGenerateThemeTTS(); });
     const other = { ...saved, _id: "other" as Id<"themes">, name: "OTHER" };
-    act(() => result.current.setSelected({ kind: "saved", theme: other }));
+    act(() => result.current.setSelected({ language: "es", kind: "saved", theme: other }));
     await act(async () => { pending.resolve(resultData); await work; });
     expect(result.current.selected).toEqual({ kind: "saved", theme: other });
     expect(result.current.words).toEqual([word]);
@@ -90,7 +90,7 @@ it.each(["generate", "query"] as const)("reports a current %s failure and releas
   expect(result.current.words).toEqual([word]);
 });
 
-it.each([null, { kind: "saved", theme: { ...saved, canEdit: false } }] satisfies SelectedThemeState[])("ignores absent and read-only selections (%#)", async selection => {
+it.each([null, { language: "es", kind: "saved", theme: { ...saved, canEdit: false } }] satisfies SelectedThemeState[])("ignores absent and read-only selections (%#)", async selection => {
   const { result } = renderHook(() => useHarness(selection));
   await act(async () => result.current.handleGenerateThemeTTS());
   expect(mocks.generate).not.toHaveBeenCalled();
@@ -98,12 +98,12 @@ it.each([null, { kind: "saved", theme: { ...saved, canEdit: false } }] satisfies
 });
 
 it("requires a saved theme and saved edits", async () => {
-  const draft: SelectedThemeState = { kind: "unsaved", draft: { name: "Animals", description: "", words: [word],
+  const draft: SelectedThemeState = { language: "es", kind: "unsaved", draft: { language: "es", name: "Animals", description: "", words: [word],
     wordType: "nouns", visibility: "private", friendsCanEdit: false, saveRequestId: "request" } };
   const { result } = renderHook(() => useHarness(draft));
   await act(async () => result.current.handleGenerateThemeTTS());
   expect(mocks.error).toHaveBeenLastCalledWith("Save the theme first before generating TTS");
-  act(() => { result.current.setSelected({ kind: "saved", theme: saved }); result.current.setDirty(true); });
+  act(() => { result.current.setSelected({ language: "es", kind: "saved", theme: saved }); result.current.setDirty(true); });
   await act(async () => result.current.handleGenerateThemeTTS());
   expect(mocks.error).toHaveBeenLastCalledWith("Save your theme changes first, then generate TTS");
   expect(mocks.generate).not.toHaveBeenCalled();
@@ -143,7 +143,7 @@ it("discards an old failure even after returning to the same theme", async () =>
   let work!: Promise<void>;
   act(() => { work = result.current.handleGenerateThemeTTS(); });
   act(() => result.current.setSelected(null));
-  act(() => result.current.setSelected({ kind: "saved", theme: saved }));
+  act(() => result.current.setSelected({ language: "es", kind: "saved", theme: saved }));
   await act(async () => { pending.reject(new Error("Old failure")); await work; });
   expect(mocks.error).not.toHaveBeenCalled();
   expect(result.current.selected).toEqual({ kind: "saved", theme: saved });

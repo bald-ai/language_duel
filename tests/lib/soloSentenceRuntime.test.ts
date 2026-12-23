@@ -58,7 +58,7 @@ describe("soloSentenceRuntime", () => {
     const item = sentenceItem();
     // Build the top rung (full build) so every token is blanked and the free
     // word's meaning is deterministically present.
-    const cloze = buildSoloSentenceCloze(item, 3);
+    const cloze = buildSoloSentenceCloze(item, 3, "es");
     const blankTokens = cloze.blankPositions.map(
       (position) => cloze.tokens[position]?.text
     );

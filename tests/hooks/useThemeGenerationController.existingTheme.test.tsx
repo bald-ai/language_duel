@@ -59,6 +59,7 @@ function setupController(initialLocalWords: WordEntry[]) {
 
   const hook = renderHook(() =>
     useThemeGenerationController({
+      language: "es",
       selectedTheme: existingTheme,
       selectedWordType: "nouns",
       localWords,

@@ -17,6 +17,9 @@ import {
   insertRow,
   patchRow,
 } from "./testUtils/inMemoryDb";
+import { themeSentence, themeWord } from "@/tests/testUtils/languageFixtures";
+import type { ThemeSentenceRound, ThemeWord } from "@/lib/themes/languageVersions";
+import type { WordEntry } from "@/lib/types";
 
 type UserDoc = Pick<
   Doc<"users">,
@@ -29,13 +32,6 @@ type UserDoc = Pick<
   | "llmCreditsRemaining"
   | "ttsGenerationsRemaining"
 >;
-
-type ThemeWord = {
-  word: string;
-  answer: string;
-  wrongAnswers: string[];
-  ttsStorageId?: Id<"_storage">;
-};
 
 type WordThemeDocBranch = Extract<Doc<"themes">, { contentType: "word" }>;
 type ThemeDoc = Pick<
@@ -178,11 +174,11 @@ function themeDoc(overrides: Partial<ThemeDoc> = {}): ThemeDoc {
     contentType: "word",
     wordType: "nouns",
     words: [
-      {
+      themeWord({
         word: "cat",
         answer: "kocka",
         wrongAnswers: ["strom", "auto", "more", "decoy1", "decoy2", "decoy3"],
-      },
+      }),
     ],
     createdAt: Date.now(),
     ownerId: "user_1" as Id<"users">,
@@ -225,12 +221,12 @@ function snapshotDoc(
     contentType: "word",
     wordType: "nouns",
     words: [
-      {
+      themeWord({
         word: "cat",
         answer: "kocka",
         wrongAnswers: ["strom", "auto", "more", "decoy1", "decoy2", "decoy3"],
         ttsStorageId: "storage_1" as Id<"_storage">,
-      },
+      }),
     ],
     lockedAt: Date.now(),
     createdAt: Date.now(),
@@ -274,12 +270,12 @@ describe("themes core handlers", () => {
     db.themes.push(themeDoc());
 
     const handler = (updateTheme as unknown as {
-      _handler: (ctx: unknown, args: { themeId: Id<"themes">; words?: ThemeWord[] }) => Promise<ThemeDoc | null>;
+      _handler: (ctx: unknown, args: { themeId: Id<"themes">; language?: "es"; words?: WordEntry[] }) => Promise<ThemeDoc | null>;
     })._handler;
 
     await expect(
       handler(createCtx(db), {
-        themeId: "theme_1" as Id<"themes">,
+        themeId: "theme_1" as Id<"themes">, language: "es",
         words: [],
       })
     ).rejects.toThrow("Theme must contain 1-40 words");
@@ -292,7 +288,7 @@ describe("themes core handlers", () => {
     db.users.push(userDoc({ _id: "user_1" as Id<"users">, clerkId: "clerk_owner" }));
 
     const handler = (updateTheme as unknown as {
-      _handler: (ctx: unknown, args: { themeId: Id<"themes">; name?: string; words?: ThemeWord[] }) => Promise<ThemeDoc | null>;
+      _handler: (ctx: unknown, args: { themeId: Id<"themes">; language?: "es"; name?: string; words?: WordEntry[] }) => Promise<ThemeDoc | null>;
     })._handler;
 
     await expect(
@@ -306,7 +302,7 @@ describe("themes core handlers", () => {
     db.themes.push(themeDoc({ ownerId: "user_1" as Id<"users">, visibility: "shared", friendsCanEdit: false }));
 
     const handler = (updateTheme as unknown as {
-      _handler: (ctx: unknown, args: { themeId: Id<"themes">; name?: string; words?: ThemeWord[] }) => Promise<ThemeDoc | null>;
+      _handler: (ctx: unknown, args: { themeId: Id<"themes">; language?: "es"; name?: string; words?: WordEntry[] }) => Promise<ThemeDoc | null>;
     })._handler;
 
     await expect(
@@ -330,7 +326,7 @@ describe("themes core handlers", () => {
     });
 
     const handler = (updateTheme as unknown as {
-      _handler: (ctx: unknown, args: { themeId: Id<"themes">; name?: string; words?: ThemeWord[] }) => Promise<ThemeDoc | null>;
+      _handler: (ctx: unknown, args: { themeId: Id<"themes">; language?: "es"; name?: string; words?: WordEntry[] }) => Promise<ThemeDoc | null>;
     })._handler;
 
     const result = await handler(createCtx(db, "clerk_non_owner"), {
@@ -347,7 +343,7 @@ describe("themes core handlers", () => {
     db.themes.push(themeDoc({ ownerId: "user_1" as Id<"users">, visibility: "shared", friendsCanEdit: true }));
 
     const handler = (updateTheme as unknown as {
-      _handler: (ctx: unknown, args: { themeId: Id<"themes">; name?: string; words?: ThemeWord[] }) => Promise<ThemeDoc | null>;
+      _handler: (ctx: unknown, args: { themeId: Id<"themes">; language?: "es"; name?: string; words?: WordEntry[] }) => Promise<ThemeDoc | null>;
     })._handler;
 
     await expect(
@@ -364,7 +360,7 @@ describe("themes core handlers", () => {
     db.themes.push(themeDoc());
 
     const handler = (updateTheme as unknown as {
-      _handler: (ctx: unknown, args: { themeId: Id<"themes">; name?: string; words?: ThemeWord[] }) => Promise<ThemeDoc | null>;
+      _handler: (ctx: unknown, args: { themeId: Id<"themes">; language?: "es"; name?: string; words?: WordEntry[] }) => Promise<ThemeDoc | null>;
     })._handler;
 
     const result = await handler(createCtx(db), {
@@ -381,12 +377,12 @@ describe("themes core handlers", () => {
     db.themes.push(themeDoc());
 
     const handler = (updateTheme as unknown as {
-      _handler: (ctx: unknown, args: { themeId: Id<"themes">; name?: string; words?: ThemeWord[] }) => Promise<ThemeDoc | null>;
+      _handler: (ctx: unknown, args: { themeId: Id<"themes">; language?: "es"; name?: string; words?: WordEntry[] }) => Promise<ThemeDoc | null>;
     })._handler;
 
     await expect(
       handler(createCtx(db), {
-        themeId: "theme_1" as Id<"themes">,
+        themeId: "theme_1" as Id<"themes">, language: "es",
         words: [
           {
             word: "cat",
@@ -413,13 +409,13 @@ describe("themes core handlers", () => {
       description: "Sentences",
       contentType: "sentence",
       sentenceRounds: [
-        {
+        themeSentence({
           englishPrompt: "The cat sleeps",
           targetSentence: "El gato duerme",
           wordMeanings: ["the", "cat", "sleeps"],
           freeWordPositions: [1],
           distractors: ["come", "corre", "salta"],
-        },
+        }),
       ],
       createdAt: Date.now(),
       ownerId: "user_1" as Id<"users">,
@@ -432,7 +428,7 @@ describe("themes core handlers", () => {
       _handler: (
         ctx: unknown,
         args: {
-          themeId: Id<"themes">;
+          themeId: Id<"themes">; language?: "es";
           sentenceRounds?: Array<{
             englishPrompt: string;
             targetSentence: string;
@@ -445,7 +441,7 @@ describe("themes core handlers", () => {
     })._handler;
 
     await handler(createAuthCtx(db, "clerk_owner", { scheduler }), {
-      themeId: "theme_1" as Id<"themes">,
+      themeId: "theme_1" as Id<"themes">, language: "es",
       sentenceRounds: [
         {
           englishPrompt: "The cat is sleeping",
@@ -458,22 +454,20 @@ describe("themes core handlers", () => {
     });
 
     const sentenceRounds = (db.themes[0] as unknown as {
-      sentenceRounds: Array<{
-        wordMeanings: string[];
-        freeWordPositions: number[];
-      }>;
+      sentenceRounds: ThemeSentenceRound[];
     }).sentenceRounds;
-    expect(sentenceRounds[0]?.wordMeanings).toEqual([
+    expect(sentenceRounds[0]?.versions.es?.wordMeanings).toEqual([
       "placeholder",
       "placeholder",
       "placeholder",
     ]);
-    expect(sentenceRounds[0]?.freeWordPositions).toEqual([1]);
+    expect(sentenceRounds[0]?.versions.es?.freeWordPositions).toEqual([1]);
     expect(scheduler.runAfter).toHaveBeenCalledWith(
       0,
       expect.anything(),
       {
         themeId: "theme_1",
+        language: "es",
         rounds: [
           {
             roundIndex: 0,
@@ -497,13 +491,13 @@ describe("themes core handlers", () => {
       description: "Sentences",
       contentType: "sentence",
       sentenceRounds: [
-        {
+        themeSentence({
           englishPrompt: "The cat sleeps",
           targetSentence: "El gato duerme",
           wordMeanings: ["the", "cat", "sleeps"],
           freeWordPositions: [1],
           distractors: ["come", "corre", "salta"],
-        },
+        }),
       ],
       createdAt: Date.now(),
       ownerId: "user_1" as Id<"users">,
@@ -516,7 +510,7 @@ describe("themes core handlers", () => {
       _handler: (
         ctx: unknown,
         args: {
-          themeId: Id<"themes">;
+          themeId: Id<"themes">; language?: "es";
           sentenceRounds?: Array<{
             englishPrompt: string;
             targetSentence: string;
@@ -529,7 +523,7 @@ describe("themes core handlers", () => {
     })._handler;
 
     await handler(createAuthCtx(db, "clerk_owner", { scheduler }), {
-      themeId: "theme_1" as Id<"themes">,
+      themeId: "theme_1" as Id<"themes">, language: "es",
       sentenceRounds: [
         {
           englishPrompt: "The cat is sleeping",
@@ -544,9 +538,9 @@ describe("themes core handlers", () => {
     // Save still succeeds (placeholders written), but no AI refresh is scheduled
     // and no LLM credits are spent because the refresh cost can't be afforded.
     const sentenceRounds = (db.themes[0] as unknown as {
-      sentenceRounds: Array<{ wordMeanings: string[] }>;
+      sentenceRounds: ThemeSentenceRound[];
     }).sentenceRounds;
-    expect(sentenceRounds[0]?.wordMeanings).toEqual([
+    expect(sentenceRounds[0]?.versions.es?.wordMeanings).toEqual([
       "placeholder",
       "placeholder",
       "placeholder",
@@ -561,23 +555,23 @@ describe("themes core handlers", () => {
     db.themes.push(
       themeDoc({
         words: [
-          {
+          themeWord({
             word: "cat",
             answer: "kocka",
             wrongAnswers: ["strom", "auto", "more", "decoy1", "decoy2", "decoy3"],
             ttsStorageId: "storage_1" as Id<"_storage">,
-          },
+          }),
         ],
       })
     );
 
     const storage = new InMemoryStorage();
     const handler = (updateTheme as unknown as {
-      _handler: (ctx: unknown, args: { themeId: Id<"themes">; words?: ThemeWord[] }) => Promise<ThemeDoc | null>;
+      _handler: (ctx: unknown, args: { themeId: Id<"themes">; language?: "es"; words?: WordEntry[] }) => Promise<ThemeDoc | null>;
     })._handler;
 
     const result = await handler(createCtx(db, "clerk_owner", storage), {
-      themeId: "theme_1" as Id<"themes">,
+      themeId: "theme_1" as Id<"themes">, language: "es",
       words: [
         {
           word: "cat",
@@ -587,7 +581,7 @@ describe("themes core handlers", () => {
       ],
     });
 
-    expect(result?.words[0]?.ttsStorageId).toBe("storage_1");
+    expect(result?.words[0]?.versions.es?.ttsStorageId).toBe("storage_1");
     expect(storage.deleteCalls).toHaveLength(0);
   });
 
@@ -597,29 +591,29 @@ describe("themes core handlers", () => {
     db.themes.push(
       themeDoc({
         words: [
-          {
+          themeWord({
             word: "cat",
             answer: "kocka",
             wrongAnswers: ["strom", "auto", "more", "decoy1", "decoy2", "decoy3"],
             ttsStorageId: "storage_1" as Id<"_storage">,
-          },
-          {
+          }),
+          themeWord({
             word: "dog",
             answer: "pes",
             wrongAnswers: ["mesto", "kniha", "pole", "decoy1", "decoy2", "decoy3"],
             ttsStorageId: "storage_2" as Id<"_storage">,
-          },
+          }),
         ],
       })
     );
 
     const storage = new InMemoryStorage();
     const handler = (updateTheme as unknown as {
-      _handler: (ctx: unknown, args: { themeId: Id<"themes">; words?: ThemeWord[] }) => Promise<ThemeDoc | null>;
+      _handler: (ctx: unknown, args: { themeId: Id<"themes">; language?: "es"; words?: WordEntry[] }) => Promise<ThemeDoc | null>;
     })._handler;
 
     await handler(createCtx(db, "clerk_owner", storage), {
-      themeId: "theme_1" as Id<"themes">,
+      themeId: "theme_1" as Id<"themes">, language: "es",
       words: [
         {
           word: "bird",
@@ -639,12 +633,12 @@ describe("themes core handlers", () => {
     db.themes.push(
       themeDoc({
         words: [
-          {
+          themeWord({
             word: "cat",
             answer: "kocka",
             wrongAnswers: ["strom", "auto", "more", "decoy1", "decoy2", "decoy3"],
             ttsStorageId: "storage_1" as Id<"_storage">,
-          },
+          }),
         ],
       })
     );
@@ -652,11 +646,11 @@ describe("themes core handlers", () => {
 
     const storage = new InMemoryStorage();
     const handler = (updateTheme as unknown as {
-      _handler: (ctx: unknown, args: { themeId: Id<"themes">; words?: ThemeWord[] }) => Promise<ThemeDoc | null>;
+      _handler: (ctx: unknown, args: { themeId: Id<"themes">; language?: "es"; words?: WordEntry[] }) => Promise<ThemeDoc | null>;
     })._handler;
 
     await handler(createCtx(db, "clerk_owner", storage), {
-      themeId: "theme_1" as Id<"themes">,
+      themeId: "theme_1" as Id<"themes">, language: "es",
       words: [
         {
           word: "bird",
@@ -675,12 +669,12 @@ describe("themes core handlers", () => {
     db.themes.push(
       themeDoc({
         words: [
-          {
+          themeWord({
             word: "cat",
             answer: "kocka",
             wrongAnswers: ["strom", "auto", "more", "decoy1", "decoy2", "decoy3"],
             ttsStorageId: "storage_1" as Id<"_storage">,
-          },
+          }),
         ],
       })
     );
@@ -688,11 +682,11 @@ describe("themes core handlers", () => {
     const storage = new InMemoryStorage(true);
 
     const handler = (updateTheme as unknown as {
-      _handler: (ctx: unknown, args: { themeId: Id<"themes">; words?: ThemeWord[] }) => Promise<ThemeDoc | null>;
+      _handler: (ctx: unknown, args: { themeId: Id<"themes">; language?: "es"; words?: WordEntry[] }) => Promise<ThemeDoc | null>;
     })._handler;
 
     const result = await handler(createCtx(db, "clerk_owner", storage), {
-      themeId: "theme_1" as Id<"themes">,
+      themeId: "theme_1" as Id<"themes">, language: "es",
       words: [
         {
           word: "bird",
@@ -820,12 +814,12 @@ describe("themes core handlers", () => {
     db.themes.push(
       themeDoc({
         words: [
-          {
+          themeWord({
             word: "cat",
             answer: "kocka",
             wrongAnswers: ["strom", "auto", "more", "decoy1", "decoy2", "decoy3"],
             ttsStorageId: "storage_live" as Id<"_storage">,
-          },
+          }),
         ],
       })
     );
@@ -849,12 +843,12 @@ describe("themes core handlers", () => {
     db.themes.push(
       themeDoc({
         words: [
-          {
+          themeWord({
             word: "cat",
             answer: "kocka",
             wrongAnswers: ["strom", "auto", "more", "decoy1", "decoy2", "decoy3"],
             ttsStorageId: "storage_1" as Id<"_storage">,
-          },
+          }),
         ],
       })
     );
@@ -877,16 +871,16 @@ describe("themes core handlers", () => {
     db.themes.push(
       themeDoc({
         words: [
-          {
+          themeWord({
             word: "cat",
             answer: "kocka",
             wrongAnswers: ["strom", "auto", "more", "decoy1", "decoy2", "decoy3"],
-          },
-          {
+          }),
+          themeWord({
             word: "dog",
             answer: "pes",
             wrongAnswers: ["mesto", "kniha", "pole", "decoy1", "decoy2", "decoy3"],
-          },
+          }),
         ],
       })
     );
@@ -895,7 +889,7 @@ describe("themes core handlers", () => {
       _handler: (
         ctx: unknown,
         args: {
-          themeId: Id<"themes">;
+          themeId: Id<"themes">; language?: "es";
           generated: Array<{
             index: number;
             sourceSignature: string;
@@ -906,7 +900,7 @@ describe("themes core handlers", () => {
     })._handler;
 
     const result = await handler({ db }, {
-      themeId: "theme_1" as Id<"themes">,
+      themeId: "theme_1" as Id<"themes">, language: "es",
       generated: [
         {
           index: 0,
@@ -925,7 +919,7 @@ describe("themes core handlers", () => {
     expect(result.applied).toBe(1);
     expect(result.skipped).toBe(1);
     expect(result.rejectedStorageIds).toEqual(["storage_stale"]);
-    expect(db.themes[0]?.words[0]?.ttsStorageId).toBe("storage_ok");
+    expect(db.themes[0]?.words[0]?.versions.es?.ttsStorageId).toBe("storage_ok");
   });
 
   it("applyGeneratedThemeTts rejects a second generated file when the word already has TTS", async () => {
@@ -933,12 +927,12 @@ describe("themes core handlers", () => {
     db.themes.push(
       themeDoc({
         words: [
-          {
+          themeWord({
             word: "cat",
             answer: "kocka",
             wrongAnswers: ["strom", "auto", "more", "decoy1", "decoy2", "decoy3"],
             ttsStorageId: "storage_first" as Id<"_storage">,
-          },
+          }),
         ],
       })
     );
@@ -947,7 +941,7 @@ describe("themes core handlers", () => {
       _handler: (
         ctx: unknown,
         args: {
-          themeId: Id<"themes">;
+          themeId: Id<"themes">; language?: "es";
           generated: Array<{
             index: number;
             sourceSignature: string;
@@ -958,7 +952,7 @@ describe("themes core handlers", () => {
     })._handler;
 
     const result = await handler({ db }, {
-      themeId: "theme_1" as Id<"themes">,
+      themeId: "theme_1" as Id<"themes">, language: "es",
       generated: [
         {
           index: 0,
@@ -973,7 +967,7 @@ describe("themes core handlers", () => {
       skipped: 1,
       rejectedStorageIds: ["storage_second"],
     });
-    expect(db.themes[0]?.words[0]?.ttsStorageId).toBe("storage_first");
+    expect(db.themes[0]?.words[0]?.versions.es?.ttsStorageId).toBe("storage_first");
   });
 
   it("applyGeneratedThemeTts routes sentence themes and applies matching rounds", async () => {
@@ -988,16 +982,16 @@ describe("themes core handlers", () => {
       description: "Travel",
       contentType: "sentence" as const,
       sentenceRounds: [
-        {
+        themeSentence({
           englishPrompt: "The cat sleeps",
           targetSentence: "El gato duerme",
           distractors: ["come", "corre", "salta"],
-        },
-        {
+        }),
+        themeSentence({
           englishPrompt: "The dog runs",
           targetSentence: "El perro corre",
           distractors: ["lee", "vuela", "nada"],
-        },
+        }),
       ],
       createdAt: Date.now(),
       ownerId: "user_1" as Id<"users">,
@@ -1010,7 +1004,7 @@ describe("themes core handlers", () => {
       _handler: (
         ctx: unknown,
         args: {
-          themeId: Id<"themes">;
+          themeId: Id<"themes">; language?: "es";
           generated: Array<{
             index: number;
             sourceSignature: string;
@@ -1021,7 +1015,7 @@ describe("themes core handlers", () => {
     })._handler;
 
     const result = await handler({ db }, {
-      themeId: "theme_1" as Id<"themes">,
+      themeId: "theme_1" as Id<"themes">, language: "es",
       generated: [
         {
           index: 0,
@@ -1041,10 +1035,10 @@ describe("themes core handlers", () => {
     expect(result.skipped).toBe(1);
     expect(result.rejectedStorageIds).toEqual(["storage_stale"]);
     const rounds = (db.themes[0] as unknown as {
-      sentenceRounds: Array<{ ttsStorageId?: Id<"_storage"> }>;
+      sentenceRounds: ThemeSentenceRound[];
     }).sentenceRounds;
-    expect(rounds[0]?.ttsStorageId).toBe("storage_ok");
-    expect(rounds[1]?.ttsStorageId).toBeUndefined();
+    expect(rounds[0]?.versions.es?.ttsStorageId).toBe("storage_ok");
+    expect(rounds[1]?.versions.es?.ttsStorageId).toBeUndefined();
   });
 
   it("toggleThemeArchive toggles archived state", async () => {

@@ -6,6 +6,7 @@ import {
   buildDuelSession,
   buildSoloPracticeSession,
 } from "@/convex/helpers/sessionCreation";
+import { SPANISH_PLAYERS, themesFromSessionItems } from "@/tests/testUtils/languageFixtures";
 import type { SessionItem, SessionSentenceItem, SessionWordItem } from "@/lib/sessionItems";
 
 const sessionItems: SessionWordItem[] = [
@@ -44,9 +45,15 @@ const sentenceSessionItem: SessionSentenceItem = {
   themeName: "Sentences",
 };
 
+function requireSpanishDeck(session: ReturnType<typeof buildDuelSession>) {
+  const deck = session.decks.es;
+  if (!deck) throw new Error("expected a Spanish deck");
+  return deck;
+}
+
 describe("session creation helpers", () => {
   it("builds pending challenge invites without gameplay state", () => {
-    const result = buildChallengeInvite({
+    const result = buildChallengeInvite({ languages: SPANISH_PLAYERS,
       challengerId: "user_1" as Id<"users">,
       opponentId: "user_2" as Id<"users">,
       themeIds: ["theme_1" as Id<"themes">, "theme_1" as Id<"themes">],
@@ -66,7 +73,7 @@ describe("session creation helpers", () => {
     });
     expect(result.themeIds).toEqual(["theme_1"]);
     expect("sessionItems" in result).toBe(false);
-    expect("duelQuestions" in result).toBe(false);
+    expect("decks" in result).toBe(false);
   });
 
   it("builds active duel sessions with shuffled order and question snapshots", () => {
@@ -74,7 +81,7 @@ describe("session creation helpers", () => {
       challengeId: "challenge_1" as Id<"challenges">,
       challengerId: "user_1" as Id<"users">,
       opponentId: "user_2" as Id<"users">,
-      sessionItems,
+      themes: themesFromSessionItems(sessionItems), languages: SPANISH_PLAYERS,
       sourceType: "boss",
       weeklyGoalId: "goal_1" as Id<"weeklyGoals">,
       bossType: "mini",
@@ -87,11 +94,11 @@ describe("session creation helpers", () => {
 
     expect(result.status).toBe("active");
     expect(result.themeIds).toEqual(["theme_1", "theme_2"]);
-    expect(result.sessionItems).toHaveLength(3);
+    expect(result.decks.es?.sessionItems).toHaveLength(3);
     expect(result.itemOrder).toHaveLength(3);
     expect([...result.itemOrder].sort((a, b) => a - b)).toEqual([0, 1, 2]);
-    expect(result.duelQuestions).toHaveLength(3);
-    const firstQuestion = result.duelQuestions[0];
+    expect(requireSpanishDeck(result).duelQuestions).toHaveLength(3);
+    const firstQuestion = requireSpanishDeck(result).duelQuestions[0];
     if (firstQuestion.kind !== "word") throw new Error("expected word question");
     expect(firstQuestion.options).toHaveLength(4);
     expect(result.duelDifficultyPreset).toBe("medium");
@@ -115,7 +122,7 @@ describe("session creation helpers", () => {
     const result = buildDuelSession({
       challengerId: "user_1" as Id<"users">,
       opponentId: "user_2" as Id<"users">,
-      sessionItems: relayWords,
+      themes: themesFromSessionItems(relayWords), languages: SPANISH_PLAYERS,
       sourceType: "normal",
       duelMode: "relay",
       createdAt: 1,
@@ -127,10 +134,10 @@ describe("session creation helpers", () => {
     expect(result.relayResolvedIndices).toEqual([]);
     expect(result.relayHardUpgradeIndices).toEqual([]);
     expect(result.relayHardBudget).toEqual({ challenger: 1, opponent: 1 });
-    expect(result.relayHardQuestions).toHaveLength(2);
+    expect(requireSpanishDeck(result).relayHardQuestions).toHaveLength(2);
     // Base and hard relay snapshots are both 6 options, worth a flat point.
-    const baseQ = result.duelQuestions[0];
-    const hardQ = result.relayHardQuestions?.[0];
+    const baseQ = requireSpanishDeck(result).duelQuestions[0];
+    const hardQ = requireSpanishDeck(result).relayHardQuestions?.[0];
     if (baseQ.kind !== "word") throw new Error("expected word question");
     if (!hardQ || hardQ.kind !== "word") throw new Error("expected word question");
     expect(baseQ.options).toHaveLength(6);
@@ -148,7 +155,7 @@ describe("session creation helpers", () => {
     const result = buildDuelSession({
       challengerId: "user_1" as Id<"users">,
       opponentId: "user_2" as Id<"users">,
-      sessionItems: mixedItems,
+      themes: themesFromSessionItems(mixedItems), languages: SPANISH_PLAYERS,
       sourceType: "normal",
       duelMode: "relay",
       createdAt: 1,
@@ -160,8 +167,8 @@ describe("session creation helpers", () => {
       (sessionIndex) => mixedItems[sessionIndex].kind === "sentence"
     );
     expect(sentenceBaseIndex).toBeGreaterThanOrEqual(0);
-    const base = result.duelQuestions?.[sentenceBaseIndex as number];
-    const hard = result.relayHardQuestions?.[sentenceBaseIndex as number];
+    const base = requireSpanishDeck(result).duelQuestions?.[sentenceBaseIndex as number];
+    const hard = requireSpanishDeck(result).relayHardQuestions?.[sentenceBaseIndex as number];
     if (base?.kind !== "sentence" || hard?.kind !== "sentence") {
       throw new Error("expected sentence questions in both sets");
     }
@@ -185,7 +192,7 @@ describe("session creation helpers", () => {
     const result = buildDuelSession({
       challengerId: "user_1" as Id<"users">,
       opponentId: "user_2" as Id<"users">,
-      sessionItems: sentenceItems,
+      themes: themesFromSessionItems(sentenceItems), languages: SPANISH_PLAYERS,
       sourceType: "normal",
       duelMode: "tbt",
       createdAt: 1,
@@ -194,8 +201,8 @@ describe("session creation helpers", () => {
     expect(result.duelMode).toBe("tbt");
     expect(result.tbtTurn).toBe("challenger");
     expect(result.relayPhase).toBeUndefined();
-    expect(result.duelQuestions).toHaveLength(1);
-    expect(result.duelQuestions[0].kind).toBe("sentence");
+    expect(requireSpanishDeck(result).duelQuestions).toHaveLength(1);
+    expect(requireSpanishDeck(result).duelQuestions[0].kind).toBe("sentence");
   });
 
   it("rejects Tag Team duel sessions with word entries", () => {
@@ -203,7 +210,7 @@ describe("session creation helpers", () => {
       buildDuelSession({
         challengerId: "user_1" as Id<"users">,
         opponentId: "user_2" as Id<"users">,
-        sessionItems,
+        themes: themesFromSessionItems(sessionItems), languages: SPANISH_PLAYERS,
         sourceType: "normal",
         duelMode: "tbt",
         createdAt: 1,
@@ -215,7 +222,7 @@ describe("session creation helpers", () => {
     const result = buildDuelSession({
       challengerId: "user_1" as Id<"users">,
       opponentId: "user_2" as Id<"users">,
-      sessionItems,
+      themes: themesFromSessionItems(sessionItems), languages: SPANISH_PLAYERS,
       sourceType: "normal",
       duelMode: "pvp",
       createdAt: 1,
@@ -223,12 +230,12 @@ describe("session creation helpers", () => {
 
     expect(result.relayPicker).toBeUndefined();
     expect(result.relayPhase).toBeUndefined();
-    expect(result.relayHardQuestions).toBeUndefined();
+    expect(requireSpanishDeck(result).relayHardQuestions).toBeUndefined();
     expect(result.relayHardBudget).toBeUndefined();
   });
 
   it("builds persisted solo-practice sessions without challenge or duel fields", () => {
-    const result = buildSoloPracticeSession({
+    const result = buildSoloPracticeSession({ language: "es",
       userId: "user_1" as Id<"users">,
       sessionItems,
       sourceType: "spaced_repetition",
@@ -253,13 +260,13 @@ describe("session creation helpers", () => {
     expect("seed" in result).toBe(false);
     expect("challengerId" in result).toBe(false);
     expect("opponentId" in result).toBe(false);
-    expect("duelQuestions" in result).toBe(false);
+    expect("decks" in result).toBe(false);
   });
 
   it("builds boss solo-practice sessions with mixed word + sentence items", () => {
     const mixedItems: SessionItem[] = [sessionItems[0], sentenceSessionItem];
 
-    const result = buildSoloPracticeSession({
+    const result = buildSoloPracticeSession({ language: "es",
       userId: "user_1" as Id<"users">,
       sessionItems: mixedItems,
       sourceType: "boss",
@@ -282,7 +289,7 @@ describe("session creation helpers", () => {
   });
 
   it("builds spaced-repetition solo practice with sentence items", () => {
-    const result = buildSoloPracticeSession({
+    const result = buildSoloPracticeSession({ language: "es",
       userId: "user_1" as Id<"users">,
       sessionItems: [sentenceSessionItem],
       sourceType: "spaced_repetition",
@@ -306,7 +313,7 @@ describe("session creation helpers", () => {
 
   it("rejects empty inputs at each creation boundary", () => {
     expect(() =>
-      buildChallengeInvite({
+      buildChallengeInvite({ languages: SPANISH_PLAYERS,
         challengerId: "user_1" as Id<"users">,
         opponentId: "user_1" as Id<"users">,
         themeIds: ["theme_1" as Id<"themes">],
@@ -317,7 +324,7 @@ describe("session creation helpers", () => {
     ).toThrow("Cannot challenge yourself");
 
     expect(() =>
-      buildChallengeInvite({
+      buildChallengeInvite({ languages: SPANISH_PLAYERS,
         challengerId: "user_1" as Id<"users">,
         opponentId: "user_2" as Id<"users">,
         themeIds: [],
@@ -331,7 +338,7 @@ describe("session creation helpers", () => {
       buildDuelSession({
         challengerId: "user_1" as Id<"users">,
         opponentId: "user_2" as Id<"users">,
-        sessionItems: [],
+        themes: themesFromSessionItems([]), languages: SPANISH_PLAYERS,
         sourceType: "normal",
         duelMode: "pvp",
         createdAt: 1,
@@ -339,7 +346,7 @@ describe("session creation helpers", () => {
     ).toThrow("Duel requires at least one session item");
 
     expect(() =>
-      buildSoloPracticeSession({
+      buildSoloPracticeSession({ language: "es",
         userId: "user_1" as Id<"users">,
         sessionItems: [],
         sourceType: "weekly_goal",
@@ -375,7 +382,7 @@ describe("session source field boundaries", () => {
     [{ sourceType: "spaced_repetition", weeklyGoalId: "goal" }, "require spacedRepetitionStep"],
     [{ sourceType: "spaced_repetition", weeklyGoalId: "goal", spacedRepetitionStep: 1, bossType: "mini" }, "cannot include bossType"],
   ])("rejects inconsistent duel source %j", (source, message) => {
-    expect(() => buildDuelSession({ challengerId: "a", opponentId: "b", duelMode: "pvp", createdAt: 1, sessionItems, ...source } as Parameters<typeof buildDuelSession>[0])).toThrow(message as string);
+    expect(() => buildDuelSession({ challengerId: "a", opponentId: "b", duelMode: "pvp", createdAt: 1, themes: themesFromSessionItems(sessionItems), languages: SPANISH_PLAYERS, ...source } as Parameters<typeof buildDuelSession>[0])).toThrow(message as string);
   });
   it.each([
     [{ sourceType: "weekly_goal", bossType: "mini" }, "cannot include boss or repetition fields"],
@@ -385,6 +392,6 @@ describe("session source field boundaries", () => {
     [{ sourceType: "spaced_repetition", bossType: "big", spacedRepetitionStep: 1 }, "cannot include bossType"],
     [{ sourceType: "spaced_repetition" }, "requires spacedRepetitionStep"],
   ])("rejects inconsistent solo source %j", (source, message) => {
-    expect(() => buildSoloPracticeSession({ userId: "user", weeklyGoalId: "goal", sessionItems, startsInLearning: false, createdAt: 1, ...source } as Parameters<typeof buildSoloPracticeSession>[0])).toThrow(message as string);
+    expect(() => buildSoloPracticeSession({ language: "es", userId: "user", weeklyGoalId: "goal", sessionItems, startsInLearning: false, createdAt: 1, ...source } as Parameters<typeof buildSoloPracticeSession>[0])).toThrow(message as string);
   });
 });

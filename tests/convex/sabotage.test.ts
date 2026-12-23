@@ -8,6 +8,7 @@ import {
   findRowById,
   patchRow,
 } from "./testUtils/inMemoryDb";
+import { sameLanguageDuel } from "@/tests/testUtils/languageFixtures";
 
 type UserDoc = Pick<
   Doc<"users">,
@@ -22,7 +23,8 @@ type DuelDoc = Partial<Doc<"duels">> &
     | "challengerId"
     | "opponentId"
     | "themeIds"
-    | "sessionItems"
+    | "languages"
+    | "decks"
     | "sourceType"
     | "duelMode"
     | "status"
@@ -77,7 +79,7 @@ function duelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
     challengerId: "user_1" as Id<"users">,
     opponentId: "user_2" as Id<"users">,
     themeIds: ["theme_1" as Id<"themes">],
-    sessionItems: [],
+    ...sameLanguageDuel({ sessionItems: [] }),
     sourceType: "normal",
     duelMode: "pvp",
     status: "active",
@@ -258,7 +260,7 @@ describe("sendSabotage", () => {
   // while PvE/self-duel sentence rounds still reject (their tool is the hint
   // pool), and the shared cap + one-per-question rule still hold on sentences.
   const sentenceDuelOverrides: Partial<DuelDoc> = {
-    sessionItems: [
+    ...sameLanguageDuel({ sessionItems: [
       {
         kind: "sentence",
         englishPrompt: "I want coffee",
@@ -269,8 +271,7 @@ describe("sendSabotage", () => {
         themeId: "theme_1" as Id<"themes">,
         themeName: "Cafe",
       },
-    ],
-    duelQuestions: [
+    ], duelQuestions: [
       {
         kind: "sentence",
         englishPrompt: "I want coffee",
@@ -278,7 +279,7 @@ describe("sendSabotage", () => {
         tilePool: ["Quiero", "cafe", "leche"],
         tileMeanings: [null, null, null],
       },
-    ],
+    ] }),
     itemOrder: [0],
   };
 

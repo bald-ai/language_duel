@@ -6,19 +6,14 @@ import {
   createIndexedQuery,
   findRowById,
 } from "./testUtils/inMemoryDb";
+import { themeSentence, themeWord } from "@/tests/testUtils/languageFixtures";
+import type { ThemeWord } from "@/lib/themes/languageVersions";
 
 type UserDoc = {
   _id: Id<"users">;
   _creationTime: number;
   clerkId: string;
   email: string;
-};
-
-type ThemeWord = {
-  word: string;
-  answer: string;
-  wrongAnswers: string[];
-  ttsStorageId?: Id<"_storage">;
 };
 
 type ThemeDoc = {
@@ -134,7 +129,7 @@ function seedOwnedTheme(db: InMemoryDb, ownerId: Id<"users">): void {
     contentType: "word",
     wordType: "nouns",
     words: [
-      { word: "a", answer: "b", wrongAnswers: ["1", "2", "3"], ttsStorageId: STORAGE_ID },
+      themeWord({ word: "a", answer: "b", wrongAnswers: ["1", "2", "3"], ttsStorageId: STORAGE_ID }),
     ],
     createdAt: Date.now(),
     ownerId,
@@ -219,12 +214,12 @@ describe("themes.getTtsStorageUrl authorization", () => {
       description: "d",
       contentType: "sentence",
       sentenceRounds: [
-        {
+        themeSentence({
           englishPrompt: "The cat sleeps",
           targetSentence: "El gato duerme",
           distractors: ["a", "b", "c"],
           ttsStorageId: STORAGE_ID,
-        },
+        }),
       ],
       createdAt: Date.now(),
       ownerId,
@@ -251,11 +246,11 @@ describe("themes.getTtsStorageUrl authorization", () => {
       description: "d",
       contentType: "sentence",
       sentenceRounds: [
-        {
+        themeSentence({
           englishPrompt: "The cat sleeps",
           targetSentence: "El gato duerme",
           distractors: ["a", "b", "c"],
-        },
+        }),
       ],
       createdAt: Date.now(),
       ownerId,
@@ -271,12 +266,12 @@ describe("themes.getTtsStorageUrl authorization", () => {
       description: "d",
       contentType: "sentence",
       sentenceRounds: [
-        {
+        themeSentence({
           englishPrompt: "The cat sleeps",
           targetSentence: "El gato duerme",
           distractors: ["a", "b", "c"],
           ttsStorageId: STORAGE_ID,
-        },
+        }),
       ],
       lockedAt: Date.now(),
       createdAt: Date.now(),
@@ -302,7 +297,7 @@ describe("themes.getTtsStorageUrl authorization", () => {
       description: "d",
       contentType: "word",
       wordType: "nouns",
-      words: [{ word: "a", answer: "b", wrongAnswers: ["1", "2", "3"] }],
+      words: [themeWord({ word: "a", answer: "b", wrongAnswers: ["1", "2", "3"] })],
       createdAt: Date.now(),
       ownerId,
       visibility: "private",
@@ -318,7 +313,7 @@ describe("themes.getTtsStorageUrl authorization", () => {
       contentType: "word",
       wordType: "nouns",
       words: [
-        { word: "a", answer: "b", wrongAnswers: ["1", "2", "3"], ttsStorageId: STORAGE_ID },
+        themeWord({ word: "a", answer: "b", wrongAnswers: ["1", "2", "3"], ttsStorageId: STORAGE_ID }),
       ],
       lockedAt: Date.now(),
       createdAt: Date.now(),

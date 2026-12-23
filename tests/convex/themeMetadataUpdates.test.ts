@@ -2,12 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { handleUpdateTheme } from "@/convex/themes/mutations";
 import { createAuthCtx, createIndexedQuery } from "./testUtils/inMemoryDb";
+import { themeSentence, themeWord } from "@/tests/testUtils/languageFixtures";
 const themeId = "theme" as Id<"themes">;
 const userId = "user" as Id<"users">;
 const base = { _id: themeId, _creationTime: 1, createdAt: 1, ownerId: userId, name: "ORIGINAL", description: "Original description" };
 const themes: Doc<"themes">[] = [
-  { wordType: "nouns", visibility: "private", ...base, contentType: "word", words: [{ word: "cat", answer: "gato", wrongAnswers: ["perro"], ttsStorageId: "audio" as Id<"_storage"> }] },
-  { visibility: "private", ...base, contentType: "sentence", sentenceRounds: [{ englishPrompt: "I want coffee", targetSentence: "Quiero cafe", distractors: ["pan", "leche", "agua"], wordMeanings: ["I want", "coffee"], freeWordPositions: [1], ttsStorageId: "audio" as Id<"_storage"> }] },
+  { wordType: "nouns", visibility: "private", ...base, contentType: "word", words: [themeWord({ word: "cat", answer: "gato", wrongAnswers: ["perro"], ttsStorageId: "audio" as Id<"_storage"> })] },
+  { visibility: "private", ...base, contentType: "sentence", sentenceRounds: [themeSentence({ englishPrompt: "I want coffee", targetSentence: "Quiero cafe", distractors: ["pan", "leche", "agua"], wordMeanings: ["I want", "coffee"], freeWordPositions: [1], ttsStorageId: "audio" as Id<"_storage"> })] },
 ];
 function fixture(initial: Doc<"themes">) {
   let stored = initial;

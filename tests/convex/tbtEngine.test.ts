@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Doc } from "@/convex/_generated/dataModel";
 import {
-  TBT_BOARD_ROLE,
+  TBT_SHARED_BOARD_ROLE,
   buildInitialTbtState,
   buildTbtAdvancePatch,
   isTbtLastSentence,
@@ -9,20 +8,13 @@ import {
   tbtOpener,
 } from "@/lib/duel/tbtEngine";
 
-// A deck of `n` placeholder sentence questions. The engine only reads `.length`,
-// so the content is irrelevant — it just has to type-check as a sentence question.
-function deck(n: number): NonNullable<Doc<"duels">["duelQuestions"]> {
-  return Array.from({ length: n }, () => ({
-    kind: "sentence" as const,
-    englishPrompt: "I eat bread",
-    targetSentence: "Yo como pan",
-    tilePool: ["Yo", "como", "pan"],
-    tileMeanings: [null, null, null],
-  }));
+// The played order of an `n`-sentence deck. The engine only reads its length.
+function order(n: number): number[] {
+  return Array.from({ length: n }, (_, index) => index);
 }
 
 describe("tbtEngine", () => {
-  describe("tbtOpener / otherRole / TBT_BOARD_ROLE", () => {
+  describe("tbtOpener / otherRole / TBT_SHARED_BOARD_ROLE", () => {
     it("alternates the opener by sentence index (even → challenger, odd → opponent)", () => {
       expect(tbtOpener(0)).toBe("challenger");
       expect(tbtOpener(1)).toBe("opponent");
@@ -36,7 +28,7 @@ describe("tbtEngine", () => {
     });
 
     it("uses the challenger slot as the single shared board", () => {
-      expect(TBT_BOARD_ROLE).toBe("challenger");
+      expect(TBT_SHARED_BOARD_ROLE).toBe("challenger");
     });
   });
 
@@ -48,20 +40,20 @@ describe("tbtEngine", () => {
 
   describe("isTbtLastSentence", () => {
     it("is true only on the final sentence", () => {
-      expect(isTbtLastSentence({ currentItemIndex: 0, duelQuestions: deck(3) })).toBe(false);
-      expect(isTbtLastSentence({ currentItemIndex: 1, duelQuestions: deck(3) })).toBe(false);
-      expect(isTbtLastSentence({ currentItemIndex: 2, duelQuestions: deck(3) })).toBe(true);
+      expect(isTbtLastSentence({ currentItemIndex: 0, itemOrder: order(3) })).toBe(false);
+      expect(isTbtLastSentence({ currentItemIndex: 1, itemOrder: order(3) })).toBe(false);
+      expect(isTbtLastSentence({ currentItemIndex: 2, itemOrder: order(3) })).toBe(true);
     });
 
     it("treats a single-sentence deck as already last", () => {
-      expect(isTbtLastSentence({ currentItemIndex: 0, duelQuestions: deck(1) })).toBe(true);
+      expect(isTbtLastSentence({ currentItemIndex: 0, itemOrder: order(1) })).toBe(true);
     });
   });
 
   describe("buildTbtAdvancePatch", () => {
     it("on a finished sentence, banks a SHARED point (+1 both) and re-anchors the clock", () => {
       const patch = buildTbtAdvancePatch(
-        { currentItemIndex: 0, duelQuestions: deck(3), challengerScore: 2, opponentScore: 2 },
+        { currentItemIndex: 0, itemOrder: order(3), challengerScore: 2, opponentScore: 2 },
         999,
         { bankPoint: true }
       );
@@ -78,7 +70,7 @@ describe("tbtEngine", () => {
 
     it("on a timed-out sentence, banks NOTHING but still advances and re-anchors", () => {
       const patch = buildTbtAdvancePatch(
-        { currentItemIndex: 0, duelQuestions: deck(3), challengerScore: 2, opponentScore: 2 },
+        { currentItemIndex: 0, itemOrder: order(3), challengerScore: 2, opponentScore: 2 },
         999,
         { bankPoint: false }
       );
@@ -92,7 +84,7 @@ describe("tbtEngine", () => {
 
     it("banks the final shared point, clamps the index, and clears the turn pointer", () => {
       const patch = buildTbtAdvancePatch(
-        { currentItemIndex: 2, duelQuestions: deck(3), challengerScore: 2, opponentScore: 2 },
+        { currentItemIndex: 2, itemOrder: order(3), challengerScore: 2, opponentScore: 2 },
         999,
         { bankPoint: true }
       );
@@ -107,7 +99,7 @@ describe("tbtEngine", () => {
 
     it("resets the shared countdown fields so the next reveal starts fresh", () => {
       const patch = buildTbtAdvancePatch(
-        { currentItemIndex: 0, duelQuestions: deck(3), challengerScore: 0, opponentScore: 0 },
+        { currentItemIndex: 0, itemOrder: order(3), challengerScore: 0, opponentScore: 0 },
         100,
         { bankPoint: true }
       );
@@ -124,7 +116,7 @@ describe("tbtEngine", () => {
       let opponentScore = 0;
       for (let i = 0; i < 3; i++) {
         const patch = buildTbtAdvancePatch(
-          { currentItemIndex: i, duelQuestions: deck(3), challengerScore, opponentScore },
+          { currentItemIndex: i, itemOrder: order(3), challengerScore, opponentScore },
           i,
           { bankPoint: true }
         );

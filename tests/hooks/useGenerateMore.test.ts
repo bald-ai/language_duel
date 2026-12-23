@@ -23,7 +23,7 @@ describe("useGenerateMore", () => {
     const { result } = renderHook(() => useGenerateMore());
 
     await act(async () => {
-      await result.current.generate("Animals", "nouns", ["cat"]);
+      await result.current.generate("Animals", "nouns", "es", ["cat"]);
     });
 
     expect(generateMoreWordsMock).toHaveBeenCalledWith({
@@ -47,7 +47,7 @@ describe("useGenerateMore", () => {
 
     let generatePromise: Promise<unknown> | undefined;
     act(() => {
-      generatePromise = result.current.generate("Animals", "nouns", ["cat"]);
+      generatePromise = result.current.generate("Animals", "nouns", "es", ["cat"]);
     });
 
     expect(result.current.isGenerating).toBe(true);
@@ -78,7 +78,7 @@ describe("useGenerateMore", () => {
     const { result } = renderHook(() => useGenerateMore());
 
     await act(async () => {
-      await result.current.generate("Animals", "nouns", []);
+      await result.current.generate("Animals", "nouns", "es", []);
     });
 
     const payload = generateMoreWordsMock.mock.calls[0][0];
@@ -89,16 +89,16 @@ describe("useGenerateMore", () => {
     const generated = [{ word: "dog", answer: "perro", wrongAnswers: ["gato"] }];
     generateMoreWordsMock.mockResolvedValueOnce({ success: false, error: "No credits" }).mockResolvedValueOnce({ success: true, data: generated });
     const { result } = renderHook(useGenerateMore);
-    await act(async () => { await expect(result.current.generate("Animals", "nouns", ["cat"])).resolves.toBeNull(); });
+    await act(async () => { await expect(result.current.generate("Animals", "nouns", "es", ["cat"])).resolves.toBeNull(); });
     expect(result.current).toMatchObject({ error: "No credits", isGenerating: false });
-    await act(async () => { await expect(result.current.generate("Animals", "nouns", ["cat"])).resolves.toEqual(generated); });
+    await act(async () => { await expect(result.current.generate("Animals", "nouns", "es", ["cat"])).resolves.toEqual(generated); });
     expect(result.current).toMatchObject({ error: null, isGenerating: false });
   });
 
   it.each([new Error("Offline"), "Offline"])("clears pending state and shows a useful error after a thrown failure: %s", async failure => {
     generateMoreWordsMock.mockRejectedValue(failure);
     const { result } = renderHook(useGenerateMore);
-    await act(async () => { await expect(result.current.generate("Animals", "nouns", ["cat"])).resolves.toBeNull(); });
+    await act(async () => { await expect(result.current.generate("Animals", "nouns", "es", ["cat"])).resolves.toBeNull(); });
     expect(result.current.isGenerating).toBe(false);
     expect(result.current.error).toBe(failure instanceof Error ? "Offline" : "Failed to generate words. Please try again.");
     act(() => result.current.reset());

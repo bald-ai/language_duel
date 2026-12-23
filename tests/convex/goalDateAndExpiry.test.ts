@@ -10,7 +10,7 @@ const dateHandler = (setGoalEndDate as unknown as { _handler: (ctx: unknown, arg
 const expiryHandler = (createDraftExpiryNotification as unknown as { _handler: (ctx: unknown, args: { goalId: Id<"weeklyGoals">; now: number }) => Promise<{ created: boolean }> })._handler;
 const expiring = (getDraftGoalsExpiringSoon as unknown as { _handler: (ctx: unknown, args: object) => Promise<Doc<"weeklyGoals">[]> })._handler;
 function fixture() {
-  const goal: Doc<"weeklyGoals"> = { _id: goalId, _creationTime: 1, createdAt: now, mode: "shared", creatorId: userId, partnerId: "partner" as Id<"users">, status: "draft", creatorLocked: false, partnerLocked: false, miniBossStatus: "unavailable", bigBossStatus: "unavailable", themes: [] };
+  const goal: Doc<"weeklyGoals"> = { creatorLanguage: "es", partnerLanguage: "es",  _id: goalId, _creationTime: 1, createdAt: now, mode: "shared", creatorId: userId, partnerId: "partner" as Id<"users">, status: "draft", creatorLocked: false, partnerLocked: false, miniBossStatus: "unavailable", bigBossStatus: "unavailable", themes: [] };
   const goals = [goal];
   const users = [{ nickname: "Learner", _id: userId, clerkId: "clerk" }, { _id: goal.partnerId!, clerkId: "partner" }, { _id: "outsider", clerkId: "outsider" }];
   const notifications: Extract<Doc<"notifications">, { type: "weekly_goal_draft_expiring" }>[] = [];

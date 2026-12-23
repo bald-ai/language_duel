@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { useDuelPhaseState } from "@/app/duel/[duelId]/hooks/useDuelPhaseState";
 import { TRANSITION_COUNTDOWN_SECONDS } from "@/lib/duelConstants";
+import { sameLanguageDuel } from "@/tests/testUtils/languageFixtures";
 
 function duel(): Doc<"duels"> {
   return { duelDifficultyPreset: "easy",
@@ -11,10 +12,9 @@ function duel(): Doc<"duels"> {
     duelMode: "pvp", status: "active", createdAt: 1, currentItemIndex: 0, itemOrder: [0, 1],
     challengerAnswered: false, opponentAnswered: false, challengerScore: 0, opponentScore: 0,
     seed: 1, hintPoolUsed: [], sentenceHintPoolUsed: [], currentQuestionHintFired: false,
-    sessionItems: ["cat", "dog"].map((word, index) => ({ kind: "word", word, answer: index ? "perro" : "gato",
-      wrongAnswers: ["casa", "mesa", "pan"], themeId: "theme" as Id<"themes">, themeName: "Animals" })),
-    duelQuestions: ["gato", "perro"].map(answer => ({ kind: "word", options: [answer, "casa", "mesa", "pan"],
-      correctOption: answer, difficulty: "easy", points: 1 })),
+    ...sameLanguageDuel({ sessionItems: ["cat", "dog"].map((word, index) => ({ kind: "word", word, answer: index ? "perro" : "gato",
+      wrongAnswers: ["casa", "mesa", "pan"], themeId: "theme" as Id<"themes">, themeName: "Animals" })), duelQuestions: ["gato", "perro"].map(answer => ({ kind: "word", options: [answer, "casa", "mesa", "pan"],
+      correctOption: answer, difficulty: "easy", points: 1 })) }),
   };
 }
 afterEach(() => vi.useRealTimers());

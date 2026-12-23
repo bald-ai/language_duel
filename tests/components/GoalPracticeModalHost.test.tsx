@@ -99,7 +99,7 @@ it("shows loading until the query resolves and allows closing a failed practice 
   expect(screen.queryByText("Loading goal themes...")).not.toBeNull();
   expect(screen.queryByRole("button")).toBeNull();
   expect(soloModalProps).not.toHaveBeenCalled();
-  view.rerender(<GoalPracticeModalHost {...props} weeklyGoalPracticeThemes={{ ok: false, message: "Theme no longer available" }} />);
+  view.rerender(<GoalPracticeModalHost {...props} weeklyGoalPracticeThemes={{ language: "es", ok: false, message: "Theme no longer available" }} />);
   expect(screen.queryByText("Theme no longer available")).not.toBeNull();
   expect(screen.queryByText("Loading goal themes...")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Close" }));
@@ -109,7 +109,7 @@ it("shows loading until the query resolves and allows closing a failed practice 
 it("explains snapshot practice and retains the supplied launch and close actions", () => {
   const onContinue = vi.fn(), onClose = vi.fn();
   render(<GoalPracticeModalHost goalId={"goal_1" as Id<"weeklyGoals">} onContinue={onContinue} onClose={onClose}
-    weeklyGoalPracticeThemes={{ ok: true, weeklyGoalId: "goal_1" as Id<"weeklyGoals">, source: "snapshot", themes: [wordTheme, sentenceTheme] }} />);
+    weeklyGoalPracticeThemes={{ language: "es", ok: true, weeklyGoalId: "goal_1" as Id<"weeklyGoals">, source: "snapshot", themes: [wordTheme, sentenceTheme] }} />);
   const props = soloModalProps.mock.calls[0][0];
   expect(props.themeSelectorNotice).toContain("snapshot taken when this goal was locked");
   expect(props.forceThemeSelectorFirst).toBe(true);

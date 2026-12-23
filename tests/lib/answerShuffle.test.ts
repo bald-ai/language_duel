@@ -19,15 +19,15 @@ describe("answerShuffle", () => {
     const result = buildDuelQuestionSnapshot({ word: "x", answer: "y", wrongAnswers: [] }, 0, {
       level: "easy",
       wrongCount: 3,
-    });
+    }, "es");
     expect(result.options).toEqual([]);
     expect(result.correctOption).toBe("y");
   });
 
   it("shuffles deterministically for easy/medium", () => {
     const difficulty: ShuffleDifficultyInfo = { level: "easy", wrongCount: 3 };
-    const first = buildDuelQuestionSnapshot(word, 1, difficulty);
-    const second = buildDuelQuestionSnapshot(word, 1, difficulty);
+    const first = buildDuelQuestionSnapshot(word, 1, difficulty, "es");
+    const second = buildDuelQuestionSnapshot(word, 1, difficulty, "es");
     expect(first.options).toEqual(second.options);
     expect(first.options).toContain(word.answer);
     expect(first.options.length).toBe(4);
@@ -36,7 +36,7 @@ describe("answerShuffle", () => {
 
   it("hard mode emits 6 options including None of the above", () => {
     const difficulty: ShuffleDifficultyInfo = { level: "hard", wrongCount: 5 };
-    const result = buildDuelQuestionSnapshot(word, 2, difficulty);
+    const result = buildDuelQuestionSnapshot(word, 2, difficulty, "es");
 
     expect(result.options.length).toBe(6);
     expect(result.options).toContain(NONE_OF_ABOVE);
@@ -56,7 +56,7 @@ describe("answerShuffle", () => {
     let foundNormal = false;
 
     for (let i = 0; i < 50; i++) {
-      const result = buildDuelQuestionSnapshot(word, i, difficulty);
+      const result = buildDuelQuestionSnapshot(word, i, difficulty, "es");
       expect(result.options.length).toBe(6);
       expect(result.options).toContain(NONE_OF_ABOVE);
 
@@ -103,7 +103,7 @@ describe("answerShuffle", () => {
       },
     ];
 
-    const result = buildDuelQuestionSet(items, [1, 0], "hard");
+    const result = buildDuelQuestionSet(items, [1, 0], "es", "hard");
 
     expect(result).toHaveLength(2);
     for (const snapshot of result) {
@@ -147,7 +147,7 @@ describe("answerShuffle", () => {
       ["medium", SENTENCE_DISTRACTOR_COUNT_BY_LEVEL.medium],
       ["hard", SENTENCE_DISTRACTOR_COUNT_BY_LEVEL.hard],
     ] as const) {
-      const [snapshot] = buildDuelQuestionSet([sentenceItem], [0], preset);
+      const [snapshot] = buildDuelQuestionSet([sentenceItem], [0], "es", preset);
       if (snapshot.kind !== "sentence") throw new Error("expected sentence question");
       expect(snapshot.tilePool).toHaveLength(correctTokenCount + expectedDistractors);
       expect(countShownDistractors(snapshot.tilePool)).toBe(expectedDistractors);
@@ -172,8 +172,8 @@ describe("answerShuffle", () => {
     ];
     const correctTokenCount = 3; // "Yo como pan"
 
-    const [medium] = buildRelayQuestionSet(items, [0], "medium");
-    const [hard] = buildRelayQuestionSet(items, [0], "hard");
+    const [medium] = buildRelayQuestionSet(items, [0], "es", "medium");
+    const [hard] = buildRelayQuestionSet(items, [0], "es", "hard");
     if (medium.kind !== "sentence" || hard.kind !== "sentence") {
       throw new Error("expected sentence questions");
     }
@@ -187,7 +187,7 @@ describe("answerShuffle", () => {
 
   it("still rejects unknown session item kinds in relay question sets", () => {
     const items = [{ kind: "mystery" } as never];
-    expect(() => buildRelayQuestionSet(items, [0], "medium")).toThrow(
+    expect(() => buildRelayQuestionSet(items, [0], "es", "medium")).toThrow(
       "unknown session item kind"
     );
   });
@@ -203,7 +203,7 @@ describe("answerShuffle", () => {
         themeName: "Animals",
       },
     ];
-    const [snapshot] = buildRelayQuestionSet(items, [0], "medium");
+    const [snapshot] = buildRelayQuestionSet(items, [0], "es", "medium");
     if (snapshot.kind !== "word") throw new Error("expected word question");
     expect(snapshot.points).toBe(1);
   });

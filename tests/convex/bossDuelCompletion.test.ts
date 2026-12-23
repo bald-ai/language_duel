@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { completeWeeklyGoalMilestoneDuelInternal } from "@/convex/gameplay";
 import { createAuthCtx, createIndexedQuery } from "./testUtils/inMemoryDb";
+import { sameLanguageDuel } from "@/tests/testUtils/languageFixtures";
 
 const creatorId = "creator" as Id<"users">;
 const partnerId = "partner" as Id<"users">;
@@ -22,7 +23,7 @@ function fixture(bossType: "mini" | "big") {
     clerkId: String(id),
     email: `${id}@example.test`,
   }));
-  const goal: Doc<"weeklyGoals"> = {
+  const goal: Doc<"weeklyGoals"> = { creatorLanguage: "es", partnerLanguage: "es", 
     _id: goalId,
     _creationTime: 1,
     creatorId,
@@ -43,13 +44,13 @@ function fixture(bossType: "mini" | "big") {
       partnerCompleted: bossType === "big" || index === 0,
     })),
   };
-  const duel: Doc<"duels"> = { duelDifficultyPreset: "easy", duelQuestions: [],
+  const duel: Doc<"duels"> = { duelDifficultyPreset: "easy",
     _id: "duel" as Id<"duels">,
     _creationTime: 1,
     challengerId: creatorId,
     opponentId: partnerId,
     themeIds: ["first" as Id<"themes">],
-    sessionItems: [
+    ...sameLanguageDuel({ sessionItems: [
       {
         kind: "word",
         word: "cat",
@@ -58,7 +59,7 @@ function fixture(bossType: "mini" | "big") {
         themeId: "first" as Id<"themes">,
         themeName: "first",
       },
-    ],
+    ], duelQuestions: [] }),
     sourceType: "boss",
     bossType,
     weeklyGoalId: goalId,

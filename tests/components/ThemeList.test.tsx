@@ -4,15 +4,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ThemeList } from "@/app/themes/components/ThemeList";
 import type { ThemeWithOwner } from "@/convex/themes";
 import type { Id } from "@/convex/_generated/dataModel";
+import { themeSentence, themeWord } from "@/tests/testUtils/languageFixtures";
 const state = vi.hoisted(() => ({ goals: undefined as unknown }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }) }));
 vi.mock("convex/react", () => ({ useQuery: () => state.goals }));
 function wordTheme(overrides: Partial<Extract<ThemeWithOwner, { contentType: "word" }>> = {}): ThemeWithOwner {
-  return { _id: "word" as Id<"themes">, _creationTime: 1, createdAt: 1, ownerId: "user" as Id<"users">, name: "Animals", description: "Animal words", contentType: "word", wordType: "nouns", words: [{ word: "cat", answer: "gato", wrongAnswers: ["perro"] }], visibility: "private", isOwner: true, canEdit: true, ...overrides };
+  return { _id: "word" as Id<"themes">, _creationTime: 1, createdAt: 1, ownerId: "user" as Id<"users">, name: "Animals", description: "Animal words", contentType: "word", wordType: "nouns", words: [themeWord({ word: "cat", answer: "gato", wrongAnswers: ["perro"] })], visibility: "private", isOwner: true, canEdit: true, ...overrides };
 }
 function sentenceTheme(): ThemeWithOwner {
   const round = { englishPrompt: "I eat bread", targetSentence: "Yo como pan", wordMeanings: ["I", "eat", "bread"], freeWordPositions: [], distractors: ["Tu"], ttsStorageId: "audio" as Id<"_storage"> };
-  return { _id: "sentence" as Id<"themes">, _creationTime: 1, createdAt: 1, ownerId: "friend" as Id<"users">, name: "Food", description: "Food sentences", contentType: "sentence", sentenceRounds: [round, { ...round, englishPrompt: "You eat bread", targetSentence: "Tu comes pan" }], visibility: "shared", isOwner: false, canEdit: false, ownerNickname: "Friend" };
+  return { _id: "sentence" as Id<"themes">, _creationTime: 1, createdAt: 1, ownerId: "friend" as Id<"users">, name: "Food", description: "Food sentences", contentType: "sentence", sentenceRounds: [round, themeSentence({ ...round, englishPrompt: "You eat bread", targetSentence: "Tu comes pan" })], visibility: "shared", isOwner: false, canEdit: false, ownerNickname: "Friend" };
 }
 function props(overrides: Partial<ComponentProps<typeof ThemeList>> = {}): ComponentProps<typeof ThemeList> {
   return { themes: [wordTheme(), sentenceTheme()], deletingThemeId: null, duplicatingThemeId: null, onOpenTheme: vi.fn(), onDeleteTheme: vi.fn(), onDuplicateTheme: vi.fn(), onGenerateNew: vi.fn(), onBack: vi.fn(), ...overrides };

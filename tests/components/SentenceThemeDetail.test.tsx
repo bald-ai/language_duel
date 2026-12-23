@@ -100,10 +100,10 @@ describe("sentence theme detail", () => {
     const p = { round: { ...round, wordMeanings: undefined }, index: 2, canEdit: true,
       issues: { isDuplicate: false, englishHasIssue: false, targetSentenceHasIssue: false, distractorHasIssue: new Set<number>(), issueMessage: null },
       onEditField: vi.fn(), onToggleFreeWord: vi.fn(), onDeleteRound: vi.fn() };
-    const { rerender } = render(<SentenceRoundCard {...p} />);
+    const { rerender } = render(<SentenceRoundCard language="es" {...p} />);
     fireEvent.click(screen.getByTestId("sentence-round-2-play-tts"));
     expect(screen.getByTestId("sentence-round-2-free-word-1-meaning").textContent).toBe("placeholder");
-    rerender(<SentenceRoundCard {...p} canEdit={false} round={{ ...round, targetSentence: "" }} />);
+    rerender(<SentenceRoundCard language="es" {...p} canEdit={false} round={{ ...round, targetSentence: "" }} />);
     expect(screen.queryByTestId("sentence-round-2-free-word-0")).toBeNull();
     expect(screen.getByTestId("sentence-round-2-free-words").textContent).toContain("—");
   });

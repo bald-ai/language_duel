@@ -7,19 +7,14 @@ import {
   findRowById,
   insertRow,
 } from "./testUtils/inMemoryDb";
+import { themeWord } from "@/tests/testUtils/languageFixtures";
+import type { ThemeWord } from "@/lib/themes/languageVersions";
 
 type UserDoc = {
   _id: Id<"users">;
   _creationTime: number;
   clerkId: string;
   email: string;
-};
-
-type ThemeWord = {
-  word: string;
-  answer: string;
-  wrongAnswers: string[];
-  ttsStorageId?: Id<"_storage">;
 };
 
 type ThemeDoc = {
@@ -90,12 +85,12 @@ describe("themes.duplicateTheme TTS behavior", () => {
 
     const originalThemeId = "theme_original" as Id<"themes">;
     const originalWords: ThemeWord[] = [
-      {
+      themeWord({
         word: "father",
         answer: "el padre",
         wrongAnswers: ["el padrino", "el patrón", "el papá", "el tío", "el abuelo", "el hijo"],
         ttsStorageId: "kg27g8aq7p579pedtb4zdm9zw980wmq1" as Id<"_storage">,
-      },
+      }),
     ];
 
     db.themes.push({
@@ -124,13 +119,13 @@ describe("themes.duplicateTheme TTS behavior", () => {
     const words = (duplicatedTheme as ThemeDoc).words;
     expect(words).toHaveLength(1);
     expect(words[0]?.word).toBe("father");
-    expect(words[0]?.answer).toBe("el padre");
-    expect(words[0]?.ttsStorageId).toBeUndefined();
-    expect(words[0]?.wrongAnswers).toEqual(["el padrino", "el patrón", "el papá", "el tío", "el abuelo", "el hijo"]);
+    expect(words[0]?.versions.es?.answer).toBe("el padre");
+    expect(words[0]?.versions.es?.ttsStorageId).toBeUndefined();
+    expect(words[0]?.versions.es?.wrongAnswers).toEqual(["el padrino", "el patrón", "el papá", "el tío", "el abuelo", "el hijo"]);
 
     // Ensure wrong answers are copied, not shared by reference.
-    originalWords[0]!.wrongAnswers[0] = "MUTATED";
-    expect(words[0]?.wrongAnswers[0]).toBe("el padrino");
+    originalWords[0]!.versions.es!.wrongAnswers[0] = "MUTATED";
+    expect(words[0]?.versions.es?.wrongAnswers[0]).toBe("el padrino");
   });
 
   it("rejects duplication when caller has no access to the source theme", async () => {
@@ -159,11 +154,11 @@ describe("themes.duplicateTheme TTS behavior", () => {
       description: "Only owner can see",
       contentType: "word",
       words: [
-        {
+        themeWord({
           word: "secret",
           answer: "tajemstvi",
           wrongAnswers: ["a", "b", "c"],
-        },
+        }),
       ],
       wordType: "nouns",
       createdAt: Date.now(),

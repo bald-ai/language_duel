@@ -5,6 +5,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import type { ThemeWithOwner } from "@/convex/themes";
 import { useThemesController } from "@/app/themes/hooks/useThemesController";
 import { VIEW_MODES } from "@/app/themes/constants";
+import { themeSentence, themeWord } from "@/tests/testUtils/languageFixtures";
 const mocks = vi.hoisted(() => ({ mutation: vi.fn(), query: vi.fn(), push: vi.fn(), back: vi.fn(), error: vi.fn(), success: vi.fn(), warning: vi.fn(), play: vi.fn(), fetch: vi.fn(),
   user: { llmCreditsRemaining: 100 } as { llmCreditsRemaining: number } | null | undefined }));
 const router = { push: mocks.push, back: mocks.back };
@@ -16,11 +17,11 @@ vi.mock("sonner", () => ({ toast: { success: mocks.success, error: mocks.error, 
 vi.mock("@/hooks/useTTS", () => ({ useTTS: () => ({ playTTS: mocks.play, playingWordKey: null }) }));
 const wordTheme: Extract<ThemeWithOwner, { contentType: "word" }> = { ownerId: "user_1" as import("../../convex/_generated/dataModel").Id<"users">, wordType: "nouns",
   _id: "word-theme" as Id<"themes">, _creationTime: 1, createdAt: 1, name: "ANIMALS", description: "Animals", contentType: "word",
-  words: [{ word: "cat", answer: "gato", wrongAnswers: ["perro", "pez", "vaca", "caballo", "oso", "ave"] }], isOwner: true, canEdit: true, visibility: "shared", friendsCanEdit: true,
+  words: [themeWord({ word: "cat", answer: "gato", wrongAnswers: ["perro", "pez", "vaca", "caballo", "oso", "ave"] })], isOwner: true, canEdit: true, visibility: "shared", friendsCanEdit: true,
 };
 const sentenceTheme: Extract<ThemeWithOwner, { contentType: "sentence" }> = { ownerId: "user_1" as import("../../convex/_generated/dataModel").Id<"users">, visibility: "private",
   _id: "sentence-theme" as Id<"themes">, _creationTime: 1, createdAt: 1, name: "CAFE", description: "Cafe", contentType: "sentence",
-  sentenceRounds: [{ englishPrompt: "I want coffee", targetSentence: "Quiero cafe", distractors: ["pan", "leche", "agua"], wordMeanings: ["I want", "coffee"], freeWordPositions: [] }],
+  sentenceRounds: [themeSentence({ englishPrompt: "I want coffee", targetSentence: "Quiero cafe", distractors: ["pan", "leche", "agua"], wordMeanings: ["I want", "coffee"], freeWordPositions: [] })],
   isOwner: true, canEdit: true,
 };
 beforeEach(() => { vi.resetAllMocks(); mocks.user = { llmCreditsRemaining: 100 }; mocks.mutation.mockResolvedValue("created"); vi.stubGlobal("fetch", mocks.fetch); });

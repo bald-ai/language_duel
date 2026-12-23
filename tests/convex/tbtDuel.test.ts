@@ -3,6 +3,8 @@ import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { tbtQuestionTimeout, tbtTap } from "@/convex/tbtDuel";
 import { TBT_QUESTION_TIMEOUT_MS } from "@/lib/duelConstants";
 import { createAuthCtx, createIndexedQuery, findRowById, patchRow } from "./testUtils/inMemoryDb";
+import type { DuelQuestionSnapshot } from "@/lib/answerShuffle";
+import { sameLanguageDuel } from "@/tests/testUtils/languageFixtures";
 
 type UserDoc = Pick<Doc<"users">, "_id" | "_creationTime" | "clerkId" | "email" | "name">;
 type DuelDoc = Doc<"duels">;
@@ -39,7 +41,7 @@ function userDoc(overrides: Partial<UserDoc>): UserDoc {
   };
 }
 
-function sentenceQuestion(): NonNullable<DuelDoc["duelQuestions"]>[number] {
+function sentenceQuestion(): DuelQuestionSnapshot {
   return {
     kind: "sentence",
     englishPrompt: "I eat bread",
@@ -56,7 +58,7 @@ function tbtDuelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
     challengerId: "user_1" as Id<"users">,
     opponentId: "user_2" as Id<"users">,
     themeIds: ["theme_1" as Id<"themes">],
-    sessionItems: [
+    ...sameLanguageDuel({ sessionItems: [
       {
         kind: "sentence",
         englishPrompt: "I eat bread",
@@ -77,13 +79,12 @@ function tbtDuelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
         themeId: "theme_1" as Id<"themes">,
         themeName: "Sentences",
       },
-    ],
+    ], duelQuestions: [sentenceQuestion(), sentenceQuestion()] }),
     sourceType: "normal",
     status: "active",
     createdAt: 1,
     currentItemIndex: 0,
     itemOrder: [0, 1],
-    duelQuestions: [sentenceQuestion(), sentenceQuestion()],
     challengerAnswered: false,
     opponentAnswered: false,
     challengerScore: 0,
@@ -219,17 +220,17 @@ describe("Tag Team turn and tap boundaries", () => {
     vi.spyOn(Date, "now").mockReturnValue(10_000);
     const db = seedDb(tbtDuelDoc({ questionStartTime: 10_000 }));
     await tapHandler(createCtx(db, "clerk_1"), { duelId, tileIndex: 3 });
-    expect(db.duels[0]).toMatchObject({ tbtTurn: "opponent", tbtLastWrongTileIndex: 3, currentItemIndex: 0, questionStartTime: 10_000, challengerScore: 0, opponentScore: 0 });
+    expect(db.duels[0]).toMatchObject({ tbtTurn: "opponent", tbtLastWrongTiles: { challenger: 3 }, currentItemIndex: 0, questionStartTime: 10_000, challengerScore: 0, opponentScore: 0 });
     expect(db.duels[0].sentenceProgress?.[0]).toMatchObject({ placedTileIndices: [0, 1], mistakes: 1, completed: false });
   });
   it("places a correct non-final tile and clears the old wrong-tile marker", async () => {
     vi.spyOn(Date, "now").mockReturnValue(10_000);
-    const duel = tbtDuelDoc({ questionStartTime: 10_000, tbtTurn: "opponent", tbtLastWrongTileIndex: 3 });
+    const duel = tbtDuelDoc({ questionStartTime: 10_000, tbtTurn: "opponent", tbtLastWrongTiles: { challenger: 3 } });
     duel.sentenceProgress![0].placedTileIndices = [];
     const db = seedDb(duel);
     await tapHandler(createCtx(db, "clerk_2"), { duelId, tileIndex: 0 });
     expect(db.duels[0]).toMatchObject({ tbtTurn: "challenger", currentItemIndex: 0, questionStartTime: 10_000, challengerScore: 0, opponentScore: 0 });
-    expect(db.duels[0].tbtLastWrongTileIndex).toBeUndefined();
+    expect(db.duels[0].tbtLastWrongTiles?.challenger).toBeUndefined();
     expect(db.duels[0].sentenceProgress?.[0]).toMatchObject({ placedTileIndices: [0], completed: false });
   });
   it.each(["early", "stale", "completed"])("ignores %s timeout notifications", async reason => {
@@ -241,8 +242,7 @@ describe("Tag Team turn and tap boundaries", () => {
   });
   it("completes the final shared sentence and banks one point for both players", async () => {
     vi.spyOn(Date, "now").mockReturnValue(10_000);
-    const duel = tbtDuelDoc({ questionStartTime: 10_000 });
-    duel.duelQuestions = [sentenceQuestion()]; duel.sessionItems = [duel.sessionItems[0]]; duel.itemOrder = [0];
+    const duel = tbtDuelDoc({ questionStartTime: 10_000, itemOrder: [0] });
     const db = seedDb(duel);
     await tapHandler(createCtx(db, "clerk_1"), { duelId, tileIndex: 2 });
     expect(db.duels[0]).toMatchObject({ status: "completed", challengerScore: 1, opponentScore: 1 });

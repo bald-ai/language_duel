@@ -15,6 +15,7 @@ import {
 } from "@/lib/duel/relayEngine";
 import { RELAY_ANSWER_TIMEOUT_MS } from "@/lib/duelConstants";
 import { SENTENCE_RELAY_TIMEOUT_MS } from "@/lib/themes/sentenceConstants";
+import { sameLanguageDuel } from "@/tests/testUtils/languageFixtures";
 
 function sentenceQuestion(): NonNullable<DuelDoc["duelQuestions"]>[number] {
   return {
@@ -45,17 +46,15 @@ function relayDuel(overrides: Partial<DuelDoc> = {}): DuelDoc {
     challengerId: "user_1" as DuelDoc["challengerId"],
     opponentId: "user_2" as DuelDoc["opponentId"],
     themeIds: [],
-    sessionItems: [
+    ...sameLanguageDuel({ sessionItems: [
       { kind: "word" as const, word: "w0", answer: "base0", wrongAnswers: [], themeId: "t" as never, themeName: "T" },
       { kind: "word" as const, word: "w1", answer: "base1", wrongAnswers: [], themeId: "t" as never, themeName: "T" },
-    ],
+    ], duelQuestions: [question("base0"), question("base1")], relayHardQuestions: [question("hard0"), question("hard1")] }),
     sourceType: "normal",
     status: "active",
     createdAt: 1,
     currentItemIndex: 0,
     itemOrder: [0, 1],
-    duelQuestions: [question("base0"), question("base1")],
-    relayHardQuestions: [question("hard0"), question("hard1")],
     challengerAnswered: false,
     opponentAnswered: false,
     challengerScore: 0,
@@ -134,8 +133,7 @@ describe("relayEngine", () => {
         itemOrder: [0, 1, 2, 3],
         relayResolvedIndices: [1],
         relayAssignedIndex: 2,
-        duelQuestions: [question("a"), question("b"), question("c"), question("d")],
-        relayHardQuestions: [question("a"), question("b"), question("c"), question("d")],
+        ...sameLanguageDuel({ duelQuestions: [question("a"), question("b"), question("c"), question("d")], relayHardQuestions: [question("a"), question("b"), question("c"), question("d")] }),
       });
       expect(relayRemainingPositions(duel)).toEqual([0, 3]);
     });
@@ -178,7 +176,7 @@ describe("relayEngine", () => {
     it("uses the 60s sentence window for a served sentence position", () => {
       const duel = relayDuel({
         relayAssignedIndex: 0,
-        duelQuestions: [sentenceQuestion(), question("base1")],
+        ...sameLanguageDuel({ duelQuestions: [sentenceQuestion(), question("base1")] }),
       });
       expect(relayAnswerWindowMs(duel)).toBe(SENTENCE_RELAY_TIMEOUT_MS);
     });

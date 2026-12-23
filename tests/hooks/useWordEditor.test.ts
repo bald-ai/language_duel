@@ -8,7 +8,7 @@ beforeEach(() => vi.resetAllMocks());
 describe("word editor generation state", () => {
   it("does not generate before a field is selected", async () => {
     const { result } = renderHook(useWordEditor);
-    await expect(result.current.generate("Animals", "nouns", word, [])).resolves.toBe(false);
+    await expect(result.current.generate("Animals", "nouns", "es", word, [])).resolves.toBe(false);
     expect(mocks.generate).not.toHaveBeenCalled();
   });
   it.each([["word", 64], ["answer", 96], ["wrong", 96]] as const)("enforces manual %s length without discarding the previous input", (field, max) => {
@@ -41,10 +41,10 @@ describe("word editor generation state", () => {
     act(() => result.current.startEdit(0, "word", "cat"));
     const generated = { ...word, word: "dog", answer: "el perro" };
     mocks.generate.mockResolvedValueOnce({ success: true, fieldType: "word", data: generated, prompt: "Prompt" });
-    await act(async () => { await result.current.generate("Animals", "nouns", word, ["fish"]); });
+    await act(async () => { await result.current.generate("Animals", "nouns", "es", word, ["fish"]); });
     expect(result.current).toMatchObject({ generatedValue: "dog", generatedWordData: generated, editMode: "generate", currentPrompt: "Prompt", isGenerating: false });
     mocks.generate.mockResolvedValueOnce({ success: true, fieldType: "word", data: { ...generated, word: "bear" } });
-    await act(async () => { await result.current.regenerate("Animals", "nouns", word, ["fish"]); });
+    await act(async () => { await result.current.regenerate("Animals", "nouns", "es", word, ["fish"]); });
     expect(mocks.generate).toHaveBeenLastCalledWith(expect.objectContaining({ existingWords: ["fish"], rejectedWords: ["dog"], fieldType: "word" }));
     expect(result.current.rejectedWords).toEqual(["dog"]);
     expect(result.current.generatedValue).toBe("bear");
@@ -54,7 +54,7 @@ describe("word editor generation state", () => {
     const { result } = renderHook(useWordEditor);
     act(() => result.current.startEdit(0, field, "old", 1));
     mocks.generate.mockResolvedValue({ success: true, fieldType: field, data });
-    await act(async () => { await result.current.generate("Animals", "nouns", word, ["fish"]); });
+    await act(async () => { await result.current.generate("Animals", "nouns", "es", word, ["fish"]); });
     expect(result.current.generatedValue).toBe(value);
     expect(result.current.generatedWordData).toBeNull();
     expect(mocks.generate).toHaveBeenCalledWith(expect.objectContaining({ existingWords: undefined, rejectedWords: undefined, fieldIndex: 1 }));
@@ -63,9 +63,9 @@ describe("word editor generation state", () => {
     const { result } = renderHook(useWordEditor);
     act(() => result.current.startEdit(0, "wrong", "old"));
     mocks.generate.mockResolvedValue({ success: true, fieldType: "wrong", data: { wrongAnswer: "el leon" } });
-    await act(async () => { await result.current.generate("Animals", "nouns", word, []); });
+    await act(async () => { await result.current.generate("Animals", "nouns", "es", word, []); });
     act(() => result.current.setUserFeedback(feedback));
-    await act(async () => { await result.current.regenerate("Animals", "nouns", word, []); });
+    await act(async () => { await result.current.regenerate("Animals", "nouns", "es", word, []); });
     expect(mocks.generate).toHaveBeenLastCalledWith(expect.objectContaining({ history: [
       { role: "assistant", content: "Generated: el leon" },
       { role: "user", content: feedback || "Please generate a different option" },
@@ -76,7 +76,7 @@ describe("word editor generation state", () => {
     const { result } = renderHook(useWordEditor);
     act(() => result.current.startEdit(0, "word", "cat"));
     mocks.generate.mockResolvedValue(response);
-    await act(async () => { await expect(result.current.generate("Animals", "nouns", word, [])).rejects.toThrow(); });
+    await act(async () => { await expect(result.current.generate("Animals", "nouns", "es", word, [])).rejects.toThrow(); });
     expect(result.current.isGenerating).toBe(false);
     expect(result.current.editMode).toBe("choice");
   });
@@ -84,11 +84,11 @@ describe("word editor generation state", () => {
     const { result } = renderHook(useWordEditor);
     act(() => result.current.showRegenerateConfirm("dog"));
     mocks.regenerate.mockResolvedValue({ success: true, data: { answer: "el perro", wrongAnswers: word.wrongAnswers } });
-    await act(async () => { await expect(result.current.regenerateAnswersForWord("Animals", "nouns")).resolves.toEqual({ answer: "el perro", wrongAnswers: word.wrongAnswers }); });
+    await act(async () => { await expect(result.current.regenerateAnswersForWord("Animals", "nouns", "es")).resolves.toEqual({ answer: "el perro", wrongAnswers: word.wrongAnswers }); });
     expect(mocks.regenerate).toHaveBeenCalledWith({ themeName: "Animals", wordType: "nouns", newWord: "dog" });
     expect(result.current.isRegenerating).toBe(false);
     mocks.regenerate.mockResolvedValue({ success: false, error: "Unavailable" });
-    await act(async () => { await expect(result.current.regenerateAnswersForWord("Animals", "nouns")).rejects.toThrow("Unavailable"); });
+    await act(async () => { await expect(result.current.regenerateAnswersForWord("Animals", "nouns", "es")).rejects.toThrow("Unavailable"); });
     expect(result.current.isRegenerating).toBe(false);
   });
   it("does not reopen an editor after its generation was cancelled", async () => {
@@ -97,7 +97,7 @@ describe("word editor generation state", () => {
     const { result } = renderHook(useWordEditor);
     act(() => result.current.startEdit(0, "word", "cat"));
     let pending!: Promise<boolean>;
-    act(() => { pending = result.current.generate("Animals", "nouns", word, []); });
+    act(() => { pending = result.current.generate("Animals", "nouns", "es", word, []); });
     expect(result.current.isGenerating).toBe(true);
     act(() => result.current.reset());
     await act(async () => { resolve({ success: true, fieldType: "word", data: { ...word, word: "dog" } }); await pending; });
@@ -111,7 +111,7 @@ describe("word editor generation state", () => {
     const { result } = renderHook(useWordEditor);
     act(() => result.current.startEdit(0, "word", "cat"));
     let pending!: Promise<boolean>;
-    act(() => { pending = result.current.generate("Animals", "nouns", word, []); });
+    act(() => { pending = result.current.generate("Animals", "nouns", "es", word, []); });
     act(() => result.current.startEdit(1, "answer", "el pez"));
     await act(async () => { resolve({ success: true, fieldType: "word", data: { ...word, word: "dog" } }); await pending; });
     expect(result.current).toMatchObject({ editingWordIndex: 1, editingField: "answer", manualValue: "el pez",
@@ -124,7 +124,7 @@ describe("word editor generation state", () => {
     const { result } = renderHook(useWordEditor);
     act(() => result.current.startEdit(0, "word", "cat"));
     let pending!: Promise<boolean>;
-    act(() => { pending = result.current.generate("Animals", "nouns", word, []); });
+    act(() => { pending = result.current.generate("Animals", "nouns", "es", word, []); });
     act(() => result.current.reset());
     await act(async () => { reject(new Error("Offline")); await expect(pending).resolves.toBe(false); });
     expect(result.current.isGenerating).toBe(false);
@@ -138,7 +138,7 @@ describe("word editor generation state", () => {
     const { result } = renderHook(useWordEditor);
     act(() => result.current.showRegenerateConfirm("dog"));
     let pending!: ReturnType<typeof result.current.regenerateAnswersForWord>;
-    act(() => { pending = result.current.regenerateAnswersForWord("Animals", "nouns"); });
+    act(() => { pending = result.current.regenerateAnswersForWord("Animals", "nouns", "es"); });
     act(() => result.current.reset());
     await act(async () => {
       if (success) resolve({ success: true, data: { answer: "el perro", wrongAnswers: [] } });

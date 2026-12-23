@@ -5,6 +5,7 @@ import type { ThemeWithOwner } from "@/convex/themes";
 import { ThemeSelector } from "@/app/components/modals/ThemeSelector";
 import { ChallengeModal } from "@/app/components/modals/ChallengeModal";
 import { ThemeList } from "@/app/themes/components/ThemeList";
+import { themeWord } from "@/tests/testUtils/languageFixtures";
 
 const useWeeklyGoalThemeIdsMock = vi.hoisted(() => vi.fn());
 const pushMock = vi.hoisted(() => vi.fn());
@@ -40,7 +41,7 @@ function themeWithOwner(id: string, name: string, wordType: WordType = "nouns"):
     description: `${name} description`,
     contentType: "word",
     wordType,
-    words: [{ word: "cat", answer: "kocka", wrongAnswers: ["strom", "auto", "more"] }],
+    words: [themeWord({ word: "cat", answer: "kocka", wrongAnswers: ["strom", "auto", "more"] })],
     createdAt: 1,
     visibility: "private",
     isOwner: true,

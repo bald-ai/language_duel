@@ -8,7 +8,7 @@ const user: Doc<"users"> = { nickname: "Creator", llmCreditsRemaining: 150, ttsG
 const partner: Doc<"users"> = { ...user, _id: partnerId, name: "Partner", nickname: "Partner" };
 const hour = 3600000;
 function goal(changes: Partial<Doc<"weeklyGoals">> = {}): Doc<"weeklyGoals"> {
-  return { _id: goalId, _creationTime: 1, createdAt: 1, mode: "shared", creatorId, partnerId,
+  return { creatorLanguage: "es", partnerLanguage: "es",  _id: goalId, _creationTime: 1, createdAt: 1, mode: "shared", creatorId, partnerId,
     creatorLocked: false, partnerLocked: false, status: "locked", miniBossStatus: "unavailable", bigBossStatus: "unavailable",
     endDate: 1000 + 10 * hour, themes: [
       { themeId: "a" as Id<"themes">, themeName: "A", creatorCompleted: true, partnerCompleted: false },

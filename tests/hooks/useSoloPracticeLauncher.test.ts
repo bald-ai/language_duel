@@ -11,10 +11,10 @@ describe("solo practice launcher", () => {
   it("requires a selection and opens the selected learning themes with the requested duration", () => {
     const launched = vi.fn();
     const { result } = renderHook(() => useSoloPracticeLauncher(launched));
-    act(() => result.current([], "learn_practice", 300));
+    act(() => result.current([], "learn_practice", 300, "es"));
     expect(push).not.toHaveBeenCalled();
     expect(launched).not.toHaveBeenCalled();
-    act(() => result.current(themes, "learn_practice", 300));
+    act(() => result.current(themes, "learn_practice", 300, "es"));
     expect(push).toHaveBeenCalledOnce();
     const url = new URL(push.mock.calls[0][0], "https://example.test");
     expect(url.pathname).toMatch(/^\/solo\/learn\/[0-9a-f-]{36}$/);

@@ -3,6 +3,7 @@ import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { cleanupDismissedNotifications } from "@/convex/notifications";
 import { DISMISSED_NOTIFICATION_TTL_MS } from "@/convex/constants";
 import { createIndexedQuery } from "./testUtils/inMemoryDb";
+import { SPANISH_PLAYERS } from "@/tests/testUtils/languageFixtures";
 const cleanup = (cleanupDismissedNotifications as unknown as { _handler: (ctx: unknown, args: object) => Promise<{ deletedCount: number }> })._handler;
 const now = 2_000_000_000_000;
 function notification(id: string, createdAt: number, status: Doc<"notifications">["status"] = "dismissed"): Doc<"notifications"> {
@@ -27,7 +28,7 @@ describe("dismissed notification cleanup", () => {
       notification("friend", 1),
       { ...notification("goal", 1), type: "weekly_goal_invitation", payload: { goalId: "goal" as Id<"weeklyGoals">, themeCount: 1, event: "goal_completed" } },
       { ...notification("expiry", 1), type: "weekly_goal_draft_expiring", payload: { goalId: "goal" as Id<"weeklyGoals">, themeCount: 1 } },
-      { ...notification("challenge", 1), type: "challenge_invite", payload: { duelDifficultyPreset: "easy", challengeId: "challenge" as Id<"challenges">, themeName: "Animals", duelMode: "pvp" } },
+      { ...notification("challenge", 1), type: "challenge_invite", payload: { languages: SPANISH_PLAYERS,  duelDifficultyPreset: "easy", challengeId: "challenge" as Id<"challenges">, themeName: "Animals", duelMode: "pvp" } },
     ];
     const remove = vi.fn();
     await expect(cleanup({ db: { query: () => createIndexedQuery(rows), delete: remove } }, {})).resolves.toEqual({ deletedCount: 4 });

@@ -14,7 +14,7 @@ const theme: ThemeDetailTheme = { wordType: "nouns", visibility: "private", name
 function useHarness(selectedTheme: ThemeDetailTheme | null = theme) {
   const [localWords, setLocalWords] = useState([original, { ...original, word: "fish", answer: "el pez" }]);
   const [viewMode, setViewMode] = useState<ViewMode>("detail");
-  return { ...useThemeWordEditController({ selectedTheme, selectedWordType: "nouns", localWords, setLocalWords, setViewMode }), localWords, viewMode, setLocalWords };
+  return { ...useThemeWordEditController({ language: "es", selectedTheme, selectedWordType: "nouns", localWords, setLocalWords, setViewMode }), localWords, viewMode, setLocalWords };
 }
 beforeEach(() => { vi.resetAllMocks(); mocks.user = { llmCreditsRemaining: 100 }; });
 describe("word editing controller", () => {

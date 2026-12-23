@@ -57,7 +57,7 @@ it("reviews a generated draft, edits local permissions, and creates it only on s
 
 it.each([[1, 10], [25, 30]])("clamps requested target %i before requesting %i review rounds", async (targetRoundCount, roundCount) => {
   const h = mount();
-  await act(async () => h.result.current.generateAndReview({ ...input, themePrompt: " ", targetRoundCount }));
+  await act(async () => h.result.current.generateAndReview({ language: "es", ...input, themePrompt: " ", targetRoundCount }));
   expect(state.generate).toHaveBeenCalledWith({ themeName: "Animals", themePrompt: undefined, roundCount });
 });
 
@@ -82,7 +82,7 @@ it("keeps the generation modal open during a request and preserves inputs after 
 
 it("handles rejected generation and rechecks sign-in and credits before requesting", async () => {
   const h = mount();
-  await act(async () => h.result.current.generateAndReview({ ...input, themeName: " " }));
+  await act(async () => h.result.current.generateAndReview({ language: "es", ...input, themeName: " " }));
   expect(state.generate).not.toHaveBeenCalled();
   state.user = null; h.rerender();
   await act(async () => h.result.current.generateAndReview(input));

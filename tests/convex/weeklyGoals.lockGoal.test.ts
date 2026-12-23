@@ -7,6 +7,7 @@ import {
   insertRow,
   patchRow,
 } from "./testUtils/inMemoryDb";
+import { themeWord } from "@/tests/testUtils/languageFixtures";
 
 type UserDoc = Pick<
   Doc<"users">,
@@ -18,6 +19,8 @@ type WeeklyGoalDoc = Pick<
   | "_id"
   | "_creationTime"
   | "creatorId"
+  | "creatorLanguage"
+  | "partnerLanguage"
   | "mode"
   | "partnerId"
   | "themes"
@@ -159,6 +162,8 @@ function buildGoal(overrides: Partial<WeeklyGoalDoc> = {}): WeeklyGoalDoc {
     _id: "goal_1" as Id<"weeklyGoals">,
     _creationTime: 1,
     creatorId: "user_creator" as Id<"users">,
+    creatorLanguage: "es",
+    partnerLanguage: "es",
     mode: "shared",
     partnerId: "user_partner" as Id<"users">,
     themes: [
@@ -195,11 +200,11 @@ function buildTheme(overrides: Partial<ThemeDoc> = {}): ThemeDoc {
     description: "Theme 1 words",
     wordType: "nouns",
     words: [
-      {
+      themeWord({
         word: "cat",
         answer: "kocka",
         wrongAnswers: ["strom", "dom", "most"],
-      },
+      }),
     ],
     createdAt: Date.now(),
     ownerId: "user_creator" as Id<"users">,

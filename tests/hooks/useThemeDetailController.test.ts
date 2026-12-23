@@ -13,7 +13,7 @@ vi.mock("convex/react", () => ({ useMutation: (ref: Parameters<typeof getFunctio
 vi.mock("sonner", () => ({ toast: { success: mocks.success, error: mocks.error } }));
 const word = { word: "cat", answer: "gato", wrongAnswers: ["perro", "pez", "ave", "oso", "vaca", "caballo"] };
 const theme: ThemeWithOwner = { _id: "theme" as Id<"themes">, _creationTime: 1, createdAt: 1, ownerId: "user" as Id<"users">, contentType: "word", name: "Animals", description: "Animal names", words: [word], wordType: "nouns", visibility: "private", friendsCanEdit: false, isOwner: true, canEdit: true };
-const draft: NewThemeDraft = { name: "Draft", description: "Draft description", words: [word], wordType: "nouns", visibility: "private", friendsCanEdit: false, saveRequestId: "save-id" };
+const draft: NewThemeDraft = { language: "es", name: "Draft", description: "Draft description", words: [word], wordType: "nouns", visibility: "private", friendsCanEdit: false, saveRequestId: "save-id" };
 function actions(overrides: Partial<ReturnType<typeof useThemeActions>> = {}): ReturnType<typeof useThemeActions> {
   return { isCreating: false, isUpdating: false, isDeleting: false, isDuplicating: false, deletingThemeId: null, duplicatingThemeId: null, error: null, create: vi.fn().mockResolvedValue({ ok: true }), update: vi.fn().mockResolvedValue({ ok: true }), remove: vi.fn(), duplicate: vi.fn(), ...overrides };
 }
@@ -26,7 +26,7 @@ function mount(themeActions = actions()) {
   return { ...hook, themeActions };
 }
 function openDraft(h: ReturnType<typeof mount>) {
-  act(() => { h.result.current.setSelectedThemeState({ kind: "unsaved", draft }); h.result.current.setLocalWords([word]); });
+  act(() => { h.result.current.setSelectedThemeState({ language: "es", kind: "unsaved", draft }); h.result.current.setLocalWords([word]); });
 }
 beforeEach(() => { vi.resetAllMocks(); mocks.visibility.mockResolvedValue(undefined); mocks.edit.mockResolvedValue(undefined); });
 describe("word theme detail controller", () => {

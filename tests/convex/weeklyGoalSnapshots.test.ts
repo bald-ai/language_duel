@@ -4,6 +4,7 @@ import {
   loadWeeklyGoalSessionThemesByThemeIds,
 } from "@/convex/helpers/weeklyGoalSnapshots";
 import { createIndexedQuery } from "./testUtils/inMemoryDb";
+import { themeWord } from "@/tests/testUtils/languageFixtures";
 
 type WordThemeBranch = Extract<Doc<"themes">, { contentType: "word" }>;
 type WordSnapshotBranch = Extract<
@@ -46,7 +47,7 @@ function themeDoc(id: string, name: string): ThemeDoc {
   return {
     _id: id as Id<"themes">,
     name,
-    words: [{ word: name, answer: `${name} answer`, wrongAnswers: ["a", "b", "c"] }],
+    words: [themeWord({ word: name, answer: `${name} answer`, wrongAnswers: ["a", "b", "c"] })],
   };
 }
 
@@ -60,7 +61,7 @@ function snapshotDoc(id: string, themeId: string, order: number): SnapshotDoc {
     name: `Snapshot ${themeId}`,
     description: "Snapshot words",
     wordType: "nouns",
-    words: [{ word: themeId, answer: `${themeId} answer`, wrongAnswers: ["a", "b", "c"] }],
+    words: [themeWord({ word: themeId, answer: `${themeId} answer`, wrongAnswers: ["a", "b", "c"] })],
     lockedAt: 1,
     createdAt: 1,
   };

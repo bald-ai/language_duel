@@ -57,6 +57,7 @@ describe("useChallengeActions.handleCreateSelfDuel", () => {
     let returned: { duelId: Id<"duels"> } | undefined;
     await act(async () => {
       returned = await result.current.handleCreateSelfDuel({
+        language: "es",
         themeIds: ["theme_1" as Id<"themes">],
         duelDifficultyPreset: "medium",
       });

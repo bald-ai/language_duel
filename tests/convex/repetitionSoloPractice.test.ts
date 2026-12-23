@@ -7,9 +7,9 @@ const userId = "user" as Id<"users">;
 const goalId = "goal" as Id<"weeklyGoals">;
 const sessionId = "session" as Id<"soloPracticeSessions">;
 function fixture(changes: Partial<Doc<"soloPracticeSessions">> = {}) {
-  const goals: Doc<"weeklyGoals">[] = [{ _id: goalId, _creationTime: 1, createdAt: 1, completedAt: 1, creatorId: userId,
+  const goals: Doc<"weeklyGoals">[] = [{ creatorLanguage: "es",  _id: goalId, _creationTime: 1, createdAt: 1, completedAt: 1, creatorId: userId,
     mode: "solo", status: "completed", creatorLocked: true, themes: [], miniBossStatus: "defeated", bigBossStatus: "defeated" }];
-  const sessions: Doc<"soloPracticeSessions">[] = [{ _id: sessionId, _creationTime: 1, createdAt: 1, weeklyGoalId: goalId,
+  const sessions: Doc<"soloPracticeSessions">[] = [{ language: "es",  _id: sessionId, _creationTime: 1, createdAt: 1, weeklyGoalId: goalId,
     userId, sourceType: "spaced_repetition", spacedRepetitionStep: 1, themeIds: [], status: "practicing",
     sessionItems: [{ kind: "word", word: "cat", answer: "gato", wrongAnswers: ["perro"], themeId: "theme" as Id<"themes">, themeName: "Animals" }], ...changes }];
   const records: Doc<"weeklyGoalRepetitions">[] = [{ _id: "record" as Id<"weeklyGoalRepetitions">, _creationTime: 1, createdAt: 1,

@@ -12,17 +12,13 @@ import {
   insertRow,
   patchRow,
 } from "./testUtils/inMemoryDb";
+import { SPANISH_PLAYERS, sameLanguageDuel, themeSentence, themeWord } from "@/tests/testUtils/languageFixtures";
+import type { ThemeWord } from "@/lib/themes/languageVersions";
 
 type UserDoc = Pick<
   Doc<"users">,
   "_id" | "_creationTime" | "clerkId" | "email" | "nickname"
 >;
-
-type ThemeWord = {
-  word: string;
-  answer: string;
-  wrongAnswers: string[];
-};
 
 type ThemeDoc = Pick<
   Doc<"themes">,
@@ -36,6 +32,8 @@ type GoalDoc = Pick<
   | "_id"
   | "_creationTime"
   | "creatorId"
+  | "creatorLanguage"
+  | "partnerLanguage"
   | "mode"
   | "partnerId"
   | "themes"
@@ -72,7 +70,8 @@ type DuelDoc = Partial<Doc<"duels">> &
     | "challengerId"
     | "opponentId"
     | "themeIds"
-    | "sessionItems"
+    | "languages"
+    | "decks"
     | "sourceType"
     | "weeklyGoalId"
     | "bossType"
@@ -93,6 +92,7 @@ type SoloPracticeSessionDoc = Partial<Doc<"soloPracticeSessions">> &
     | "_creationTime"
     | "userId"
     | "themeIds"
+    | "language"
     | "sessionItems"
     | "sourceType"
     | "weeklyGoalId"
@@ -286,8 +286,8 @@ function themeDoc(id: string, name: string): ThemeDoc {
     createdAt: 1,
     ownerId: "user_1" as Id<"users">,
     words: [
-      { word: `${name} 1`, answer: `${name} answer 1`, wrongAnswers: ["a", "b", "c"] },
-      { word: `${name} 2`, answer: `${name} answer 2`, wrongAnswers: ["d", "e", "f"] },
+      themeWord({ word: `${name} 1`, answer: `${name} answer 1`, wrongAnswers: ["a", "b", "c"] }),
+      themeWord({ word: `${name} 2`, answer: `${name} answer 2`, wrongAnswers: ["d", "e", "f"] }),
     ],
   };
 }
@@ -303,8 +303,8 @@ function snapshotDoc(id: string, themeId: string, name: string): SnapshotDoc {
     description: `${name} snapshot words`,
     contentType: "word",
     words: [
-      { word: `${name} 1`, answer: `${name} answer 1`, wrongAnswers: ["a", "b", "c"] },
-      { word: `${name} 2`, answer: `${name} answer 2`, wrongAnswers: ["d", "e", "f"] },
+      themeWord({ word: `${name} 1`, answer: `${name} answer 1`, wrongAnswers: ["a", "b", "c"] }),
+      themeWord({ word: `${name} 2`, answer: `${name} answer 2`, wrongAnswers: ["d", "e", "f"] }),
     ],
     lockedAt: 1,
     createdAt: 1,
@@ -322,13 +322,13 @@ function sentenceSnapshotDoc(id: string, themeId: string, name: string): Snapsho
     description: `${name} snapshot sentences`,
     contentType: "sentence",
     sentenceRounds: [
-      {
+      themeSentence({
         englishPrompt: "I eat bread",
         targetSentence: "Yo como pan",
         wordMeanings: ["I", "eat", "bread"],
         freeWordPositions: [],
         distractors: ["tú", "bebes", "leche"],
-      },
+      }),
     ],
     lockedAt: 1,
     createdAt: 1,
@@ -347,6 +347,8 @@ function readyMiniBossGoal(overrides: Partial<GoalDoc> = {}): GoalDoc {
     _id: "goal_1" as Id<"weeklyGoals">,
     _creationTime: 1,
     creatorId: "user_1" as Id<"users">,
+    creatorLanguage: "es",
+    partnerLanguage: "es",
     partnerId: "user_2" as Id<"users">,
     mode: "shared",
     themes: [
@@ -379,6 +381,7 @@ function soloPracticeSessionDoc(overrides: Partial<SoloPracticeSessionDoc> = {})
   return {
     _id: "solo_practice_1" as Id<"soloPracticeSessions">,
     _creationTime: 1,
+    language: "es",
     userId: "user_1" as Id<"users">,
     themeIds: ["theme_1" as Id<"themes">],
     sessionItems: [
@@ -520,7 +523,7 @@ describe("weekly boss flow", () => {
     db.themes.push(themeDoc("theme_1", "Animals"));
     db.weeklyGoals.push(readyMiniBossGoal());
     addLockedGoalSnapshots(db);
-    db.challenges.push({
+    db.challenges.push({ languages: SPANISH_PLAYERS, 
       _id: "challenge_existing" as Id<"challenges">,
       _creationTime: 1,
       challengerId: "user_1" as Id<"users">,
@@ -558,7 +561,7 @@ describe("weekly boss flow", () => {
     db.themes.push(themeDoc("theme_1", "Animals"));
     db.weeklyGoals.push(readyMiniBossGoal());
     addLockedGoalSnapshots(db);
-    db.challenges.push({
+    db.challenges.push({ languages: SPANISH_PLAYERS, 
       _id: "challenge_existing" as Id<"challenges">,
       _creationTime: 1,
       challengerId: "user_1" as Id<"users">,
@@ -577,7 +580,7 @@ describe("weekly boss flow", () => {
       challengerId: "user_1" as Id<"users">,
       opponentId: "user_2" as Id<"users">,
       themeIds: ["theme_1" as Id<"themes">],
-      sessionItems: [],
+      ...sameLanguageDuel({ sessionItems: [] }),
       sourceType: "boss",
       weeklyGoalId: "goal_1" as Id<"weeklyGoals">,
       bossType: "mini",

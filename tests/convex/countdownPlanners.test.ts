@@ -4,6 +4,7 @@ import {
   planConfirmUnpauseCountdown,
   planSkipCountdown,
 } from "@/convex/rules/countdownPlanners";
+import { sameLanguageDuel } from "@/tests/testUtils/languageFixtures";
 
 function duelDoc(overrides: Partial<Doc<"duels">> = {}): Doc<"duels"> {
   return {
@@ -12,13 +13,12 @@ function duelDoc(overrides: Partial<Doc<"duels">> = {}): Doc<"duels"> {
     challengerId: "user_1" as Id<"users">,
     opponentId: "user_2" as Id<"users">,
     themeIds: ["theme_1" as Id<"themes">],
-    sessionItems: [],
+    ...sameLanguageDuel({ sessionItems: [], duelQuestions: [] }),
     sourceType: "normal",
     duelMode: "pve",
     status: "active",
     createdAt: 1,
     currentItemIndex: 0,
-    duelQuestions: [],
     challengerAnswered: false,
     opponentAnswered: false,
     challengerScore: 0,

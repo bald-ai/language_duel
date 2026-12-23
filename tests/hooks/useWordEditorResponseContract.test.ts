@@ -19,11 +19,11 @@ describe("word editor response boundary", () => {
     act(() => result.current.startEdit(0, field, "original", 0));
     act(() => { result.current.goToManual(); result.current.setManualValue("my edit"); });
     await act(async () => {
-      await expect(result.current.generate("Animals", "nouns", original, [])).rejects.toThrow("Generation failed. Please try again.");
+      await expect(result.current.generate("Animals", "nouns", "es", original, [])).rejects.toThrow("Generation failed. Please try again.");
     });
     expect(result.current).toMatchObject({ editingWordIndex: 0, editingField: field, manualValue: "my edit", editMode: "manual", generatedValue: "", generatedWordData: null, isGenerating: false, conversationHistory: [] });
     await act(async () => {
-      await expect(result.current.generate("Animals", "nouns", original, [])).resolves.toBe(true);
+      await expect(result.current.generate("Animals", "nouns", "es", original, [])).resolves.toBe(true);
     });
     expect(result.current.generatedValue).toBe(expected);
     expect(result.current.generatedWordData).toEqual(field === "word" ? complete : null);

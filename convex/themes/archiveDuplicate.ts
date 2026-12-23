@@ -39,15 +39,14 @@ export function buildDuplicateThemeText(theme: { name: string; description: stri
  * A duplicate keeps every language but none of the recordings. The audio files
  * belong to the source theme, so the copy records its own.
  */
-function withoutRecordings<TVersion extends { ttsStorageId?: unknown }>(
-  versions: LanguageVersions<TVersion>
+function copyVersions<TVersion>(
+  versions: LanguageVersions<TVersion>,
+  copyVersion: (version: TVersion) => TVersion
 ): LanguageVersions<TVersion> {
   const copies: LanguageVersions<TVersion> = {};
   for (const language of LEARNING_LANGUAGES) {
     const version = versions[language];
-    if (!version) continue;
-    const { ttsStorageId: _ttsStorageId, ...copy } = version;
-    copies[language] = copy as TVersion;
+    if (version) copies[language] = copyVersion(version);
   }
   return copies;
 }
@@ -55,7 +54,10 @@ function withoutRecordings<TVersion extends { ttsStorageId?: unknown }>(
 export function buildDuplicateWords(words: readonly ThemeWord[]): ThemeWord[] {
   return words.map((item) => ({
     word: item.word,
-    versions: withoutRecordings(item.versions),
+    versions: copyVersions(item.versions, ({ answer, wrongAnswers }) => ({
+      answer,
+      wrongAnswers: [...wrongAnswers],
+    })),
   }));
 }
 
@@ -64,6 +66,11 @@ export function buildDuplicateSentenceRounds(
 ): ThemeSentenceRound[] {
   return sentenceRounds.map((item) => ({
     englishPrompt: item.englishPrompt,
-    versions: withoutRecordings(item.versions),
+    versions: copyVersions(item.versions, (version) => ({
+      targetSentence: version.targetSentence,
+      wordMeanings: [...version.wordMeanings],
+      freeWordPositions: [...version.freeWordPositions],
+      distractors: [...version.distractors],
+    })),
   }));
 }

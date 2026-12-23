@@ -68,7 +68,10 @@ export const fireHint = mutation({
       hintPoolUsed: [...duel.hintPoolUsed, hintType],
       currentQuestionHintFired: true,
       currentQuestionHintEffects: buildPerLanguage(duel.languages, (language) => ({
-        eliminatedOptions: effects[language]?.eliminatedOptions,
+        eliminatedOptions: mergeUnique(
+          duel.currentQuestionHintEffects?.[language]?.eliminatedOptions,
+          effects[language]?.eliminatedOptions,
+        ),
         reveal: effects[language]?.reveal,
       })),
       questionStartTime: currentStart + getHintTimerBonusSeconds(hintType) * 1000,
@@ -126,16 +129,27 @@ export const fireSentenceHint = mutation({
     await ctx.db.patch(duelId, {
       sentenceHintPoolUsed: [...duel.sentenceHintPoolUsed, hintType],
       currentQuestionHintFired: true,
-      currentQuestionHintEffects: buildPerLanguage(duel.languages, (language) => ({
-        eliminatedTileIndices: effects[language]?.eliminatedTileIndices,
-        revealedTiles: effects[language]?.revealedTiles,
-      })),
+      currentQuestionHintEffects: buildPerLanguage(duel.languages, (language) => {
+        const existing = duel.currentQuestionHintEffects?.[language];
+        const revealedTiles = effects[language]?.revealedTiles ?? [];
+        return {
+          eliminatedTileIndices: mergeUnique(
+            existing?.eliminatedTileIndices,
+            effects[language]?.eliminatedTileIndices,
+          ),
+          revealedTiles: revealedTiles.length ? revealedTiles : existing?.revealedTiles,
+        };
+      }),
       currentQuestionTimerBonusSeconds:
         (duel.currentQuestionTimerBonusSeconds ?? 0) +
         getSentenceHintTimerBonusSeconds(hintType),
     });
   },
 });
+
+function mergeUnique<TValue>(existing: TValue[] = [], added: TValue[] = []): TValue[] {
+  return Array.from(new Set([...existing, ...added]));
+}
 
 function requireHintAvailable(
   duel: Doc<"duels">,

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { fireSentenceHint } from "@/convex/hintPool";
 import { createIndexedQuery, patchRow } from "./testUtils/inMemoryDb";
+import { sameLanguageDuel } from "@/tests/testUtils/languageFixtures";
 
 type UserDoc = Pick<Doc<"users">, "_id" | "_creationTime" | "clerkId" | "email">;
 type DuelDoc = Doc<"duels">;
@@ -55,7 +56,7 @@ function duelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
     challengerId: "user_1" as Id<"users">,
     opponentId: "user_2" as Id<"users">,
     themeIds: ["theme_1" as Id<"themes">],
-    sessionItems: [
+    ...sameLanguageDuel({ sessionItems: [
       {
         kind: "sentence" as const,
         englishPrompt: "the cat the dog",
@@ -66,14 +67,7 @@ function duelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
         themeId: "theme_1" as Id<"themes">,
         themeName: "Animals",
       },
-    ],
-    sourceType: "normal",
-    duelMode: "pve",
-    status: "active",
-    createdAt: 1,
-    currentItemIndex: 0,
-    itemOrder: [0],
-    duelQuestions: [
+    ], duelQuestions: [
       {
         kind: "sentence" as const,
         englishPrompt: "the cat the dog",
@@ -81,7 +75,13 @@ function duelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
         tilePool: ["el", "gato", "el", "perro", "raton"],
         tileMeanings: [null, null, null, null, null],
       },
-    ],
+    ] }),
+    sourceType: "normal",
+    duelMode: "pve",
+    status: "active",
+    createdAt: 1,
+    currentItemIndex: 0,
+    itemOrder: [0],
     challengerAnswered: false,
     opponentAnswered: false,
     challengerScore: 0,
@@ -126,7 +126,7 @@ describe("hintPool.fireSentenceHint", () => {
     expect(db.duels[0].sentenceHintPoolUsed).toEqual(["freeze_time"]);
     expect(db.duels[0].currentQuestionHintFired).toBe(true);
     expect(db.duels[0].currentQuestionTimerBonusSeconds).toBe(30);
-    expect(db.duels[0].currentQuestionEliminatedTileIndices).toEqual([]);
+    expect(db.duels[0].currentQuestionHintEffects?.es?.eliminatedTileIndices).toEqual([]);
     // The bonus field is the single source of truth — questionStartTime is untouched.
     expect(db.duels[0].questionStartTime).toBe(1_000);
   });
@@ -137,7 +137,7 @@ describe("hintPool.fireSentenceHint", () => {
       duelId: "duel_1" as Id<"duels">,
       hintType: "remove_distractor",
     });
-    expect(db.duels[0].currentQuestionEliminatedTileIndices).toEqual([4]);
+    expect(db.duels[0].currentQuestionHintEffects?.es?.eliminatedTileIndices).toEqual([4]);
     expect(db.duels[0].currentQuestionTimerBonusSeconds).toBe(10);
   });
 
@@ -147,7 +147,7 @@ describe("hintPool.fireSentenceHint", () => {
       duelId: "duel_1" as Id<"duels">,
       hintType: "reveal_tiles",
     });
-    expect(db.duels[0].currentQuestionRevealedTiles).toHaveLength(2);
+    expect(db.duels[0].currentQuestionHintEffects?.es?.revealedTiles).toHaveLength(2);
     expect(db.duels[0].currentQuestionTimerBonusSeconds).toBe(10);
   });
 
@@ -183,7 +183,7 @@ describe("hintPool.fireSentenceHint", () => {
 
   it("rejects sentence hints on a word round", async () => {
     const db = seedDb({
-      duelQuestions: [
+      ...sameLanguageDuel({ duelQuestions: [
         {
           kind: "word",
           options: ["cat", "dog"],
@@ -191,7 +191,7 @@ describe("hintPool.fireSentenceHint", () => {
           difficulty: "easy",
           points: 1,
         },
-      ],
+      ] }),
     });
     await expect(
       fireSentenceHintHandler(createCtx(db), {
@@ -204,7 +204,7 @@ describe("hintPool.fireSentenceHint", () => {
 
 it.each([
   [{ status: "completed" }, "Duel is not active"],
-  [{ duelQuestions: [] }, "Duel question data is missing"],
+  [{ ...sameLanguageDuel({ duelQuestions: [] }) }, "Duel question data is missing"],
 ] satisfies [Partial<DuelDoc>, string][])("rejects inactive/missing sentence rounds without writes (%#)", async (overrides, message) => {
   const db = seedDb(overrides);
   const before = structuredClone(db.duels);
@@ -213,9 +213,9 @@ it.each([
 });
 
 it("adds a timer bonus without discarding existing revealed and eliminated tiles", async () => {
-  const db = seedDb({ currentQuestionTimerBonusSeconds: 10, currentQuestionRevealedTiles: [{ position: 0, tileIndices: [0] }], currentQuestionEliminatedTileIndices: [4] });
+  const db = seedDb({ currentQuestionTimerBonusSeconds: 10, currentQuestionHintEffects: { es: { revealedTiles: [{ position: 0, tileIndices: [0] }], eliminatedTileIndices: [4] } } });
   await fireSentenceHintHandler(createCtx(db), { duelId: "duel_1" as Id<"duels">, hintType: "freeze_time" });
   expect(db.duels[0].currentQuestionTimerBonusSeconds).toBe(40);
-  expect(db.duels[0].currentQuestionRevealedTiles).toEqual([{ position: 0, tileIndices: [0] }]);
-  expect(db.duels[0].currentQuestionEliminatedTileIndices).toEqual([4]);
+  expect(db.duels[0].currentQuestionHintEffects?.es?.revealedTiles).toEqual([{ position: 0, tileIndices: [0] }]);
+  expect(db.duels[0].currentQuestionHintEffects?.es?.eliminatedTileIndices).toEqual([4]);
 });

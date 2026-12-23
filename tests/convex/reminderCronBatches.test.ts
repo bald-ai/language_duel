@@ -8,7 +8,7 @@ const now = Date.parse("2026-09-25T10:00:00Z");
 const creator = "creator" as Id<"users">;
 const partner = "partner" as Id<"users">;
 function goal(id: string, overrides: Partial<Doc<"weeklyGoals">> = {}): Doc<"weeklyGoals"> {
-  return { _id: id as Id<"weeklyGoals">, _creationTime: 1, createdAt: now, mode: "shared", creatorId: creator, partnerId: partner, status: "locked", creatorLocked: true, partnerLocked: true, miniBossStatus: "unavailable", bigBossStatus: "unavailable", themes: [], endDate: now + 60 * 60_000, ...overrides };
+  return { creatorLanguage: "es", partnerLanguage: "es",  _id: id as Id<"weeklyGoals">, _creationTime: 1, createdAt: now, mode: "shared", creatorId: creator, partnerId: partner, status: "locked", creatorLocked: true, partnerLocked: true, miniBossStatus: "unavailable", bigBossStatus: "unavailable", themes: [], endDate: now + 60 * 60_000, ...overrides };
 }
 type Ref = FunctionReference<"query" | "mutation" | "action">;
 function fixture() {

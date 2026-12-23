@@ -14,6 +14,7 @@ import {
   insertRow,
   patchRow,
 } from "./testUtils/inMemoryDb";
+import { SPANISH_PLAYERS, sameLanguageDuel, themeSentence, themeWord } from "@/tests/testUtils/languageFixtures";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const READY_NOW = 1_000 + 3 * DAY_MS;
@@ -28,6 +29,8 @@ type GoalDoc = Pick<
   | "_id"
   | "_creationTime"
   | "creatorId"
+  | "creatorLanguage"
+  | "partnerLanguage"
   | "partnerId"
   | "themes"
   | "creatorLocked"
@@ -67,7 +70,8 @@ type DuelDoc = Partial<Doc<"duels">> &
     | "challengerId"
     | "opponentId"
     | "themeIds"
-    | "sessionItems"
+    | "languages"
+    | "decks"
     | "sourceType"
     | "weeklyGoalId"
     | "spacedRepetitionStep"
@@ -89,6 +93,7 @@ type SoloPracticeSessionDoc = Partial<Doc<"soloPracticeSessions">> &
     | "_creationTime"
     | "userId"
     | "themeIds"
+    | "language"
     | "sessionItems"
     | "sourceType"
     | "weeklyGoalId"
@@ -306,6 +311,8 @@ function completedGoal(overrides: Partial<GoalDoc> = {}): GoalDoc {
     _id: "goal_1" as Id<"weeklyGoals">,
     _creationTime: 1,
     creatorId: "user_1" as Id<"users">,
+    creatorLanguage: "es",
+    partnerLanguage: "es",
     partnerId: "user_2" as Id<"users">,
     themes: [
       {
@@ -350,8 +357,8 @@ function snapshotDoc(overrides: Partial<WordSnapshotDoc> = {}): WordSnapshotDoc 
     description: "Words about animals",
     contentType: "word",
     words: [
-      { word: "cat", answer: "gato", wrongAnswers: ["perro", "pez", "pajaro"] },
-      { word: "dog", answer: "perro", wrongAnswers: ["gato", "pez", "pajaro"] },
+      themeWord({ word: "cat", answer: "gato", wrongAnswers: ["perro", "pez", "pajaro"] }),
+      themeWord({ word: "dog", answer: "perro", wrongAnswers: ["gato", "pez", "pajaro"] }),
     ],
     lockedAt: 1,
     createdAt: 1,
@@ -372,13 +379,13 @@ function sentenceSnapshotDoc(
     description: "Sentence practice",
     contentType: "sentence",
     sentenceRounds: [
-      {
+      themeSentence({
         englishPrompt: "I eat",
         targetSentence: "Yo como",
         wordMeanings: ["I", "eat"],
         freeWordPositions: [],
         distractors: ["bebo", "leo", "duermo"],
-      },
+      }),
     ],
     lockedAt: 1,
     createdAt: 1,
@@ -390,6 +397,7 @@ function soloPracticeSessionDoc(overrides: Partial<SoloPracticeSessionDoc> = {})
   return {
     _id: "solo_practice_1" as Id<"soloPracticeSessions">,
     _creationTime: 1,
+    language: "es",
     userId: "user_1" as Id<"users">,
     themeIds: ["theme_1" as Id<"themes">],
     sessionItems: [
@@ -413,7 +421,7 @@ function soloPracticeSessionDoc(overrides: Partial<SoloPracticeSessionDoc> = {})
 function sentenceSoloPracticeSessionDoc(
   overrides: Partial<SoloPracticeSessionDoc> = {}
 ): SoloPracticeSessionDoc {
-  return soloPracticeSessionDoc({
+  return soloPracticeSessionDoc({ language: "es", 
     themeIds: ["theme_1" as Id<"themes">],
     sessionItems: [
       {
@@ -438,7 +446,7 @@ function duelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
     challengerId: "user_1" as Id<"users">,
     opponentId: "user_2" as Id<"users">,
     themeIds: ["theme_1" as Id<"themes">],
-    sessionItems: [
+    ...sameLanguageDuel({ sessionItems: [
       {
         kind: "word" as const, word: "cat",
         answer: "gato",
@@ -446,7 +454,7 @@ function duelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
         themeId: "theme_1" as Id<"themes">,
         themeName: "Animals",
       },
-    ],
+    ] }),
     sourceType: "spaced_repetition",
     duelMode: "pvp",
     weeklyGoalId: "goal_1" as Id<"weeklyGoals">,
@@ -619,7 +627,7 @@ describe("weekly goal spaced repetition", () => {
     vi.spyOn(Date, "now").mockReturnValue(READY_NOW);
     const db = new InMemoryDb();
     seedCompletedGoal(db);
-    db.challenges.push({
+    db.challenges.push({ languages: SPANISH_PLAYERS, 
       _id: "challenge_existing" as Id<"challenges">,
       _creationTime: 1,
       challengerId: "user_1" as Id<"users">,
@@ -819,7 +827,7 @@ describe("weekly goal spaced repetition", () => {
     vi.spyOn(Date, "now").mockReturnValue(READY_NOW);
     const db = new InMemoryDb();
     seedCompletedGoal(db);
-    db.soloPracticeSessions.push(soloPracticeSessionDoc({
+    db.soloPracticeSessions.push(soloPracticeSessionDoc({ language: "es", 
       sessionItems: [
         {
           kind: "word" as const, word: "cat",

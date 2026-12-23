@@ -10,6 +10,7 @@ import {
   TBT_QUESTION_TIMEOUT_SECONDS,
   TRANSITION_COUNTDOWN_SECONDS,
 } from "@/lib/duelConstants";
+import { sameLanguageDuel } from "@/tests/testUtils/languageFixtures";
 const state = vi.hoisted(() => ({
   tap: vi.fn(),
   timeout: vi.fn(),
@@ -76,12 +77,11 @@ function duel(overrides: Partial<Doc<"duels">> = {}): Doc<"duels"> {
     challengerId: "alice" as Id<"users">,
     opponentId: "bob" as Id<"users">,
     themeIds: [item.themeId],
-    sessionItems: [item, { ...item, themeName: "Food Two" }],
+    ...sameLanguageDuel({ sessionItems: [item, { ...item, themeName: "Food Two" }], duelQuestions: [question, question] }),
     sourceType: "normal",
     status: "active",
     currentItemIndex: 0,
     itemOrder: [0, 1],
-    duelQuestions: [question, question],
     challengerAnswered: false,
     opponentAnswered: false,
     challengerScore: 2,
@@ -262,7 +262,7 @@ describe("Tag Team view and shared clock", () => {
   it("waits when the selected round is not a sentence question", () => {
     render(
       <TurnByTurnView
-        duel={duel({ duelQuestions: [{ kind: "word", options: [], correctOption: "", difficulty: "easy", points: 1 }] })}
+        duel={duel({ ...sameLanguageDuel({ duelQuestions: [{ kind: "word", options: [], correctOption: "", difficulty: "easy", points: 1 }] }) })}
         viewerRole="challenger"
         {...people}
       />,

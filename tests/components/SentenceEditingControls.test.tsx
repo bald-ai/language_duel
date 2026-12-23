@@ -15,7 +15,7 @@ describe("sentence field editing", () => {
   ] as const)("edits %s up to its limit and saves the entered value", (field, label, max) => {
     const save = vi.fn(); const back = vi.fn();
     const props = { themeName: "Travel", roundIndex: 2, field, distractorIndex: 1, initialValue: "Original", onSave: save, onBack: back };
-    const view = render(<SentenceRoundEditor {...props} />);
+    const view = render(<SentenceRoundEditor language="es" {...props} />);
     expect(screen.getByText("Travel · Sentence 3")).toBeInTheDocument();
     expect(screen.getByText(label)).toBeInTheDocument();
     const input = screen.getByTestId("sentence-editor-input") as HTMLInputElement;
@@ -26,7 +26,7 @@ describe("sentence field editing", () => {
     expect(input.value).toBe("a".repeat(max));
     fireEvent.click(screen.getByTestId("sentence-editor-save"));
     expect(save).toHaveBeenCalledExactlyOnceWith("a".repeat(max));
-    view.rerender(<SentenceRoundEditor {...props} initialValue="Next field" />);
+    view.rerender(<SentenceRoundEditor language="es" {...props} initialValue="Next field" />);
     expect(input.value).toBe("Next field");
     fireEvent.click(screen.getByTestId("sentence-editor-cancel"));
     fireEvent.click(screen.getByTestId("sentence-editor-back"));

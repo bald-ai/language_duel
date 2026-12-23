@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { fireHint } from "@/convex/hintPool";
 import { createIndexedQuery, patchRow } from "./testUtils/inMemoryDb";
+import { sameLanguageDuel } from "@/tests/testUtils/languageFixtures";
 
 type UserDoc = Pick<Doc<"users">, "_id" | "_creationTime" | "clerkId" | "email">;
 type DuelDoc = Doc<"duels">;
@@ -56,7 +57,7 @@ function duelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
     challengerId: "user_1" as Id<"users">,
     opponentId: "user_2" as Id<"users">,
     themeIds: ["theme_1" as Id<"themes">],
-    sessionItems: [
+    ...sameLanguageDuel({ sessionItems: [
       {
         kind: "word" as const, word: "gato",
         answer: "cat",
@@ -64,21 +65,20 @@ function duelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
         themeId: "theme_1" as Id<"themes">,
         themeName: "Animals",
       },
-    ],
-    sourceType: "normal",
-    duelMode: "pve",
-    status: "active",
-    createdAt: 1,
-    currentItemIndex: 0,
-    itemOrder: [0],
-    duelQuestions: [
+    ], duelQuestions: [
       {
         kind: "word" as const, options: ["cat", "dog", "bird", "fish", "horse", "mouse"],
         correctOption: "cat",
         difficulty: "medium",
         points: 1.5,
       },
-    ],
+    ] }),
+    sourceType: "normal",
+    duelMode: "pve",
+    status: "active",
+    createdAt: 1,
+    currentItemIndex: 0,
+    itemOrder: [0],
     challengerAnswered: false,
     opponentAnswered: false,
     challengerScore: 0,
@@ -117,8 +117,8 @@ describe("hintPool.fireHint", () => {
 
     expect(db.duels[0].hintPoolUsed).toEqual(["fifty_fifty"]);
     expect(db.duels[0].currentQuestionHintFired).toBe(true);
-    expect(db.duels[0].eliminatedOptions).toHaveLength(3);
-    expect(db.duels[0].eliminatedOptions).not.toContain("cat");
+    expect(db.duels[0].currentQuestionHintEffects?.es?.eliminatedOptions).toHaveLength(3);
+    expect(db.duels[0].currentQuestionHintEffects?.es?.eliminatedOptions).not.toContain("cat");
     expect(db.duels[0].questionStartTime).toBe(6_000);
   });
 
@@ -154,8 +154,8 @@ describe("hintPool.fireHint", () => {
 it.each([
   [{ status: "completed" }, "Duel is not active"],
   [{ hintPoolUsed: ["anagram"] }, "This hint has already been used"],
-  [{ duelQuestions: [] }, "Duel question data is missing"],
-  [{ duelQuestions: [{ kind: "sentence", englishPrompt: "Coffee please", targetSentence: "Cafe porfavor", tilePool: ["Cafe", "porfavor"], tileMeanings: [null, null] }] }, "Hints are not available on sentence rounds"],
+  [{ ...sameLanguageDuel({ duelQuestions: [] }) }, "Duel question data is missing"],
+  [{ ...sameLanguageDuel({ duelQuestions: [{ kind: "sentence", englishPrompt: "Coffee please", targetSentence: "Cafe porfavor", tilePool: ["Cafe", "porfavor"], tileMeanings: [null, null] }] }) }, "Hints are not available on sentence rounds"],
 ] satisfies [Partial<DuelDoc>, string][])("rejects invalid word hint state without writes (%#)", async (overrides, message) => {
   const db = new InMemoryDb([userDoc({})], [duelDoc(overrides)]);
   const before = structuredClone(db.duels);
@@ -164,9 +164,9 @@ it.each([
 });
 
 it("retains existing eliminations and adds the full time hint bonus", async () => {
-  const db = new InMemoryDb([userDoc({})], [duelDoc({ eliminatedOptions: ["dog"] })]);
+  const db = new InMemoryDb([userDoc({})], [duelDoc({ currentQuestionHintEffects: { es: { eliminatedOptions: ["dog"] } } })]);
   await fireHintHandler(createCtx(db), { duelId: "duel_1" as Id<"duels">, hintType: "plus_ten_seconds" });
-  expect(db.duels[0].eliminatedOptions).toEqual(["dog"]);
+  expect(db.duels[0].currentQuestionHintEffects?.es?.eliminatedOptions).toEqual(["dog"]);
   expect(db.duels[0].questionStartTime).toBe(16_000);
   expect(db.duels[0].hintPoolUsed).toEqual(["plus_ten_seconds"]);
 });

@@ -29,7 +29,7 @@ describe("useThemeGenerator", () => {
     });
 
     await act(async () => {
-      await result.current.generate();
+      await result.current.generate("es");
     });
 
     expect(generateThemeMock).toHaveBeenCalledWith({
@@ -54,7 +54,7 @@ describe("useThemeGenerator", () => {
     });
 
     await act(async () => {
-      await result.current.generate();
+      await result.current.generate("es");
     });
 
     expect(generateThemeMock).toHaveBeenCalledWith({
@@ -70,7 +70,7 @@ describe("useThemeGenerator", () => {
   it("does not request words for a blank theme name", async () => {
     const { result } = renderHook(useThemeGenerator);
     act(() => result.current.setThemeName("   "));
-    await act(async () => { await expect(result.current.generate()).resolves.toBeNull(); });
+    await act(async () => { await expect(result.current.generate("es")).resolves.toBeNull(); });
     expect(generateThemeMock).not.toHaveBeenCalled();
     expect(result.current.isGenerating).toBe(false);
   });
@@ -79,10 +79,10 @@ describe("useThemeGenerator", () => {
     generateThemeMock.mockRejectedValueOnce(failure).mockResolvedValueOnce({ success: true, data: [{ word: "run", answer: "correr", wrongAnswers: ["comer"] }] });
     const { result } = renderHook(useThemeGenerator);
     act(() => { result.current.setThemeName("Actions"); result.current.setThemePrompt("everyday"); result.current.setWordType("verbs"); });
-    await act(async () => { await expect(result.current.generate()).resolves.toBeNull(); });
+    await act(async () => { await expect(result.current.generate("es")).resolves.toBeNull(); });
     expect(result.current).toMatchObject({ isGenerating: false, themeName: "Actions", themePrompt: "everyday", wordType: "verbs" });
     expect(result.current.error).toBe(failure instanceof Error ? "Offline" : "Generation failed. Please try again.");
-    await act(async () => { await expect(result.current.generate()).resolves.toEqual([{ word: "run", answer: "correr", wrongAnswers: ["comer"] }]); });
+    await act(async () => { await expect(result.current.generate("es")).resolves.toEqual([{ word: "run", answer: "correr", wrongAnswers: ["comer"] }]); });
     expect(result.current.error).toBeNull();
     expect(generateThemeMock).toHaveBeenLastCalledWith({ themeName: "Actions", themePrompt: "everyday", wordType: "verbs", wordCount: 20 });
   });
@@ -101,7 +101,7 @@ describe("useThemeGenerator", () => {
     });
 
     await act(async () => {
-      await result.current.generate();
+      await result.current.generate("es");
     });
 
     expect(result.current.error).toBe("Generation failed");

@@ -15,15 +15,16 @@ import {
   SENTENCE_PVP_SINGLE_FAIL_POINTS,
   SENTENCE_PVP_FLOOR_POINTS,
 } from "@/lib/themes/sentenceConstants";
+import { sameLanguageDuel } from "@/tests/testUtils/languageFixtures";
 
 function baseDuel(overrides: Partial<Doc<"duels">> = {}): Doc<"duels"> {
-  return { duelDifficultyPreset: "easy", duelQuestions: [],
+  return { duelDifficultyPreset: "easy",
     _id: "duel_1" as Id<"duels">,
     _creationTime: Date.now(),
     challengerId: "user_1" as Id<"users">,
     opponentId: "user_2" as Id<"users">,
     themeIds: [],
-    sessionItems: [],
+    ...sameLanguageDuel({ sessionItems: [], duelQuestions: [] }),
     sourceType: "normal",
     status: "active",
     createdAt: Date.now(),
@@ -52,7 +53,7 @@ function sentenceDuel(
   overrides: Partial<Doc<"duels">> = {}
 ): Doc<"duels"> {
   return baseDuel({
-    duelQuestions: [
+    ...sameLanguageDuel({ duelQuestions: [
       {
         kind: "sentence",
         englishPrompt: "I want coffee",
@@ -60,7 +61,7 @@ function sentenceDuel(
         tilePool: ["Quiero", "cafe", "leche"],
         tileMeanings: [null, null, null],
       },
-    ],
+    ] }),
     sentenceProgress: progress,
     ...overrides,
   });
@@ -77,7 +78,7 @@ function duplicateWordPvpDuel(
 ): Doc<"duels"> {
   return baseDuel({
     duelMode: "pvp",
-    duelQuestions: [
+    ...sameLanguageDuel({ duelQuestions: [
       {
         kind: "sentence",
         englishPrompt: "the cat the dog",
@@ -85,7 +86,7 @@ function duplicateWordPvpDuel(
         tilePool: ["el", "gato", "el", "perro", "raton"],
         tileMeanings: [null, null, null, null, null],
       },
-    ],
+    ] }),
     sentenceProgress: progress,
   });
 }
@@ -123,7 +124,7 @@ function pvpBossDuel(
     livesRemaining: 3,
     challengerPerfectRun: true,
     opponentPerfectRun: true,
-    duelQuestions: [
+    ...sameLanguageDuel({ duelQuestions: [
       {
         kind: "sentence",
         englishPrompt: "the cat the dog",
@@ -131,7 +132,7 @@ function pvpBossDuel(
         tilePool: ["el", "gato", "el", "perro", "raton"],
         tileMeanings: [null, null, null, null, null],
       },
-    ],
+    ] }),
     sentenceProgress: progress,
     ...overrides,
   });
@@ -251,9 +252,9 @@ describe("applySentenceTap (retained for the cooperative turn-by-turn board)", (
 
   it("rejects taps on a word position", () => {
     const duel = baseDuel({
-      duelQuestions: [
+      ...sameLanguageDuel({ duelQuestions: [
         { kind: "word", options: ["a", "b", "c", "d"], correctOption: "a", difficulty: "easy", points: 1 },
-      ],
+      ] }),
     });
     expect(() =>
       applySentenceTap({ duel, questionIndex: 0, role: "challenger", tileIndex: 0 })

@@ -5,7 +5,7 @@ import type { Doc, Id } from "@/convex/_generated/dataModel";
 const creatorId = "creator" as Id<"users">;
 const partnerId = "partner" as Id<"users">;
 function goal(changes: Partial<Doc<"weeklyGoals">> = {}): Doc<"weeklyGoals"> {
-  return { _id: "goal" as Id<"weeklyGoals">, _creationTime: 1, createdAt: 1, mode: "shared", creatorId, partnerId,
+  return { creatorLanguage: "es", partnerLanguage: "es",  _id: "goal" as Id<"weeklyGoals">, _creationTime: 1, createdAt: 1, mode: "shared", creatorId, partnerId,
     creatorLocked: false, partnerLocked: false, miniBossStatus: "unavailable", bigBossStatus: "unavailable", status: "draft",
     themes: [{ themeId: "theme" as Id<"themes">, themeName: "Animals", creatorCompleted: true, partnerCompleted: false }], ...changes };
 }

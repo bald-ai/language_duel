@@ -4,12 +4,13 @@ import { advanceUserIfReady } from "@/convex/weeklyGoalRepetitions/attemptMutati
 import { buildBoardItem } from "@/convex/weeklyGoalRepetitions/readModel";
 import { assertSnapshotContentReady, loadSpacedRepetitionSnapshotContent } from "@/convex/weeklyGoalRepetitions/contentLoading";
 import { createIndexedQuery, patchRow } from "./testUtils/inMemoryDb";
+import { themeWord } from "@/tests/testUtils/languageFixtures";
 const day = 86400000;
 const creatorId = "creator" as Id<"users">;
 const goalId = "goal" as Id<"weeklyGoals">;
 const themeId = "theme" as Id<"themes">;
 function goal(changes: Partial<Doc<"weeklyGoals">> = {}): Doc<"weeklyGoals"> {
-  return { _id: goalId, _creationTime: 1, createdAt: 1, completedAt: 1000, mode: "solo", creatorId,
+  return { creatorLanguage: "es",  _id: goalId, _creationTime: 1, createdAt: 1, completedAt: 1000, mode: "solo", creatorId,
     creatorLocked: true, miniBossStatus: "defeated", bigBossStatus: "defeated", status: "completed",
     themes: [{ themeId, themeName: "Animals", creatorCompleted: true }], ...changes };
 }
@@ -89,7 +90,7 @@ describe("repetition board availability", () => {
 function snapshot(): Doc<"weeklyGoalThemeSnapshots"> {
   return { wordType: "nouns", _id: "snapshot" as Id<"weeklyGoalThemeSnapshots">, _creationTime: 1, weeklyGoalId: goalId, originalThemeId: themeId,
     name: "Snapshot Animals", description: "", order: 0, lockedAt: 1, createdAt: 1, contentType: "word",
-    words: [{ word: "cat", answer: "gato", wrongAnswers: ["perro", "pez", "ave"] }] };
+    words: [themeWord({ word: "cat", answer: "gato", wrongAnswers: ["perro", "pez", "ave"] })] };
 }
 describe("repetition snapshot integrity", () => {
   it.each(["missing", "empty-word", "empty-sentence", "no-themes"])("rejects unusable snapshots consistently: %s", async scenario => {
@@ -100,7 +101,7 @@ describe("repetition snapshot integrity", () => {
     const ctx = { db: { query: () => createIndexedQuery(snapshots) } } as never;
     const current = goal(scenario === "no-themes" ? { themes: [] } : {});
     const probe = await assertSnapshotContentReady(ctx, current);
-    const loaded = await loadSpacedRepetitionSnapshotContent(ctx, current);
+    const loaded = await loadSpacedRepetitionSnapshotContent(ctx, current, "es");
     expect(loaded).toEqual(probe);
     expect(loaded.ok).toBe(false);
     if (!loaded.ok) expect(loaded.message).toMatch(/snapshot|no items/);
@@ -109,7 +110,7 @@ describe("repetition snapshot integrity", () => {
     const query = vi.fn(() => createIndexedQuery([snapshot()]));
     const ctx = { db: { query } } as never;
     expect(await assertSnapshotContentReady(ctx, goal())).toEqual({ ok: true });
-    const result = await loadSpacedRepetitionSnapshotContent(ctx, goal());
+    const result = await loadSpacedRepetitionSnapshotContent(ctx, goal(), "es");
     expect(result).toMatchObject({ ok: true, itemCount: 1, themeCount: 1,
       sessionItems: [{ kind: "word", word: "cat", answer: "gato", themeName: "Snapshot Animals", themeId }] });
     expect(query.mock.calls).toEqual([["weeklyGoalThemeSnapshots"], ["weeklyGoalThemeSnapshots"]]);

@@ -15,7 +15,7 @@ function props() {
 
 describe("sentence cloze answering", () => {
   it("fills blanks in order, exposes meanings only for free words and locks a completed answer", () => {
-    const p = props(); render(<SentenceClozeQuestion {...p} />);
+    const p = props(); render(<SentenceClozeQuestion language="es" {...p} />);
     expect(screen.queryByText("Basics")).not.toBeNull();
     expect(screen.queryByTestId("solo-practice-sentence-chip-0-meaning")).toBeNull();
     expect(screen.getByTestId("solo-practice-sentence-chip-1-meaning").textContent).toBe("eat");
@@ -34,7 +34,7 @@ describe("sentence cloze answering", () => {
   });
 
   it("marks a wrong chip and prevents further clicks or keyboard submission", () => {
-    const p = props(); render(<SentenceClozeQuestion {...p} hasMultipleThemes={false} />);
+    const p = props(); render(<SentenceClozeQuestion language="es" {...p} hasMultipleThemes={false} />);
     expect(screen.queryByText("Basics")).toBeNull();
     const wrong = screen.getByTestId("solo-practice-sentence-chip-1") as HTMLButtonElement;
     fireEvent.click(wrong);
@@ -50,7 +50,7 @@ describe("sentence cloze answering", () => {
   });
 
   it("wraps in both arrow directions, ignores other keys, and skips used chips", () => {
-    const p = props(); const view = render(<SentenceClozeQuestion {...p} />);
+    const p = props(); const view = render(<SentenceClozeQuestion language="es" {...p} />);
     const chips = screen.getAllByTestId(/^solo-practice-sentence-chip-\d+$/);
     const selectedIndex = () => chips.findIndex(chip => chip.style.boxShadow !== "");
     expect(selectedIndex()).toBe(0);
@@ -72,7 +72,7 @@ describe("sentence cloze answering", () => {
   });
 
   it.each(["got-it", "not-yet"])("accepts only the first recognition answer (%s)", first => {
-    const p = props(); render(<SentenceClozeQuestion {...p} session={{ ...p.session, questionLevel: 0 }} />);
+    const p = props(); render(<SentenceClozeQuestion language="es" {...p} session={{ ...p.session, questionLevel: 0 }} />);
     fireEvent.click(screen.getByTestId(`solo-practice-sentence-level0-${first}`));
     fireEvent.click(screen.getByTestId("solo-practice-sentence-level0-got-it"));
     fireEvent.click(screen.getByTestId("solo-practice-sentence-level0-not-yet"));
@@ -83,17 +83,17 @@ describe("sentence cloze answering", () => {
 
   it("offers stored recognition audio and disables it while busy, playing or unavailable", () => {
     const p = props(); const session = { ...p.session, questionLevel: 0 as const };
-    const view = render(<SentenceClozeQuestion {...p} session={session} />);
+    const view = render(<SentenceClozeQuestion language="es" {...p} session={session} />);
     fireEvent.click(screen.getByTestId("solo-practice-sentence-listen"));
     expect(p.onPlayTTS).toHaveBeenCalledOnce();
-    view.rerender(<SentenceClozeQuestion {...p} session={session} isTTSPlaying />);
+    view.rerender(<SentenceClozeQuestion language="es" {...p} session={session} isTTSPlaying />);
     const listen = screen.getByTestId("solo-practice-sentence-listen") as HTMLButtonElement;
     expect(listen.disabled).toBe(true); expect(listen.textContent).toBe("Playing...");
     fireEvent.click(listen);
-    view.rerender(<SentenceClozeQuestion {...p} session={session} isTTSDisabled />);
+    view.rerender(<SentenceClozeQuestion language="es" {...p} session={session} isTTSDisabled />);
     expect(listen.disabled).toBe(true); fireEvent.click(listen);
     expect(p.onPlayTTS).toHaveBeenCalledOnce();
-    view.rerender(<SentenceClozeQuestion {...p} session={session} currentSentence={{ ...p.currentSentence, ttsStorageId: undefined }} />);
+    view.rerender(<SentenceClozeQuestion language="es" {...p} session={session} currentSentence={{ ...p.currentSentence, ttsStorageId: undefined }} />);
     expect(screen.queryByTestId("solo-practice-sentence-listen")).toBeNull();
   });
 });

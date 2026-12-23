@@ -4,11 +4,12 @@ import { useMemo } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
-import type { Doc, Id } from "@/convex/_generated/dataModel";
+import type { Id } from "@/convex/_generated/dataModel";
 import {
   buildSessionItems,
   summarizeThemes,
   type SessionItem,
+  type SessionThemeInput,
 } from "@/lib/sessionItems";
 import { sanitizeSoloReturnTo } from "@/lib/soloNavigation";
 import {
@@ -137,7 +138,7 @@ export function useSoloSessionSource({
 /** A saved session keeps the items it was created with. Otherwise build them from the themes. */
 function useSoloSessionItems(
   savedItems: SoloSessionEntry[] | undefined,
-  themes: Doc<"themes">[],
+  themes: SessionThemeInput[],
   language: LearningLanguage,
 ): SoloSessionEntry[] {
   return useMemo(

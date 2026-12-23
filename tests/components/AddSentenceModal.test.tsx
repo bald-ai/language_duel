@@ -5,7 +5,7 @@ import { AddSentenceModal } from "@/app/themes/components/AddSentenceModal";
 describe("AddSentenceModal", () => {
   it("renders nothing when closed", () => {
     const { queryByTestId } = render(
-      <AddSentenceModal
+      <AddSentenceModal language="es"
         isOpen={false}
         englishPrompt=""
         isAdding={false}
@@ -25,7 +25,7 @@ describe("AddSentenceModal", () => {
     const onClose = vi.fn();
 
     render(
-      <AddSentenceModal
+      <AddSentenceModal language="es"
         isOpen
         englishPrompt="The dog runs"
         isAdding={false}
@@ -49,7 +49,7 @@ describe("AddSentenceModal", () => {
 
   it("shows error + loading state and disables controls while adding", () => {
     render(
-      <AddSentenceModal
+      <AddSentenceModal language="es"
         isOpen
         englishPrompt="The dog runs"
         isAdding
@@ -70,7 +70,7 @@ describe("AddSentenceModal", () => {
 
   it("disables submit when prompt is empty", () => {
     render(
-      <AddSentenceModal
+      <AddSentenceModal language="es"
         isOpen
         englishPrompt="   "
         isAdding={false}

@@ -6,6 +6,7 @@ import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { generateThemeTtsForCurrentUser } from "@/convex/themes/generateThemeTtsAction";
 import { generateTtsAudioWithFallback } from "@/lib/tts/providerAdapters";
 import { TTS_GENERATION_COST } from "@/lib/credits/constants";
+import { themeSentence, themeWord } from "@/tests/testUtils/languageFixtures";
 
 vi.mock("@/lib/tts/providerAdapters", () => ({
   generateTtsAudioWithFallback: vi.fn(),
@@ -25,7 +26,7 @@ const theme: Doc<"themes"> = { wordType: "nouns", visibility: "private",
   contentType: "word",
   name: "Animals",
   description: "",
-  words: [word],
+  words: [themeWord(word)],
 };
 const audio = {
   audioBuffer: new Uint8Array([1, 2, 3]).buffer,
@@ -100,7 +101,7 @@ function fixture(
     acquire,
     release,
     run: () =>
-      generateThemeTtsForCurrentUser(ctx as unknown as ActionCtx, themeId),
+      generateThemeTtsForCurrentUser(ctx as unknown as ActionCtx, themeId, "es"),
   };
 }
 
@@ -129,7 +130,7 @@ describe("stored theme audio generation action", () => {
     const f = fixture({
       theme: {
         ...theme,
-        words: [{ ...word, ttsStorageId: "existing" as Id<"_storage"> }],
+        words: [themeWord({ ...word, ttsStorageId: "existing" as Id<"_storage"> })],
       },
     });
     await expect(f.run()).resolves.toEqual({
@@ -167,9 +168,9 @@ describe("stored theme audio generation action", () => {
       theme: {
         ...theme,
         words: [
-          { ...word, ttsStorageId: "existing" as Id<"_storage"> },
-          word,
-          { ...word, word: "dog", answer: "perro" },
+          themeWord({ ...word, ttsStorageId: "existing" as Id<"_storage"> }),
+          themeWord(word),
+          themeWord({ ...word, word: "dog", answer: "perro" }),
         ],
       },
     });
@@ -189,6 +190,7 @@ describe("stored theme audio generation action", () => {
     expect(f.ctx.storage.store.mock.calls[0][0].type).toBe("audio/wav");
     expect(f.apply).toHaveBeenCalledExactlyOnceWith({
       themeId,
+      language: "es",
       generated: [
         {
           index: 1,
@@ -223,13 +225,13 @@ describe("stored theme audio generation action", () => {
         description: "",
         contentType: "sentence",
         sentenceRounds: [
-          {
+          themeSentence({
             englishPrompt: "The cat sleeps",
             targetSentence: "El gato duerme",
             wordMeanings: ["The", "cat", "sleeps"],
             freeWordPositions: [],
             distractors: ["pan", "agua", "perro"],
-          },
+          }),
         ],
       },
     });
@@ -239,6 +241,7 @@ describe("stored theme audio generation action", () => {
     });
     expect(f.apply).toHaveBeenCalledWith({
       themeId,
+      language: "es",
       generated: [
         {
           index: 0,
@@ -292,7 +295,7 @@ describe("stored theme audio generation action", () => {
     const f = fixture({
       theme: {
         ...theme,
-        words: [word, { ...word, word: "dog", answer: "perro" }],
+        words: [themeWord(word), themeWord({ ...word, word: "dog", answer: "perro" })],
       },
     });
     vi.mocked(generateTtsAudioWithFallback)
@@ -306,6 +309,7 @@ describe("stored theme audio generation action", () => {
     });
     expect(f.apply).toHaveBeenCalledWith({
       themeId,
+      language: "es",
       generated: [
         {
           index: 1,
@@ -323,7 +327,7 @@ describe("stored theme audio generation action", () => {
     const f = fixture({
       theme: {
         ...theme,
-        words: [word, { ...word, word: "dog", answer: "perro" }],
+        words: [themeWord(word), themeWord({ ...word, word: "dog", answer: "perro" })],
       },
     });
     f.apply.mockResolvedValue({
@@ -346,7 +350,7 @@ describe("stored theme audio generation action", () => {
   });
 
   it("cleans up all generated files and refunds all charges when applying fails", async () => {
-    const f = fixture({ theme: { ...theme, words: [word, word] } });
+    const f = fixture({ theme: { ...theme, words: [themeWord(word), themeWord(word)] } });
     f.apply.mockRejectedValue(new Error("apply failed"));
     await expect(f.run()).rejects.toThrow("apply failed");
     expect(f.ctx.storage.delete.mock.calls.map(([id]) => id)).toEqual([

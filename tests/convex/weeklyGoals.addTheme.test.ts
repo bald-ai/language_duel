@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { addTheme } from "@/convex/weeklyGoals";
 import { createAuthCtx, createIndexedQuery, patchRow } from "./testUtils/inMemoryDb";
+import { themeWord } from "@/tests/testUtils/languageFixtures";
 
 type UserDoc = Pick<
   Doc<"users">,
@@ -81,11 +82,11 @@ function buildTheme(themeNumber: number, ownerId: Id<"users">): ThemeDoc {
     createdAt: themeNumber,
     ownerId,
     words: [
-      {
+      themeWord({
         word: `word-${themeNumber}`,
         answer: `answer-${themeNumber}`,
         wrongAnswers: [`wrong-${themeNumber}-1`, `wrong-${themeNumber}-2`, `wrong-${themeNumber}-3`],
-      },
+      }),
     ],
   };
 }

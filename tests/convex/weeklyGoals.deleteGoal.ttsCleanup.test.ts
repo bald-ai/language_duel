@@ -2,14 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { deleteGoal } from "@/convex/weeklyGoals";
 import { createAuthCtx, createIndexedQuery, deleteRow } from "./testUtils/inMemoryDb";
+import { themeSentence, themeWord } from "@/tests/testUtils/languageFixtures";
+import type { ThemeWord } from "@/lib/themes/languageVersions";
 
 type UserDoc = Pick<Doc<"users">, "_id" | "_creationTime" | "clerkId" | "email">;
-type ThemeWord = {
-  word: string;
-  answer: string;
-  wrongAnswers: string[];
-  ttsStorageId?: Id<"_storage">;
-};
 type WordThemeBranch = Extract<Doc<"themes">, { contentType: "word" }>;
 type ThemeDoc = Pick<
   WordThemeBranch,
@@ -168,11 +164,11 @@ function buildTheme(overrides: Partial<ThemeDoc> = {}): ThemeDoc {
     createdAt: Date.now(),
     ownerId: "user_1" as Id<"users">,
     words: [
-      {
+      themeWord({
         word: "cat",
         answer: "kocka",
         wrongAnswers: ["strom", "auto", "more"],
-      },
+      }),
     ],
     ...overrides,
   };
@@ -218,12 +214,12 @@ function buildSnapshot(
     contentType: "word",
     wordType: "nouns",
     words: [
-      {
+      themeWord({
         word: "cat",
         answer: "kocka",
         wrongAnswers: ["strom", "auto", "more"],
         ttsStorageId: "storage_1" as Id<"_storage">,
-      },
+      }),
     ],
     lockedAt: Date.now() - 5_000,
     createdAt: Date.now() - 5_000,
@@ -249,11 +245,11 @@ describe("weeklyGoals deleteGoal TTS cleanup", () => {
       [
         buildTheme({
           words: [
-            {
+            themeWord({
               word: "cat",
               answer: "kocka",
               wrongAnswers: ["strom", "auto", "more"],
-            },
+            }),
           ],
         }),
       ],
@@ -281,11 +277,11 @@ describe("weeklyGoals deleteGoal TTS cleanup", () => {
       contentType: "sentence",
       words: undefined,
       sentenceRounds: [
-        {
+        themeSentence({
           englishPrompt: "The cat sleeps",
           targetSentence: "El gato duerme",
           distractors: ["a", "b", "c"],
-        },
+        }),
       ],
     } as unknown as ThemeDoc;
     const sentenceSnapshot = {
@@ -294,12 +290,12 @@ describe("weeklyGoals deleteGoal TTS cleanup", () => {
       wordType: undefined,
       words: undefined,
       sentenceRounds: [
-        {
+        themeSentence({
           englishPrompt: "The cat sleeps",
           targetSentence: "El gato duerme",
           distractors: ["a", "b", "c"],
           ttsStorageId: "storage_1" as Id<"_storage">,
-        },
+        }),
       ],
     } as unknown as WeeklyGoalThemeSnapshotDoc;
 
@@ -331,12 +327,12 @@ describe("weeklyGoals deleteGoal TTS cleanup", () => {
       contentType: "sentence",
       words: undefined,
       sentenceRounds: [
-        {
+        themeSentence({
           englishPrompt: "The cat sleeps",
           targetSentence: "El gato duerme",
           distractors: ["a", "b", "c"],
           ttsStorageId: "storage_1" as Id<"_storage">,
-        },
+        }),
       ],
     } as unknown as ThemeDoc;
     const sentenceSnapshot = {
@@ -345,12 +341,12 @@ describe("weeklyGoals deleteGoal TTS cleanup", () => {
       wordType: undefined,
       words: undefined,
       sentenceRounds: [
-        {
+        themeSentence({
           englishPrompt: "The cat sleeps",
           targetSentence: "El gato duerme",
           distractors: ["a", "b", "c"],
           ttsStorageId: "storage_1" as Id<"_storage">,
-        },
+        }),
       ],
     } as unknown as WeeklyGoalThemeSnapshotDoc;
 
@@ -384,12 +380,12 @@ describe("weeklyGoals deleteGoal TTS cleanup", () => {
       [
         buildTheme({
           words: [
-            {
+            themeWord({
               word: "cat",
               answer: "kocka",
               wrongAnswers: ["strom", "auto", "more"],
               ttsStorageId: "storage_1" as Id<"_storage">,
-            },
+            }),
           ],
         }),
       ],

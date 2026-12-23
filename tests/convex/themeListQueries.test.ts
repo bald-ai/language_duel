@@ -4,13 +4,14 @@ import { getThemes, type ThemeWithOwner } from "@/convex/themes";
 import { getThemeListForViewer } from "@/convex/themes/listQueries";
 import { loadThemeForStoredTtsEditor } from "@/convex/themes/queries";
 import { createAuthCtx, createIndexedQuery } from "./testUtils/inMemoryDb";
+import { themeWord } from "@/tests/testUtils/languageFixtures";
 const me = "me" as Id<"users">;
 const friend = "friend" as Id<"users">;
 function theme(id: string, ownerId: Id<"users">, overrides: Partial<Extract<Doc<"themes">, { contentType: "word" }>> = {}): Doc<"themes"> {
-  return { wordType: "nouns", _id: id as Id<"themes">, _creationTime: 1, createdAt: 1, ownerId, name: id, description: "", contentType: "word", words: [{ word: "cat", answer: "gato", wrongAnswers: ["perro"] }], visibility: "private", ...overrides };
+  return { wordType: "nouns", _id: id as Id<"themes">, _creationTime: 1, createdAt: 1, ownerId, name: id, description: "", contentType: "word", words: [themeWord({ word: "cat", answer: "gato", wrongAnswers: ["perro"] })], visibility: "private", ...overrides };
 }
 function goal(id: string, themes: Doc<"themes">[], overrides: Partial<Doc<"weeklyGoals">> = {}): Doc<"weeklyGoals"> {
-  return { _id: id as Id<"weeklyGoals">, _creationTime: 1, createdAt: 1, mode: "shared", creatorId: me, partnerId: friend, status: "draft", creatorLocked: false, partnerLocked: false, miniBossStatus: "unavailable", bigBossStatus: "unavailable", themes: themes.map(t => ({ themeId: t._id, themeName: t.name, creatorCompleted: false, partnerCompleted: false })), ...overrides };
+  return { creatorLanguage: "es", partnerLanguage: "es",  _id: id as Id<"weeklyGoals">, _creationTime: 1, createdAt: 1, mode: "shared", creatorId: me, partnerId: friend, status: "draft", creatorLocked: false, partnerLocked: false, miniBossStatus: "unavailable", bigBossStatus: "unavailable", themes: themes.map(t => ({ themeId: t._id, themeName: t.name, creatorCompleted: false, partnerCompleted: false })), ...overrides };
 }
 function fixture() {
   const themes = [theme("mine", me), theme("shared", friend, { visibility: "shared", friendsCanEdit: true }), theme("private", friend), theme("stranger_shared", "stranger" as Id<"users">, { visibility: "shared", friendsCanEdit: true })];
@@ -40,7 +41,7 @@ describe("theme lists and editor access", () => {
   });
   it("includes private themes referenced by either participant's draft, deduplicating repeats", async () => {
     const f = fixture();
-    f.weeklyGoals.push(goal("creator_goal", [f.themes[0], f.themes[2]]), goal("partner_goal", [f.themes[2]], { creatorId: friend, partnerId: me }), goal("locked_goal", [f.themes[3]], { status: "locked" }));
+    f.weeklyGoals.push(goal("creator_goal", [f.themes[0], f.themes[2]]), goal("partner_goal", [f.themes[2]], { creatorLanguage: "es", partnerLanguage: "es",  creatorId: friend, partnerId: me }), goal("locked_goal", [f.themes[3]], { status: "locked" }));
     const list = await f.list();
     expect(list.map(t => t._id)).toEqual(["mine", "shared", "private"]);
     expect(list[2]).toMatchObject({ canEdit: false, isOwner: false });

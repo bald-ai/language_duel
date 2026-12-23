@@ -13,6 +13,8 @@ import {
 import { RELAY_ANSWER_TIMEOUT_MS } from "@/lib/duelConstants";
 import { SENTENCE_RELAY_TIMEOUT_MS } from "@/lib/themes/sentenceConstants";
 import { createAuthCtx, createIndexedQuery, findRowById, patchRow } from "./testUtils/inMemoryDb";
+import type { DuelQuestionSnapshot } from "@/lib/answerShuffle";
+import { sameLanguageDuel } from "@/tests/testUtils/languageFixtures";
 
 type UserDoc = Pick<Doc<"users">, "_id" | "_creationTime" | "clerkId" | "email" | "name">;
 type DuelDoc = Doc<"duels">;
@@ -49,7 +51,7 @@ function makeScheduler(scheduledId = "sched_1") {
   };
 }
 
-function question(correctOption: string): NonNullable<DuelDoc["duelQuestions"]>[number] {
+function question(correctOption: string): DuelQuestionSnapshot {
   return {
     kind: "word" as const,
     options: ["a", "b", "c", "d", "e", correctOption],
@@ -66,17 +68,15 @@ function relayDuelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
     challengerId: "user_1" as DuelDoc["challengerId"],
     opponentId: "user_2" as DuelDoc["opponentId"],
     themeIds: [],
-    sessionItems: [
+    ...sameLanguageDuel({ sessionItems: [
       { kind: "word" as const, word: "w0", answer: "base0", wrongAnswers: [], themeId: "t" as never, themeName: "T" },
       { kind: "word" as const, word: "w1", answer: "base1", wrongAnswers: [], themeId: "t" as never, themeName: "T" },
-    ],
+    ], duelQuestions: [question("base0"), question("base1")], relayHardQuestions: [question("hard0"), question("hard1")] }),
     sourceType: "normal",
     status: "active",
     createdAt: 1,
     currentItemIndex: 0,
     itemOrder: [0, 1],
-    duelQuestions: [question("base0"), question("base1")],
-    relayHardQuestions: [question("hard0"), question("hard1")],
     challengerAnswered: false,
     opponentAnswered: false,
     challengerScore: 0,
@@ -111,7 +111,7 @@ function seedDb(duel: DuelDoc): InMemoryDb {
 // validation functions read.
 function relaySentenceDuelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
   return relayDuelDoc({
-    sessionItems: [
+    ...sameLanguageDuel({ sessionItems: [
       {
         kind: "sentence",
         englishPrompt: "I eat bread",
@@ -122,26 +122,24 @@ function relaySentenceDuelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
         themeId: "t" as never,
         themeName: "Sentences",
       },
-    ],
+    ], duelQuestions: [
+      {
+        kind: "sentence",
+        englishPrompt: "I eat bread",
+        targetSentence: "Yo como pan",
+        tilePool: ["Yo", "como", "pan", "tú"],
+        tileMeanings: [null, null, null, null],
+      },
+    ], relayHardQuestions: [
+      {
+        kind: "sentence",
+        englishPrompt: "I eat bread",
+        targetSentence: "Yo como pan",
+        tilePool: ["Yo", "como", "pan", "tú"],
+        tileMeanings: [null, null, null, null],
+      },
+    ] }),
     itemOrder: [0],
-    duelQuestions: [
-      {
-        kind: "sentence",
-        englishPrompt: "I eat bread",
-        targetSentence: "Yo como pan",
-        tilePool: ["Yo", "como", "pan", "tú"],
-        tileMeanings: [null, null, null, null],
-      },
-    ],
-    relayHardQuestions: [
-      {
-        kind: "sentence",
-        englishPrompt: "I eat bread",
-        targetSentence: "Yo como pan",
-        tilePool: ["Yo", "como", "pan", "tú"],
-        tileMeanings: [null, null, null, null],
-      },
-    ],
     ...overrides,
   });
 }
@@ -233,7 +231,7 @@ describe("relayDuel mutations", () => {
           relayPhase: "answer",
           relayPicker: "challenger",
           relayAssignedIndex: 0,
-          sessionItems: [
+          ...sameLanguageDuel({ sessionItems: [
             {
               kind: "sentence",
               englishPrompt: "I eat bread",
@@ -244,8 +242,7 @@ describe("relayDuel mutations", () => {
               themeId: "t" as never,
               themeName: "Sentences",
             },
-          ],
-          duelQuestions: [
+          ], duelQuestions: [
             {
               kind: "sentence",
               englishPrompt: "I eat bread",
@@ -253,7 +250,7 @@ describe("relayDuel mutations", () => {
               tilePool: ["Yo", "como", "pan"],
               tileMeanings: [null, null, null],
             },
-          ],
+          ] }),
           itemOrder: [0],
         })
       );

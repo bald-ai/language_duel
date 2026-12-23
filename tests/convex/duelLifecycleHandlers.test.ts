@@ -15,17 +15,13 @@ import {
   insertRow,
   patchRow,
 } from "./testUtils/inMemoryDb";
+import { SPANISH_PLAYERS, sameLanguageDuel, themeWord } from "@/tests/testUtils/languageFixtures";
+import type { ThemeWord } from "@/lib/themes/languageVersions";
 
 type UserDoc = Pick<
   Doc<"users">,
   "_id" | "_creationTime" | "clerkId" | "email" | "name" | "imageUrl"
 >;
-
-type ThemeWord = {
-  word: string;
-  answer: string;
-  wrongAnswers: string[];
-};
 
 type ThemeDoc = Pick<
   Doc<"themes">,
@@ -55,7 +51,8 @@ type DuelDoc = Partial<Doc<"duels">> &
     | "challengerId"
     | "opponentId"
     | "themeIds"
-    | "sessionItems"
+    | "languages"
+    | "decks"
     | "sourceType"
     | "status"
     | "currentItemIndex"
@@ -203,16 +200,16 @@ function themeDoc(overrides: Partial<ThemeDoc> = {}): ThemeDoc {
     createdAt: 1,
     ownerId: "user_1" as Id<"users">,
     words: [
-      { word: "cat", answer: "kocka", wrongAnswers: ["strom", "most", "more"] },
-      { word: "dog", answer: "pes", wrongAnswers: ["dom", "vlak", "mesto"] },
-      { word: "bird", answer: "vtak", wrongAnswers: ["auto", "pole", "rieka"] },
+      themeWord({ word: "cat", answer: "kocka", wrongAnswers: ["strom", "most", "more"] }),
+      themeWord({ word: "dog", answer: "pes", wrongAnswers: ["dom", "vlak", "mesto"] }),
+      themeWord({ word: "bird", answer: "vtak", wrongAnswers: ["auto", "pole", "rieka"] }),
     ],
     ...overrides,
   };
 }
 
 function challengeDoc(overrides: Partial<ChallengeDoc> = {}): ChallengeDoc {
-  return {
+  return { languages: SPANISH_PLAYERS, 
     _id: "challenge_1" as Id<"challenges">,
     _creationTime: 1,
     challengerId: "user_1" as Id<"users">,
@@ -234,7 +231,7 @@ function duelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
     challengerId: "user_1" as Id<"users">,
     opponentId: "user_2" as Id<"users">,
     themeIds: ["theme_1" as Id<"themes">],
-    sessionItems: [],
+    ...sameLanguageDuel({ sessionItems: [] }),
     sourceType: "normal",
     duelMode: "pvp",
     status: "active",
@@ -266,6 +263,7 @@ function notificationDoc(overrides: Partial<Extract<Doc<"notifications">, { type
       themeName: "Animals",
       duelDifficultyPreset: "hard",
       duelMode: "pvp",
+      languages: SPANISH_PLAYERS,
     },
     ...overrides,
   };
@@ -377,8 +375,8 @@ describe("duel lifecycle handlers", () => {
       sentenceHintPoolUsed: [],
       currentQuestionHintFired: false,
     });
-    expect(db.duels[0].sessionItems).toHaveLength(3);
-    expect(db.duels[0].duelQuestions).toHaveLength(3);
+    expect(db.duels[0].decks.es?.sessionItems).toHaveLength(3);
+    expect(db.duels[0].decks.es?.duelQuestions).toHaveLength(3);
   });
 
   it("acceptChallenge rejects non-pending challenges", async () => {

@@ -2,15 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { getVisibleGoalsForViewer, getGoalForViewer, getBossLaunchPreviewForViewer, getEligibleThemesForViewer } from "@/convex/weeklyGoals/queries";
 import { createIndexedQuery } from "./testUtils/inMemoryDb";
+import { themeWord } from "@/tests/testUtils/languageFixtures";
 const now = 2_000_000_000_000;
 const creator = "creator" as Id<"users">;
 const partner = "partner" as Id<"users">;
 const goalId = "goal" as Id<"weeklyGoals">;
 function goal(overrides: Partial<Doc<"weeklyGoals">> = {}): Doc<"weeklyGoals"> {
-  return { _id: goalId, _creationTime: 1, createdAt: now, mode: "shared", creatorId: creator, partnerId: partner, status: "draft", creatorLocked: false, partnerLocked: false, miniBossStatus: "unavailable", bigBossStatus: "unavailable", themes: [], ...overrides };
+  return { creatorLanguage: "es", partnerLanguage: "es",  _id: goalId, _creationTime: 1, createdAt: now, mode: "shared", creatorId: creator, partnerId: partner, status: "draft", creatorLocked: false, partnerLocked: false, miniBossStatus: "unavailable", bigBossStatus: "unavailable", themes: [], ...overrides };
 }
 function theme(id: string, ownerId: Id<"users">): Doc<"themes"> {
-  return { wordType: "nouns", _id: id as Id<"themes">, _creationTime: 1, createdAt: 1, ownerId, name: id, description: "", visibility: "private", contentType: "word", words: [{ word: "cat", answer: "gato", wrongAnswers: ["perro"] }] };
+  return { wordType: "nouns", _id: id as Id<"themes">, _creationTime: 1, createdAt: 1, ownerId, name: id, description: "", visibility: "private", contentType: "word", words: [themeWord({ word: "cat", answer: "gato", wrongAnswers: ["perro"] })] };
 }
 function fixture(goals: Doc<"weeklyGoals">[] = [goal()]) {
   const users: Doc<"users">[] = [{ llmCreditsRemaining: 150, ttsGenerationsRemaining: 20, creditsMonth: "2026-09", _id: creator, _creationTime: 1, clerkId: "creator", email: "private@example.test", nickname: "Creator" }, { llmCreditsRemaining: 150, ttsGenerationsRemaining: 20, creditsMonth: "2026-09", _id: partner, _creationTime: 1, clerkId: "partner", email: "private@example.test", nickname: "Partner" }];
@@ -35,11 +36,11 @@ describe("weekly goal viewer queries", () => {
   it("combines creator and partner goals, omits completed/unrelated goals and orders by recency", async () => {
     const f = fixture([
       goal({ _id: "old" as Id<"weeklyGoals">, createdAt: now - 100 }),
-      goal({ _id: "partner_view" as Id<"weeklyGoals">, creatorId: partner, partnerId: creator, status: "locked", lockedAt: now - 20, endDate: now + 1000 }),
+      goal({ creatorLanguage: "es", partnerLanguage: "es",  _id: "partner_view" as Id<"weeklyGoals">, creatorId: partner, partnerId: creator, status: "locked", lockedAt: now - 20, endDate: now + 1000 }),
       goal({ _id: "solo" as Id<"weeklyGoals">, mode: "solo", partnerId: undefined, partnerLocked: undefined, createdAt: now - 10 }),
       goal({ _id: "completed" as Id<"weeklyGoals">, status: "completed" }),
       goal({ _id: "effectively_complete" as Id<"weeklyGoals">, bigBossStatus: "defeated" }),
-      goal({ _id: "unrelated" as Id<"weeklyGoals">, creatorId: "stranger" as Id<"users">, partnerId: partner }),
+      goal({ creatorLanguage: "es", partnerLanguage: "es",  _id: "unrelated" as Id<"weeklyGoals">, creatorId: "stranger" as Id<"users">, partnerId: partner }),
     ]);
     const list = await getVisibleGoalsForViewer(f.ctx as never, creator);
     expect(list.map(row => row.goal._id)).toEqual(["partner_view", "solo", "old"]);
@@ -75,7 +76,7 @@ describe("weekly goal viewer queries", () => {
       { themeId: "own" as Id<"themes">, themeName: "own", creatorCompleted: true, partnerCompleted: true },
       { themeId: "theirs" as Id<"themes">, themeName: "theirs", creatorCompleted: false, partnerCompleted: true },
     ] })]);
-    for (const [index, id] of ["own", "theirs"].entries()) f.snapshots.push({ wordType: "nouns", _id: `snapshot_${index}` as Id<"weeklyGoalThemeSnapshots">, _creationTime: 1, createdAt: now - 1000, lockedAt: now - 1000, weeklyGoalId: goalId, originalThemeId: id as Id<"themes">, order: index, name: id, description: "", contentType: "word", words: [{ word: "one", answer: "uno", wrongAnswers: ["dos"] }, { word: "two", answer: "dos", wrongAnswers: ["uno"] }] });
+    for (const [index, id] of ["own", "theirs"].entries()) f.snapshots.push({ wordType: "nouns", _id: `snapshot_${index}` as Id<"weeklyGoalThemeSnapshots">, _creationTime: 1, createdAt: now - 1000, lockedAt: now - 1000, weeklyGoalId: goalId, originalThemeId: id as Id<"themes">, order: index, name: id, description: "", contentType: "word", words: [themeWord({ word: "one", answer: "uno", wrongAnswers: ["dos"] }), themeWord({ word: "two", answer: "dos", wrongAnswers: ["uno"] })] });
     const result = await getBossLaunchPreviewForViewer(f.ctx as never, partner, goalId, bossType);
     expect(result).toMatchObject({ mode: "shared", themeCount: bossType === "mini" ? 1 : 2, itemCount: bossType === "mini" ? 2 : 4, selectedBossStatus: bossType === "mini" ? "ready" : "unavailable" });
     expect(result?.livesTotal).toBeGreaterThan(0);

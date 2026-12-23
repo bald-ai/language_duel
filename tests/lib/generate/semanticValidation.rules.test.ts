@@ -28,7 +28,7 @@ describe("generated theme semantic validation", () => {
     const issues = validateGeneratedTheme([
       validEntry({ word: "dog", answer: "perro", wrongAnswers: ["gato", "gato"] }),
       validEntry({ word: " dog ", answer: "can", wrongAnswers: validWrongAnswers }),
-    ], "adjectives");
+    ], "adjectives", "es");
 
     expect(issues.join("\n")).toContain('wrong answers "gato" and "gato" are duplicates');
     expect(issues.join("\n")).toContain('"dog" and " dog " are duplicates');
@@ -38,7 +38,7 @@ describe("generated theme semantic validation", () => {
     const issues = validateGeneratedWordEntry(
       validEntry({ answer: "", wrongAnswers: [] }),
       "adverbs",
-      "Candidate 2"
+      "es", "Candidate 2"
     );
 
     expect(issues.join("\n")).toContain("Candidate 2: answer must be at least 1 character");
@@ -46,28 +46,28 @@ describe("generated theme semantic validation", () => {
   });
 
   it("rejects plural-looking adjective and adverb answers", () => {
-    expect(validateGeneratedAnswer("fast", "rapidos", [], "adjectives").join("\n")).toContain(
+    expect(validateGeneratedAnswer("fast", "rapidos", [], "adjectives", "es").join("\n")).toContain(
       "must not use an obvious plural form"
     );
     expect(
-      validateGeneratedWrongAnswer("quickly", "rapidamente", [], 0, "lentas", "adverbs").join("\n")
+      validateGeneratedWrongAnswer("quickly", "rapidamente", [], 0, "lentas", "adverbs", "es").join("\n")
     ).toContain("must not use an obvious plural form");
   });
 
   it("rejects generated answers that are empty, too long, or collide with wrong answers after normalization", () => {
-    expect(validateGeneratedAnswer("cat", "", [], "adjectives").join("\n")).toContain(
+    expect(validateGeneratedAnswer("cat", "", [], "adjectives", "es").join("\n")).toContain(
       "answer must be at least 1 character"
     );
     expect(
-      validateGeneratedAnswer("cat", "x".repeat(THEME_ANSWER_INPUT_MAX_LENGTH + 1), [], "adjectives").join("\n")
+      validateGeneratedAnswer("cat", "x".repeat(THEME_ANSWER_INPUT_MAX_LENGTH + 1), [], "adjectives", "es").join("\n")
     ).toContain(`answer must be at most ${THEME_ANSWER_INPUT_MAX_LENGTH} characters`);
     expect(
-      validateGeneratedAnswer("cat", "Árbol", ["arbol"], "adjectives").join("\n")
+      validateGeneratedAnswer("cat", "Árbol", ["arbol"], "adjectives", "es").join("\n")
     ).toContain('generated answer "Árbol" matches wrong answer "arbol" after normalization');
   });
 
   it("rejects generated wrong answers that are empty, too long, duplicate, or match the answer", () => {
-    expect(validateGeneratedWrongAnswer("cat", "gato", [], 0, "", "adjectives").join("\n")).toContain(
+    expect(validateGeneratedWrongAnswer("cat", "gato", [], 0, "", "adjectives", "es").join("\n")).toContain(
       "wrong answer 1 must be at least 1 character"
     );
     expect(
@@ -77,14 +77,14 @@ describe("generated theme semantic validation", () => {
         [],
         0,
         "x".repeat(THEME_WRONG_ANSWER_INPUT_MAX_LENGTH + 1),
-        "adjectives"
+        "adjectives", "es"
       ).join("\n")
     ).toContain(`wrong answer 1 must be at most ${THEME_WRONG_ANSWER_INPUT_MAX_LENGTH} characters`);
     expect(
-      validateGeneratedWrongAnswer("cat", "gato", ["perro", "árbol"], 0, "arbol", "adjectives").join("\n")
+      validateGeneratedWrongAnswer("cat", "gato", ["perro", "árbol"], 0, "arbol", "adjectives", "es").join("\n")
     ).toContain('wrong answers "árbol" and "arbol" are duplicates after normalization');
     expect(
-      validateGeneratedWrongAnswer("cat", "gáto", ["perro"], 0, "gato", "adjectives").join("\n")
+      validateGeneratedWrongAnswer("cat", "gáto", ["perro"], 0, "gato", "adjectives", "es").join("\n")
     ).toContain('wrong answer "gato" matches the correct answer "gáto" after normalization');
   });
 

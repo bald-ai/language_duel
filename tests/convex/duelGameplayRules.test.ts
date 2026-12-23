@@ -9,6 +9,7 @@ import {
   shouldCompleteSpacedRepetitionDuel,
   shouldCompleteWeeklyGoalBoss,
 } from "@/convex/rules/duelGameplayRules";
+import { sameLanguageDuel } from "@/tests/testUtils/languageFixtures";
 
 type DuelDoc = Doc<"duels">;
 
@@ -19,21 +20,20 @@ function duelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
     challengerId: "user_1" as Id<"users">,
     opponentId: "user_2" as Id<"users">,
     themeIds: ["theme_1" as Id<"themes">],
-    sessionItems: [],
-    sourceType: "normal",
-    duelMode: "pvp",
-    status: "active",
-    createdAt: 1,
-    currentItemIndex: 0,
-    itemOrder: [0],
-    duelQuestions: [
+    ...sameLanguageDuel({ sessionItems: [], duelQuestions: [
       {
         kind: "word" as const, options: ["gato", "perro"],
         correctOption: "gato",
         difficulty: "easy",
         points: 1,
       },
-    ],
+    ] }),
+    sourceType: "normal",
+    duelMode: "pvp",
+    status: "active",
+    createdAt: 1,
+    currentItemIndex: 0,
+    itemOrder: [0],
     challengerAnswered: false,
     opponentAnswered: false,
     challengerScore: 0,
@@ -175,7 +175,7 @@ describe("word duel score and progress contracts", () => {
       expect(patch.currentItemIndex).toBe(expected);
       expect(patch).toHaveProperty("questionTimerPausedAt", undefined);
       expect(patch).toHaveProperty("currentQuestionTimerBonusSeconds", undefined);
-      expect(patch).toHaveProperty("eliminatedOptions", undefined);
+      expect(patch).toHaveProperty("currentQuestionHintEffects", undefined);
       expect(patch).not.toHaveProperty("hintPoolUsed");
       expect(patch).not.toHaveProperty("sentenceHintPoolUsed");
     }

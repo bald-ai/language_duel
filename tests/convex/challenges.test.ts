@@ -18,6 +18,10 @@ import {
   insertRow,
   patchRow,
 } from "./testUtils/inMemoryDb";
+import { SPANISH_PLAYERS, themeSentence, themeWord } from "@/tests/testUtils/languageFixtures";
+import type { PlayerLanguages } from "@/lib/duel/decks";
+import type { LearningLanguage } from "@/lib/languages";
+import type { ThemeSentenceRound, ThemeWord } from "@/lib/themes/languageVersions";
 
 type UserDoc = Pick<Doc<"users">, "_id" | "_creationTime" | "clerkId" | "email" | "name">;
 type FriendDoc = Pick<Doc<"friends">, "_id" | "_creationTime" | "userId" | "friendId">;
@@ -25,12 +29,8 @@ type ThemeDoc = Pick<
   Doc<"themes">,
   "_id" | "_creationTime" | "name" | "description" | "contentType" | "createdAt" | "ownerId"
 > & {
-  words: Array<{ word: string; answer: string; wrongAnswers: string[] }>;
-  sentenceRounds?: Array<{
-    englishPrompt: string;
-    targetSentence: string;
-    distractors: string[];
-  }>;
+  words: ThemeWord[];
+  sentenceRounds?: ThemeSentenceRound[];
 };
 type ChallengeDoc = Partial<Doc<"challenges">> &
   Pick<
@@ -52,7 +52,8 @@ type DuelDoc = Partial<Doc<"duels">> &
     | "challengerId"
     | "opponentId"
     | "themeIds"
-    | "sessionItems"
+    | "languages"
+    | "decks"
     | "sourceType"
     | "status"
     | "currentItemIndex"
@@ -215,8 +216,8 @@ function themeDoc(overrides: Partial<ThemeDoc> = {}): ThemeDoc {
     createdAt: 1,
     ownerId: "user_1" as Id<"users">,
     words: [
-      { word: "cat", answer: "gato", wrongAnswers: ["perro", "pez", "ave"] },
-      { word: "dog", answer: "perro", wrongAnswers: ["gato", "pez", "ave"] },
+      themeWord({ word: "cat", answer: "gato", wrongAnswers: ["perro", "pez", "ave"] }),
+      themeWord({ word: "dog", answer: "perro", wrongAnswers: ["gato", "pez", "ave"] }),
     ],
     ...overrides,
   };
@@ -229,6 +230,7 @@ function challengeDoc(overrides: Partial<ChallengeDoc> = {}): ChallengeDoc {
     challengerId: "user_1" as Id<"users">,
     opponentId: "user_2" as Id<"users">,
     themeIds: ["theme_1" as Id<"themes">],
+    languages: SPANISH_PLAYERS,
     sourceType: "normal",
     duelMode: "pvp",
     status: "pending",
@@ -246,7 +248,7 @@ function notificationDoc(overrides: Partial<Extract<Doc<"notifications">, { type
     toUserId: "user_2" as Id<"users">,
     status: "pending",
     createdAt: 1_000,
-    payload: { themeName: "Basics", duelDifficultyPreset: "easy", challengeId: "challenge_1" as Id<"challenges">, duelMode: "pvp" },
+    payload: { themeName: "Basics", duelDifficultyPreset: "easy", challengeId: "challenge_1" as Id<"challenges">, duelMode: "pvp", languages: SPANISH_PLAYERS },
     ...overrides,
   };
 }
@@ -267,11 +269,12 @@ const createChallengeHandler = (createChallenge as unknown as {
       themeIds: Id<"themes">[];
       duelDifficultyPreset?: "easy" | "medium" | "hard";
       duelMode: "pvp" | "pve" | "relay" | "tbt";
+      languages: PlayerLanguages;
     }
   ) => Promise<Id<"challenges">>;
 })._handler;
 const acceptChallengeHandler = (acceptChallenge as unknown as {
-  _handler: (ctx: unknown, args: { challengeId: Id<"challenges"> }) => Promise<{ duelId: Id<"duels"> }>;
+  _handler: (ctx: unknown, args: { challengeId: Id<"challenges">; language?: LearningLanguage }) => Promise<{ duelId: Id<"duels"> }>;
 })._handler;
 const declineChallengeHandler = (declineChallenge as unknown as {
   _handler: (ctx: unknown, args: { challengeId: Id<"challenges"> }) => Promise<void>;
@@ -284,6 +287,7 @@ const createSelfDuelHandler = (createSelfDuel as unknown as {
     ctx: unknown,
     args: {
       themeIds: Id<"themes">[];
+      language: LearningLanguage;
       duelDifficultyPreset?: "easy" | "medium" | "hard";
     }
   ) => Promise<{ duelId: Id<"duels"> }>;
@@ -301,6 +305,7 @@ describe("challenge backend", () => {
     db.friends.push(friendDoc());
 
     const challengeId = await createChallengeHandler(createCtx(db, "clerk_1"), {
+        languages: SPANISH_PLAYERS,
       opponentId: "user_2" as Id<"users">,
       themeIds: ["theme_1" as Id<"themes">, "theme_1" as Id<"themes">],
       duelDifficultyPreset: "medium",
@@ -337,15 +342,16 @@ describe("challenge backend", () => {
       contentType: "sentence",
       words: [],
       sentenceRounds: [
-        {
+        themeSentence({
           englishPrompt: "I eat bread",
           targetSentence: "Yo como pan",
           distractors: ["tú", "bebes"],
-        },
+        }),
       ],
     });
 
     const challengeId = await createChallengeHandler(createCtx(db, "clerk_1"), {
+        languages: SPANISH_PLAYERS,
       opponentId: "user_2" as Id<"users">,
       themeIds: ["theme_1" as Id<"themes">],
       duelMode: "relay",
@@ -368,15 +374,16 @@ describe("challenge backend", () => {
       contentType: "sentence",
       words: [],
       sentenceRounds: [
-        {
+        themeSentence({
           englishPrompt: "I eat bread",
           targetSentence: "Yo como pan",
           distractors: ["tú", "bebes"],
-        },
+        }),
       ],
     });
 
     const challengeId = await createChallengeHandler(createCtx(db, "clerk_1"), {
+        languages: SPANISH_PLAYERS,
       opponentId: "user_2" as Id<"users">,
       themeIds: ["theme_1" as Id<"themes">],
       duelMode: "tbt",
@@ -398,6 +405,7 @@ describe("challenge backend", () => {
 
     await expect(
       createChallengeHandler(createCtx(db, "clerk_1"), {
+        languages: SPANISH_PLAYERS,
         opponentId: "user_2" as Id<"users">,
         themeIds: ["theme_1" as Id<"themes">],
         duelMode: "tbt",
@@ -411,6 +419,7 @@ describe("challenge backend", () => {
 
     await expect(
       createChallengeHandler(createCtx(db, "clerk_1"), {
+        languages: SPANISH_PLAYERS,
         opponentId: "user_missing" as Id<"users">,
         themeIds: ["theme_1" as Id<"themes">],
         duelMode: "pvp",
@@ -419,6 +428,7 @@ describe("challenge backend", () => {
 
     await expect(
       createChallengeHandler(createCtx(db, "clerk_1"), {
+        languages: SPANISH_PLAYERS,
         opponentId: "user_2" as Id<"users">,
         themeIds: ["theme_1" as Id<"themes">],
         duelMode: "pvp",
@@ -427,6 +437,7 @@ describe("challenge backend", () => {
 
     await expect(
       createChallengeHandler(createCtx(db, "clerk_1"), {
+        languages: SPANISH_PLAYERS,
         opponentId: "user_1" as Id<"users">,
         themeIds: ["theme_1" as Id<"themes">],
         duelMode: "pvp",
@@ -439,7 +450,7 @@ describe("challenge backend", () => {
     const db = new InMemoryDb();
     seedUsersAndTheme(db);
     db.challenges.push(challengeDoc({ duelMode: "pve" }));
-    db.notifications.push(notificationDoc({ payload: { themeName: "Basics", duelDifficultyPreset: "easy", challengeId: "challenge_1" as Id<"challenges">, duelMode: "pve" } }));
+    db.notifications.push(notificationDoc({ payload: { themeName: "Basics", duelDifficultyPreset: "easy", challengeId: "challenge_1" as Id<"challenges">, duelMode: "pve", languages: SPANISH_PLAYERS } }));
 
     const result = await acceptChallengeHandler(createCtx(db, "clerk_2"), {
       challengeId: "challenge_1" as Id<"challenges">,
@@ -473,15 +484,15 @@ describe("challenge backend", () => {
       contentType: "sentence",
       words: [],
       sentenceRounds: [
-        {
+        themeSentence({
           englishPrompt: "I eat bread",
           targetSentence: "Yo como pan",
           distractors: ["tú", "bebes"],
-        },
+        }),
       ],
     });
     db.challenges.push(challengeDoc({ duelMode: "relay" }));
-    db.notifications.push(notificationDoc({ payload: { themeName: "Basics", duelDifficultyPreset: "easy", challengeId: "challenge_1" as Id<"challenges">, duelMode: "relay" } }));
+    db.notifications.push(notificationDoc({ payload: { themeName: "Basics", duelDifficultyPreset: "easy", challengeId: "challenge_1" as Id<"challenges">, duelMode: "relay", languages: SPANISH_PLAYERS } }));
 
     const result = await acceptChallengeHandler(createCtx(db, "clerk_2"), {
       challengeId: "challenge_1" as Id<"challenges">,
@@ -501,15 +512,15 @@ describe("challenge backend", () => {
       contentType: "sentence",
       words: [],
       sentenceRounds: [
-        {
+        themeSentence({
           englishPrompt: "I eat bread",
           targetSentence: "Yo como pan",
           distractors: ["tú", "bebes"],
-        },
+        }),
       ],
     });
     db.challenges.push(challengeDoc({ duelMode: "tbt" }));
-    db.notifications.push(notificationDoc({ payload: { themeName: "Basics", duelDifficultyPreset: "easy", challengeId: "challenge_1" as Id<"challenges">, duelMode: "tbt" } }));
+    db.notifications.push(notificationDoc({ payload: { themeName: "Basics", duelDifficultyPreset: "easy", challengeId: "challenge_1" as Id<"challenges">, duelMode: "tbt", languages: SPANISH_PLAYERS } }));
 
     const result = await acceptChallengeHandler(createCtx(db, "clerk_2"), {
       challengeId: "challenge_1" as Id<"challenges">,
@@ -521,7 +532,7 @@ describe("challenge backend", () => {
       status: "active",
       tbtTurn: "challenger",
     });
-    expect(db.duels[0].duelQuestions?.[0]).toMatchObject({ kind: "sentence" });
+    expect(db.duels[0].decks.es?.duelQuestions?.[0]).toMatchObject({ kind: "sentence" });
     expect(db.notifications[0].status).toBe("dismissed");
   });
 
@@ -608,6 +619,7 @@ describe("createSelfDuel", () => {
     seedUsersAndTheme(db);
 
     const result = await createSelfDuelHandler(createCtx(db, "clerk_1"), {
+      language: "es",
       themeIds: ["theme_1" as Id<"themes">, "theme_1" as Id<"themes">],
       duelDifficultyPreset: "medium",
     });
@@ -633,7 +645,7 @@ describe("createSelfDuel", () => {
     seedUsersAndTheme(db);
 
     await expect(
-      createSelfDuelHandler(createCtx(db, "clerk_1"), { themeIds: [] })
+      createSelfDuelHandler(createCtx(db, "clerk_1"), { themeIds: [], language: "es" })
     ).rejects.toMatchObject({ data: { code: "INVALID_INPUT" } });
   });
 
@@ -643,6 +655,7 @@ describe("createSelfDuel", () => {
 
     await expect(
       createSelfDuelHandler(createCtx(db, "clerk_1"), {
+      language: "es",
         themeIds: ["theme_missing" as Id<"themes">],
       })
     ).rejects.toMatchObject({ data: { code: "NOT_FOUND" } });
@@ -670,7 +683,7 @@ describe("challenge read and cancel boundaries", () => {
   it("lists only pending invites addressed to the viewer and projects deleted senders as null", async () => {
     const db = new InMemoryDb();
     seedUsersAndTheme(db);
-    db.challenges.push(challengeDoc(), challengeDoc({ _id: "challenge_deleted" as Id<"challenges">, challengerId: "user_deleted" as Id<"users"> }), challengeDoc({ _id: "challenge_accepted" as Id<"challenges">, status: "accepted" }), challengeDoc({ _id: "challenge_outgoing" as Id<"challenges">, challengerId: "user_2" as Id<"users">, opponentId: "user_1" as Id<"users"> }));
+    db.challenges.push(challengeDoc(), challengeDoc({ _id: "challenge_deleted" as Id<"challenges">, challengerId: "user_deleted" as Id<"users"> }), challengeDoc({ _id: "challenge_accepted" as Id<"challenges">, status: "accepted" }), challengeDoc({ languages: SPANISH_PLAYERS,  _id: "challenge_outgoing" as Id<"challenges">, challengerId: "user_2" as Id<"users">, opponentId: "user_1" as Id<"users"> }));
     const list = await call(getPendingChallenges, createCtx(db, "clerk_2")) as Array<{ challenge: ChallengeDoc; challenger: unknown }>;
     expect(list.map(row => row.challenge._id)).toEqual(["challenge_1", "challenge_deleted"]);
     expect(list[0].challenger).toMatchObject({ _id: "user_1" });
@@ -683,7 +696,7 @@ describe("challenge read and cancel boundaries", () => {
     const db = new InMemoryDb();
     seedUsersAndTheme(db);
     db.challenges.push(challengeDoc());
-    db.notifications.push(notificationDoc(), notificationDoc({ _id: "notification_read" as Id<"notifications">, status: "read" }), notificationDoc({ _id: "notification_other" as Id<"notifications">, payload: { themeName: "Basics", duelDifficultyPreset: "easy", challengeId: "challenge_other" as Id<"challenges">, duelMode: "pvp" } }));
+    db.notifications.push(notificationDoc(), notificationDoc({ _id: "notification_read" as Id<"notifications">, status: "read" }), notificationDoc({ _id: "notification_other" as Id<"notifications">, payload: { themeName: "Basics", duelDifficultyPreset: "easy", challengeId: "challenge_other" as Id<"challenges">, duelMode: "pvp", languages: SPANISH_PLAYERS } }));
     await expect(call(cancelChallenge, createCtx(db, "clerk_1"), { challengeId: "challenge_1" })).resolves.toBeUndefined();
     expect(db.challenges[0]).toMatchObject({ status: "cancelled", resolvedAt: 5000 });
     expect(db.notifications.map(row => row.status)).toEqual(["dismissed", "dismissed", "pending"]);
