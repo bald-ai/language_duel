@@ -195,6 +195,11 @@ describe("weekly goal page orchestration", () => {
     expect(loaded(result.current)).toMatchObject({ allSelectedThemesCompleted: true, canToggleThemeCompletion: false,
       miniBossDisplayStatus: "unavailable", miniBossLabel: "All themes completed - Do big boss!", canAddThemes: false });
   });
+  it.each([["unavailable", "Unavailable"], ["ready", "Ready"], ["defeated", "✓ Defeated"]] as const)("labels a mini boss that is %s", (miniBossStatus, label) => {
+    select(view({ miniBossStatus }));
+    const { result } = renderHook(useGoalsPageModel);
+    expect(loaded(result.current).miniBossLabel).toBe(label);
+  });
   it("offers friends without an existing shared goal and exposes creation controls", () => {
     const current = view({ mode: "shared", partner: { nickname: "Learner", _id: "taken" as Id<"users"> }, lockState: "both_locked", effectiveStatus: "grace_period" });
     select(current);
