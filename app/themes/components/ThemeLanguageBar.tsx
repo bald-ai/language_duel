@@ -89,6 +89,17 @@ export function ThemeLanguageBar({
         })}
       </div>
 
+      {!canEdit && progress.some((entry) => entry.writtenCount < entry.itemCount) && (
+        <p
+          className="rounded-xl px-3 py-2 text-center text-xs"
+          style={{ backgroundColor: colors.background.elevated, color: colors.text.muted }}
+          data-testid="theme-language-read-only-note"
+        >
+          Need another language? Ask the owner to add it, or duplicate this theme in the list and add
+          it to your copy.
+        </p>
+      )}
+
       {hasUnsavedChanges && (
         <p
           className="rounded-xl px-3 py-2 text-center text-xs"

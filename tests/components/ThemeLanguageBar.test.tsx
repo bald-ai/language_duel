@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { RenameLanguagesModal } from "@/app/themes/components/RenameLanguagesModal";
 import {
@@ -51,6 +51,20 @@ describe("ThemeLanguageBar", () => {
     expect(screen.getByTestId("theme-language-de")).toBeDisabled();
     expect(screen.getByTestId("theme-language-gap")).toHaveTextContent("French is missing for 12 of 20 words");
     expect(screen.queryByTestId("theme-language-add-batch")).not.toBeInTheDocument();
+  });
+
+  it("tells a read-only viewer how to get a missing language", () => {
+    renderBar({ canEdit: false });
+    expect(screen.getByTestId("theme-language-read-only-note")).toHaveTextContent("duplicate this theme");
+  });
+
+  it("does not suggest a copy when every language is written, or to someone who can edit", () => {
+    const written = (["es", "fr", "de"] as const).map((language) => ({ language, writtenCount: 20, itemCount: 20 }));
+    renderBar({ canEdit: false, progress: written });
+    expect(screen.queryByTestId("theme-language-read-only-note")).not.toBeInTheDocument();
+    cleanup();
+    renderBar();
+    expect(screen.queryByTestId("theme-language-read-only-note")).not.toBeInTheDocument();
   });
 
   it("offers one batch at a time and says what it costs", () => {
