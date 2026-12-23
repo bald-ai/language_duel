@@ -8,7 +8,6 @@ import {
   BOSS_INFO_COPY,
   formatBossStatus,
   getBossButtonStyle,
-  isBossButtonDisabled,
 } from "../bossUi";
 
 interface GoalBossProgressPanelProps {
@@ -91,7 +90,7 @@ export function GoalBossProgressPanel({
       <div className="flex gap-3">
         <button
           onClick={onStartMiniBoss}
-          disabled={allSelectedThemesCompleted || isBossButtonDisabled(selectedGoal.miniBossStatus)}
+          disabled={miniBossDisplayStatus !== "ready"}
           className="flex-1 rounded-xl border-2 px-3 py-2 text-left transition-all disabled:opacity-60"
           style={getBossButtonStyle(miniBossDisplayStatus, colors)}
           data-testid="goals-mini-boss-trigger"
@@ -105,7 +104,7 @@ export function GoalBossProgressPanel({
         </button>
         <button
           onClick={onStartBigBoss}
-          disabled={isBossButtonDisabled(selectedGoal.bigBossStatus)}
+          disabled={selectedGoal.bigBossStatus !== "ready"}
           className="flex-1 rounded-xl border-2 px-3 py-2 text-left transition-all disabled:opacity-60"
           style={getBossButtonStyle(selectedGoal.bigBossStatus, colors)}
           data-testid="goals-big-boss-trigger"

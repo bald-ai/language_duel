@@ -25,42 +25,6 @@ export function getRelativeTime(timestamp: number): string {
     }
 }
 
-/**
- * Format remaining time until a timestamp as a countdown string
- * Returns "2h 15m" or "45m" or "Starting soon!" when < 1 minute
- */
-export function formatCountdown(targetTimestamp: number): string {
-    const now = Date.now();
-    const diff = targetTimestamp - now;
-
-    if (diff <= 0) {
-        return "Starting soon!";
-    }
-
-    const seconds = Math.floor(diff / 1000);
-    const minutes = Math.floor(seconds / 60);
-    const hours = Math.floor(minutes / 60);
-    const days = Math.floor(hours / 24);
-
-    if (seconds < 60) {
-        return "Starting soon!";
-    } else if (minutes < 60) {
-        return `${minutes}m`;
-    } else if (hours < 24) {
-        const remainingMinutes = minutes % 60;
-        if (remainingMinutes > 0) {
-            return `${hours}h ${remainingMinutes}m`;
-        }
-        return `${hours}h`;
-    } else {
-        const remainingHours = hours % 24;
-        if (remainingHours > 0) {
-            return `${days}d ${remainingHours}h`;
-        }
-        return `${days}d`;
-    }
-}
-
 export function formatScheduledTimeForEmail(timestamp: number, timezone: string): string {
     const date = new Date(timestamp);
     // h23 rather than hour12: false, which prints midnight as "24:00".

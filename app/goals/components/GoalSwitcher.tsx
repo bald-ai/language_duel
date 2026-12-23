@@ -31,8 +31,14 @@ export function GoalSwitcher({
       className="flex gap-2 overflow-x-auto pb-2 -mx-4 px-4 scrollbar-hide"
       style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
     >
-      {goals.map((goalWithUsers) => <GoalSwitchButton key={goalWithUsers.goal._id}
-        goalWithUsers={goalWithUsers} selectedId={selectedId} onSelect={onSelect} />)}
+      {goals.map((goalWithUsers) => (
+        <GoalSwitchButton
+          key={goalWithUsers.goal._id}
+          goalWithUsers={goalWithUsers}
+          selectedId={selectedId}
+          onSelect={onSelect}
+        />
+      ))}
 
       {/* Create new goal button */}
       <button
@@ -67,61 +73,59 @@ export function GoalSwitcher({
 
 function GoalSwitchButton({ goalWithUsers, selectedId, onSelect }: Pick<GoalSwitcherProps, "selectedId" | "onSelect"> & { goalWithUsers: GoalWithUsers }) {
   const colors = useAppearanceColors();
-        const isSelected = goalWithUsers.goal._id === selectedId;
-        const { partnerUser, partnerName } = switcherPartner(goalWithUsers);
-        const status = switcherStatus(goalWithUsers.effectiveStatus, colors);
+  const isSelected = goalWithUsers.goal._id === selectedId;
+  const { partnerUser, partnerName } = switcherPartner(goalWithUsers);
+  const status = switcherStatus(goalWithUsers.effectiveStatus, colors);
 
-        return (
-          <button
-            key={goalWithUsers.goal._id}
-            onClick={() => onSelect(goalWithUsers.goal._id)}
-            className="flex items-center gap-2 px-3 py-2 rounded-full border-2 whitespace-nowrap transition-all shrink-0"
-            style={{
-              backgroundColor: isSelected
-                ? colors.primary.DEFAULT
-                : colors.background.elevated,
-              borderColor: colors.primary.dark,
-              color: isSelected
-                ? "white"
-                : colors.text.DEFAULT,
-              boxShadow: isSelected
-                ? `0 0 8px ${colors.primary.glow}`
-                : "none",
-            }}
-            data-testid={`goals-goal-${goalWithUsers.goal._id}`}
-          >
-            {/* Partner initial */}
-            <span
-              className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold"
-              style={{
-                backgroundColor: isSelected
-                  ? colors.background.elevated
-                  : colors.secondary.DEFAULT,
-                color: isSelected
-                  ? colors.primary.DEFAULT
-                  : colors.text.DEFAULT,
-              }}
-            >
-              {getVisibleUserInitials(partnerUser)}
-            </span>
+  return (
+    <button
+      onClick={() => onSelect(goalWithUsers.goal._id)}
+      className="flex items-center gap-2 px-3 py-2 rounded-full border-2 whitespace-nowrap transition-all shrink-0"
+      style={{
+        backgroundColor: isSelected
+          ? colors.primary.DEFAULT
+          : colors.background.elevated,
+        borderColor: colors.primary.dark,
+        color: isSelected
+          ? "white"
+          : colors.text.DEFAULT,
+        boxShadow: isSelected
+          ? `0 0 8px ${colors.primary.glow}`
+          : "none",
+      }}
+      data-testid={`goals-goal-${goalWithUsers.goal._id}`}
+    >
+      {/* Partner initial */}
+      <span
+        className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold"
+        style={{
+          backgroundColor: isSelected
+            ? colors.background.elevated
+            : colors.secondary.DEFAULT,
+          color: isSelected
+            ? colors.primary.DEFAULT
+            : colors.text.DEFAULT,
+        }}
+      >
+        {getVisibleUserInitials(partnerUser)}
+      </span>
 
-            {/* Partner name */}
-            <span className="text-sm font-medium max-w-[80px] truncate">
-              {partnerName}
-            </span>
-            {goalWithUsers.mode === "solo" && <SoloGoalBadge isSelected={isSelected} colors={colors} />}
+      {/* Partner name */}
+      <span className="text-sm font-medium max-w-[80px] truncate">
+        {partnerName}
+      </span>
+      {goalWithUsers.mode === "solo" && <SoloGoalBadge isSelected={isSelected} colors={colors} />}
 
-            {/* Status indicator */}
-            <span
-              className="w-2 h-2 rounded-full"
-              style={{
-                backgroundColor: status.color,
-              }}
-              title={status.title}
-            />
-          </button>
-        );
-
+      {/* Status indicator */}
+      <span
+        className="w-2 h-2 rounded-full"
+        style={{
+          backgroundColor: status.color,
+        }}
+        title={status.title}
+      />
+    </button>
+  );
 }
 
 function switcherPartner(goal: GoalWithUsers) {
@@ -138,14 +142,14 @@ function switcherStatus(status: GoalWithUsers["effectiveStatus"], colors: ThemeC
 
 function SoloGoalBadge({ isSelected, colors }: { isSelected: boolean; colors: ThemeColors }) {
   return (
-              <span
-                className="rounded-full px-1.5 py-0.5 text-[10px] font-bold uppercase"
-                style={{
-                  backgroundColor: isSelected ? "rgba(255,255,255,.22)" : colors.background.DEFAULT,
-                  color: isSelected ? colors.text.inverse : colors.text.muted,
-                }}
-              >
-                Solo
-              </span>
+    <span
+      className="rounded-full px-1.5 py-0.5 text-[10px] font-bold uppercase"
+      style={{
+        backgroundColor: isSelected ? "rgba(255,255,255,.22)" : colors.background.DEFAULT,
+        color: isSelected ? colors.text.inverse : colors.text.muted,
+      }}
+    >
+      Solo
+    </span>
   );
 }

@@ -215,7 +215,7 @@ describe("weekly goal page orchestration", () => {
     mocks.queries["weeklyGoals:getVisibleGoals"] = [];
     mocks.queries["weeklyGoals:getGoalById"] = null;
     const { result } = renderHook(useGoalsPageModel);
-    expect(loaded(result.current)).toMatchObject({ hasGoals: false, canAddThemes: false, canPracticeGoalThemes: false, canToggleThemeCompletion: false });
+    expect(loaded(result.current)).toMatchObject({ hasGoals: false, canAddThemes: false, hasEnoughThemesToLock: false, canToggleThemeCompletion: false });
     await act(async () => {
       const model = loaded(result.current);
       await model.handleAddThemes([]); await model.handleRemoveTheme("theme1" as Id<"themes">);

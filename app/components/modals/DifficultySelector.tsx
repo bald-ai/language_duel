@@ -4,7 +4,7 @@ import { memo } from "react";
 import type { DuelDifficultyPreset } from "@/lib/difficultyUtils";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { DUEL_DIFFICULTY_OPTIONS } from "./challengeOptions";
-import { CheckmarkIcon } from "./CheckmarkIcon";
+import { CheckmarkIcon } from "@/app/components/icons";
 
 interface DifficultySelectorProps {
   selectedDifficulty: DuelDifficultyPreset;

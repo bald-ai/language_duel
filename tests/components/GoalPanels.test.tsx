@@ -84,10 +84,9 @@ describe("weekly goal panel presentation", () => {
     fireEvent.click(screen.getByTestId("goal-theme-toggle-b")); expect(toggle).toHaveBeenCalledWith("b");
   });
   it("handles a missing grace deadline explicitly", () => {
-    render(<GoalTimingPanel selectedGoal={goal()} isDraft={false} isGracePeriod={true} canEditEndDate={false} isSavingEndDate={false}
-      deleteAt={null} draftExpiresAt={null} endDateInput="" formattedDraftCountdown="" formattedGraceCountdown="00:00"
+    render(<GoalTimingPanel selectedGoal={goal({ effectiveStatus: "grace_period" })} isSavingEndDate={false} endDateInput=""
       onEndDateInputChange={vi.fn()} onSaveEndDate={vi.fn()} />);
     expect(screen.getByTestId("goals-delete-deadline")).toHaveTextContent("Unknown");
-    expect(screen.getByTestId("goals-grace-countdown")).toHaveTextContent("00:00");
+    expect(screen.getByTestId("goals-grace-countdown")).toHaveTextContent("00:00:00");
   });
 });

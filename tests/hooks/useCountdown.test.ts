@@ -12,26 +12,21 @@ describe("useCountdown", () => {
     vi.useRealTimers();
   });
 
-  it("starts active and eventually expires at zero", () => {
+  it("counts down every second and stops at zero", () => {
     const target = Date.now() + 3_000;
     const { result } = renderHook(() => useCountdown(target));
+    expect(result.current).toBe(3_000);
 
-    expect(result.current.isExpired).toBe(false);
-    expect(result.current.timeRemaining).toBeGreaterThan(0);
+    act(() => { vi.advanceTimersByTime(1_000); });
+    expect(result.current).toBe(2_000);
 
-    act(() => {
-      vi.advanceTimersByTime(4_000);
-    });
-
-    expect(result.current.isExpired).toBe(true);
-    expect(result.current.timeRemaining).toBe(0);
+    act(() => { vi.advanceTimersByTime(3_000); });
+    expect(result.current).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("is immediately expired for past timestamps", () => {
-    const target = Date.now() - 1;
-    const { result } = renderHook(() => useCountdown(target));
-
-    expect(result.current.isExpired).toBe(true);
-    expect(result.current.timeRemaining).toBe(0);
+  it("is zero for past timestamps", () => {
+    const { result } = renderHook(() => useCountdown(Date.now() - 1));
+    expect(result.current).toBe(0);
   });
 });

@@ -11,7 +11,7 @@ import { ThemeSelector } from "./ThemeSelector";
 import { ChallengeRespondSurface } from "./ChallengeRespondSurface";
 import { OpponentSelector } from "./OpponentSelector";
 import { DifficultySelector } from "./DifficultySelector";
-import { CheckmarkIcon } from "./CheckmarkIcon";
+import { CheckmarkIcon } from "@/app/components/icons";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { formatVisibleUser } from "@/lib/userDisplay";
 import { DUEL_DIFFICULTY_OPTIONS, DUEL_MODE_OPTIONS } from "./challengeOptions";

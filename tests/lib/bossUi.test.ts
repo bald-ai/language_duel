@@ -3,7 +3,6 @@ import {
   BOSS_INFO_COPY,
   formatBossStatus,
   getBossButtonStyle,
-  isBossButtonDisabled,
 } from "@/app/goals/bossUi";
 import { DEFAULT_THEME_NAME, getThemeColors } from "@/lib/appearance";
 
@@ -28,12 +27,6 @@ describe("bossUi", () => {
     const defeated = getBossButtonStyle("defeated", colors);
     expect(defeated.borderColor).toBe(colors.status.success.DEFAULT);
     expect(defeated.backgroundColor).toBe(`${colors.status.success.DEFAULT}15`);
-  });
-
-  it("disables every boss button that cannot be opened", () => {
-    expect(isBossButtonDisabled("unavailable")).toBe(true);
-    expect(isBossButtonDisabled("ready")).toBe(false);
-    expect(isBossButtonDisabled("defeated")).toBe(true);
   });
 
   it("keeps the boss explainer copy simple and specific", () => {

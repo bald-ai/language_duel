@@ -1,10 +1,13 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
+import type { BossType } from "@/lib/limitedLives";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { ThemedPage } from "@/app/components/ThemedPage";
 import { BackButton } from "@/app/components/BackButton";
+import { BackIconButton } from "@/app/components/BackIconButton";
 import { GoalThemeList } from "./GoalThemeList";
 import { LockButton } from "./LockButton";
 import { DeleteGoalButton } from "./DeleteGoalButton";
@@ -19,8 +22,7 @@ import { MAX_THEMES_PER_GOAL, MIN_THEMES_TO_LOCK_GOAL } from "../constants";
 import { useGoalsPageModel } from "../hooks/useGoalsPageModel";
 
 const GoalThemeSelector = dynamic(
-  () => import("./GoalThemeSelector").then((mod) => mod.GoalThemeSelector),
-  { loading: () => null }
+  () => import("./GoalThemeSelector").then((mod) => mod.GoalThemeSelector)
 );
 
 export function GoalsPageContent() {
@@ -47,29 +49,11 @@ export function GoalsPageContent() {
     <ThemedPage className="px-4 py-6">
       <div className="w-full max-w-[29rem] mx-auto space-y-6 relative z-10">
         <header className="relative flex items-center mb-8">
-          <button
+          <BackIconButton
             onClick={() => router.push("/")}
-            className="absolute left-0 p-2 rounded-lg border-2 transition-colors hover:opacity-80"
-            style={{
-              backgroundColor: colors.background.elevated,
-              borderColor: colors.primary.dark,
-            }}
-            data-testid="goals-back"
-          >
-            <svg
-              className="w-6 h-6"
-              fill="none"
-              stroke={colors.text.muted}
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M15 19l-7-7 7-7"
-              />
-            </svg>
-          </button>
+            className="absolute left-0"
+            dataTestId="goals-back"
+          />
           <h1
             className="w-full text-center text-2xl font-bold uppercase tracking-wide"
             style={{ color: colors.text.DEFAULT }}
@@ -95,234 +79,190 @@ export function GoalsPageContent() {
 type GoalsPageModel = Extract<ReturnType<typeof useGoalsPageModel>, { isLoading: false }>;
 type GoalDetailsProps = { model: GoalsPageModel; selectedGoal: NonNullable<GoalsPageModel["selectedGoal"]> };
 
-function GoalThemeControls({ model, selectedGoal }: GoalDetailsProps) {
-  const { canAddThemes, isDraft, setShowThemeSelector } = model;
-  const colors = useAppearanceColors();
+function GoalSelectionControls({ model }: { model: GoalsPageModel }) {
   return (
-<>
-            {canAddThemes && (
-              <button
-                onClick={() => setShowThemeSelector(true)}
-                className="w-full py-3 rounded-xl border-2 border-dashed text-sm font-bold uppercase tracking-wide transition-all hover:opacity-80"
-                style={{
-                  borderColor: colors.primary.dark,
-                  color: colors.text.DEFAULT,
-                  backgroundColor: `${colors.background.elevated}CC`,
-                }}
-                data-testid="goals-add-theme"
-              >
-                + Add Theme ({selectedGoal.goal.themes.length}/{MAX_THEMES_PER_GOAL})
-              </button>
-            )}
+    <>
+      {model.hasGoals && (
+        <GoalSwitcher
+          goals={model.allGoals}
+          selectedId={model.selectedGoalId}
+          onSelect={model.selectGoal}
+          onCreateNew={model.showCreateGoal}
+        />
+      )}
 
-            {isDraft && selectedGoal.goal.themes.length >= MAX_THEMES_PER_GOAL && (
-              <p
-                className="text-center text-sm"
-                style={{ color: colors.text.muted }}
-              >
-                Maximum themes reached ({MAX_THEMES_PER_GOAL}/{MAX_THEMES_PER_GOAL})
-              </p>
-            )}
-
-</>
-  );
-}
-
-function GoalLockRequirements({ model }: { model: GoalsPageModel }) {
-  const { hasEndDate, hasEnoughThemesToLock } = model;
-  const colors = useAppearanceColors();
-  return (
-<>
-                {(!hasEnoughThemesToLock || !hasEndDate) && (
-                  <p className="text-center text-sm" style={{ color: colors.text.muted }}>
-                    {!hasEnoughThemesToLock
-                      ? `Add at least ${MIN_THEMES_TO_LOCK_GOAL} themes before locking.`
-                      : "Choose an end date before locking."}
-                  </p>
-                )}</>
-  );
-}
-
-function GoalLockControls({ model, selectedGoal }: GoalDetailsProps) {
-  const { handleLock, isDraft, partnerLocked, viewerLocked } = model;
-  return (
-<>
-            {isDraft && !viewerLocked && (
-              <>
-                <LockButton
-                  mode={selectedGoal.mode}
-                  partnerLocked={partnerLocked}
-                  onLock={handleLock}
-                />
-                <GoalLockRequirements model={model} />
-              </>
-            )}
-
-</>
-  );
-}
-
-function GoalPartnerWait({ model, selectedGoal }: GoalDetailsProps) {
-  const { isDraft, partnerLocked, viewerLocked } = model;
-  const colors = useAppearanceColors();
-  return (
-<>
-            {isDraft && selectedGoal.mode === "shared" && viewerLocked && !partnerLocked && (
-              <div
-                className="text-center py-4 rounded-xl border-2"
-                style={{
-                  backgroundColor: colors.background.DEFAULT,
-                  borderColor: colors.primary.dark,
-                }}
-              >
-                <p style={{ color: colors.text.muted }}>
-                  Waiting for partner to lock...
-                </p>
-              </div>
-            )}
-</>
+      {(!model.hasGoals || model.showCreationFlow) && (
+        <GoalCreationPanel
+          availableFriends={model.availableFriends}
+          creationMode={model.creationMode}
+          selectedPartnerId={model.selectedPartnerId}
+          isCreating={model.isCreating}
+          showCancel={model.showCreationFlow}
+          onCreationModeChange={model.setCreationMode}
+          onPartnerSelect={model.setSelectedPartnerId}
+          onCancel={model.hideCreateGoal}
+          onCreate={model.handleCreateGoal}
+        />
+      )}
+    </>
   );
 }
 
 function SelectedGoalDetails({ model, selectedGoal }: GoalDetailsProps) {
-  const { allSelectedThemesCompleted, canEditEndDate, canPracticeGoalThemes, canToggleThemeCompletion, deleteAt, draftExpiresAt, endDate, endDateInput, formattedDraftCountdown, formattedGraceCountdown, handleDelete, handlePracticeGoalThemes, handleRemoveTheme, handleSaveEndDate, handleToggleCompletion, isDraft, isGracePeriod, isSavingEndDate, miniBossDisplayStatus, miniBossLabel, setEndDateInput, startDate } = model;
   const colors = useAppearanceColors();
   const router = useRouter();
+  const isWaitingForPartner =
+    model.isDraft && selectedGoal.mode === "shared" && model.viewerLocked && !model.partnerLocked;
+  const openBoss = (bossType: BossType) => router.push(`/boss/${selectedGoal.goal._id}/${bossType}`);
+
   return (
-          <>
-            <GoalParticipantsPanel
-              selectedGoal={selectedGoal}
-              startDate={startDate}
-              endDate={endDate}
-            />
+    <>
+      <GoalParticipantsPanel
+        selectedGoal={selectedGoal}
+        startDate={model.startDate}
+        endDate={model.endDate}
+      />
 
-            <GoalTimingPanel
-              selectedGoal={selectedGoal}
-              isDraft={isDraft}
-              isGracePeriod={isGracePeriod}
-              canEditEndDate={canEditEndDate}
-              isSavingEndDate={isSavingEndDate}
-              deleteAt={deleteAt}
-              draftExpiresAt={draftExpiresAt}
-              endDateInput={endDateInput}
-              formattedDraftCountdown={formattedDraftCountdown}
-              formattedGraceCountdown={formattedGraceCountdown}
-              onEndDateInputChange={setEndDateInput}
-              onSaveEndDate={handleSaveEndDate}
-            />
+      <GoalTimingPanel
+        selectedGoal={selectedGoal}
+        isSavingEndDate={model.isSavingEndDate}
+        endDateInput={model.endDateInput}
+        onEndDateInputChange={model.setEndDateInput}
+        onSaveEndDate={model.handleSaveEndDate}
+      />
 
-            <GoalBossProgressPanel
-              selectedGoal={selectedGoal}
-              isDraft={isDraft}
-              allSelectedThemesCompleted={allSelectedThemesCompleted}
-              miniBossDisplayStatus={miniBossDisplayStatus}
-              miniBossLabel={miniBossLabel}
-              onStartMiniBoss={() => {
-                if (!allSelectedThemesCompleted && selectedGoal.miniBossStatus === "ready") {
-                  router.push(`/boss/${selectedGoal.goal._id}/mini`);
-                }
-              }}
-              onStartBigBoss={() => {
-                if (selectedGoal.bigBossStatus === "ready") {
-                  router.push(`/boss/${selectedGoal.goal._id}/big`);
-                }
-              }}
-            />
+      <GoalBossProgressPanel
+        selectedGoal={selectedGoal}
+        isDraft={model.isDraft}
+        allSelectedThemesCompleted={model.allSelectedThemesCompleted}
+        miniBossDisplayStatus={model.miniBossDisplayStatus}
+        miniBossLabel={model.miniBossLabel}
+        onStartMiniBoss={() => openBoss("mini")}
+        onStartBigBoss={() => openBoss("big")}
+      />
 
-            <GoalPracticePanel
-              canPracticeGoalThemes={canPracticeGoalThemes}
-              onPractice={handlePracticeGoalThemes}
-            />
+      <GoalPracticePanel
+        canPracticeGoalThemes={model.hasEnoughThemesToLock}
+        onPractice={model.handlePracticeGoalThemes}
+      />
 
-            <GoalThemeList
-              themes={selectedGoal.goal.themes}
-              mode={selectedGoal.mode}
-              viewerRole={selectedGoal.viewerRole}
-              isEditing={isDraft}
-              canToggle={canToggleThemeCompletion}
-              onToggle={handleToggleCompletion}
-              onRemove={handleRemoveTheme}
-            />
+      <GoalThemeList
+        themes={selectedGoal.goal.themes}
+        mode={selectedGoal.mode}
+        viewerRole={selectedGoal.viewerRole}
+        isEditing={model.isDraft}
+        canToggle={model.canToggleThemeCompletion}
+        onToggle={model.handleToggleCompletion}
+        onRemove={model.handleRemoveTheme}
+      />
 
-            <GoalThemeControls model={model} selectedGoal={selectedGoal} />
+      {model.isDraft && <GoalDraftControls model={model} selectedGoal={selectedGoal} />}
 
-            <GoalLockControls model={model} selectedGoal={selectedGoal} />
+      <DeleteGoalButton onDelete={model.handleDelete} />
 
-            <DeleteGoalButton onDelete={handleDelete} />
+      {isWaitingForPartner && (
+        <GoalNotice borderColor={colors.primary.dark}>
+          <p style={{ color: colors.text.muted }}>Waiting for partner to lock...</p>
+        </GoalNotice>
+      )}
 
-            <GoalPartnerWait model={model} selectedGoal={selectedGoal} />
+      {model.isGracePeriod && (
+        <GoalNotice borderColor={colors.status.warning.DEFAULT}>
+          <p style={{ color: colors.text.DEFAULT }}>
+            This goal reached its grace period before the big boss was defeated.
+          </p>
+          <p className="text-xs mt-1" style={{ color: colors.text.muted }}>
+            You can still finish it before the 48-hour grace window ends.
+          </p>
+        </GoalNotice>
+      )}
+    </>
+  );
+}
 
-            {isGracePeriod && (
-              <div
-                className="text-center py-4 rounded-xl border-2"
-                style={{
-                  backgroundColor: colors.background.DEFAULT,
-                  borderColor: colors.status.warning.DEFAULT,
-                }}
-              >
-                <p style={{ color: colors.text.DEFAULT }}>
-                  This goal reached its grace period before the big boss was defeated.
-                </p>
-                <p className="text-xs mt-1" style={{ color: colors.text.muted }}>
-                  You can still finish it before the 48-hour grace window ends.
-                </p>
-              </div>
-            )}
-          </>
+function GoalNotice({ borderColor, children }: { borderColor: string; children: ReactNode }) {
+  const colors = useAppearanceColors();
+  return (
+    <div
+      className="text-center py-4 rounded-xl border-2"
+      style={{ backgroundColor: colors.background.DEFAULT, borderColor }}
+    >
+      {children}
+    </div>
+  );
+}
+
+function GoalDraftControls({ model, selectedGoal }: GoalDetailsProps) {
+  const colors = useAppearanceColors();
+  const missingRequirement = !model.hasEnoughThemesToLock
+    ? `Add at least ${MIN_THEMES_TO_LOCK_GOAL} themes before locking.`
+    : !model.hasEndDate
+      ? "Choose an end date before locking."
+      : null;
+
+  return (
+    <>
+      {model.canAddThemes ? (
+        <button
+          onClick={() => model.setShowThemeSelector(true)}
+          className="w-full py-3 rounded-xl border-2 border-dashed text-sm font-bold uppercase tracking-wide transition-all hover:opacity-80"
+          style={{
+            borderColor: colors.primary.dark,
+            color: colors.text.DEFAULT,
+            backgroundColor: `${colors.background.elevated}CC`,
+          }}
+          data-testid="goals-add-theme"
+        >
+          + Add Theme ({selectedGoal.goal.themes.length}/{MAX_THEMES_PER_GOAL})
+        </button>
+      ) : (
+        <p className="text-center text-sm" style={{ color: colors.text.muted }}>
+          Maximum themes reached ({MAX_THEMES_PER_GOAL}/{MAX_THEMES_PER_GOAL})
+        </p>
+      )}
+
+      {!model.viewerLocked && (
+        <>
+          <LockButton
+            mode={selectedGoal.mode}
+            partnerLocked={model.partnerLocked}
+            onLock={model.handleLock}
+          />
+          {missingRequirement && (
+            <p className="text-center text-sm" style={{ color: colors.text.muted }}>
+              {missingRequirement}
+            </p>
+          )}
+        </>
+      )}
+    </>
   );
 }
 
 function GoalModals({ model }: { model: GoalsPageModel }) {
-  const { handleAddThemes, handleContinuePractice, selectedGoal, setShowPracticeModal, setShowThemeSelector, showPracticeModal, showThemeSelector, weeklyGoalPracticeThemes } = model;
+  const { selectedGoal } = model;
+  if (!selectedGoal) return null;
+  const { _id: goalId, themes } = selectedGoal.goal;
+
   return (
-<>
-        {showThemeSelector && selectedGoal?.goal && (
-          <GoalThemeSelector
-            goalId={selectedGoal.goal._id}
-            currentThemeCount={selectedGoal.goal.themes.length}
-            onSelect={handleAddThemes}
-            onClose={() => setShowThemeSelector(false)}
-          />
-        )}
+    <>
+      {model.showThemeSelector && (
+        <GoalThemeSelector
+          goalId={goalId}
+          currentThemeCount={themes.length}
+          onSelect={model.handleAddThemes}
+          onClose={() => model.setShowThemeSelector(false)}
+        />
+      )}
 
-        {showPracticeModal && selectedGoal?.goal && (
-          <GoalPracticeModalHost
-            goalId={selectedGoal.goal._id}
-            weeklyGoalPracticeThemes={weeklyGoalPracticeThemes}
-            onContinue={handleContinuePractice}
-            onClose={() => setShowPracticeModal(false)}
-          />
-        )}
-</>
-  );
-}
-
-function GoalSelectionControls({ model }: { model: GoalsPageModel }) {
-  const { allGoals, availableFriends, creationMode, handleCreateGoal, hasGoals, hideCreateGoal, isCreating, selectedGoalId, selectedPartnerId, selectGoal, setCreationMode, setSelectedPartnerId, showCreateGoal, showCreationFlow } = model;
-  return (
-<>
-        {hasGoals && (
-          <GoalSwitcher
-            goals={allGoals}
-            selectedId={selectedGoalId}
-            onSelect={selectGoal}
-            onCreateNew={showCreateGoal}
-          />
-        )}
-
-        {(!hasGoals || showCreationFlow) && (
-          <GoalCreationPanel
-            availableFriends={availableFriends}
-            creationMode={creationMode}
-            selectedPartnerId={selectedPartnerId}
-            isCreating={isCreating}
-            showCancel={showCreationFlow}
-            onCreationModeChange={setCreationMode}
-            onPartnerSelect={setSelectedPartnerId}
-            onCancel={hideCreateGoal}
-            onCreate={handleCreateGoal}
-          />
-        )}
-</>
+      {model.showPracticeModal && (
+        <GoalPracticeModalHost
+          goalId={goalId}
+          weeklyGoalPracticeThemes={model.weeklyGoalPracticeThemes}
+          onContinue={model.handleContinuePractice}
+          onClose={() => model.setShowPracticeModal(false)}
+        />
+      )}
+    </>
   );
 }

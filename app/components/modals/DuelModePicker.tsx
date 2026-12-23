@@ -6,7 +6,7 @@ import type { ThemeColors } from "@/lib/appearance";
 import type { DuelMode } from "@/lib/duelMode";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { DUEL_MODE_OPTIONS } from "./challengeOptions";
-import { CheckmarkIcon } from "./CheckmarkIcon";
+import { CheckmarkIcon } from "@/app/components/icons";
 
 interface DuelModePickerProps {
   selectedMode: DuelMode;

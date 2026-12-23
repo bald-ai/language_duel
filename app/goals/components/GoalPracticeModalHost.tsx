@@ -9,8 +9,7 @@ import { getThemeItemCount } from "@/lib/themes/themeContent";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 
 const SoloPracticeModal = dynamic(
-  () => import("@/app/components/modals/SoloPracticeModal").then((mod) => mod.SoloPracticeModal),
-  { loading: () => null }
+  () => import("@/app/components/modals/SoloPracticeModal").then((mod) => mod.SoloPracticeModal)
 );
 
 // Derived from the query so this host never drifts from the real shape.

@@ -4,7 +4,7 @@ import { memo } from "react";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { formatVisibleUser } from "@/lib/userDisplay";
-import { CheckmarkIcon } from "./CheckmarkIcon";
+import { CheckmarkIcon } from "@/app/components/icons";
 import type { LobbyUser } from "@/hooks/challengeLobby/types";
 
 interface OpponentSelectorProps {

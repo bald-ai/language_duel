@@ -29,10 +29,6 @@ export function getBossButtonStyle(status: WeeklyGoalBossStatus, colors: ThemeCo
   };
 }
 
-export function isBossButtonDisabled(status: WeeklyGoalBossStatus): boolean {
-  return status !== "ready";
-}
-
 export const BOSS_INFO_COPY = {
   mini: "Mini Boss unlocks halfway through shared completed themes. Defeat it before Big Boss opens to give Big Boss +1 shared life.",
   big: "Lives are shared by the couple. Big Boss opens after all themes are completed and completes the goal at Bronze or better.",

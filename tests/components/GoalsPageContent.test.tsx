@@ -5,9 +5,9 @@ import { GoalsPageContent } from "@/app/goals/components/GoalsPageContent";
 import type { GoalWithUsers } from "@/convex/weeklyGoals";
 import type { Id } from "@/convex/_generated/dataModel";
 
-const mocks = vi.hoisted(() => ({ queries: {} as Record<string, unknown>, mutations: {} as Record<string, ReturnType<typeof vi.fn>>, push: vi.fn(), success: vi.fn(), error: vi.fn() }));
+const mocks = vi.hoisted(() => ({ queries: {} as Record<string, unknown>, mutations: {} as Record<string, ReturnType<typeof vi.fn>>, push: vi.fn(), success: vi.fn(), error: vi.fn(), pageRenders: vi.fn() }));
 vi.mock("@/app/components/BackgroundProvider", () => ({ useBackground: () => ({ background: "background_2.jpg" }) }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => { mocks.pageRenders(); return { push: mocks.push }; } }));
 vi.mock("sonner", () => ({ toast: { success: mocks.success, error: mocks.error } }));
 vi.mock("convex/react", () => ({
   useQuery: (reference: Parameters<typeof getFunctionName>[0], args: unknown) => args === "skip" ? undefined : mocks.queries[getFunctionName(reference)],
@@ -153,6 +153,19 @@ describe("weekly goal page component contracts", () => {
     expect(screen.getByTestId("goal-theme-toggle-theme1")).toBeDisabled();
     expect(screen.getByTestId("goals-end-date-input")).toBeDisabled();
     expect(screen.getByText("This end date is now read-only.")).toBeInTheDocument();
+  });
+  it("ticks the draft countdown without redrawing the rest of the page", () => {
+    vi.useFakeTimers();
+    try {
+      render(<GoalsPageContent />);
+      const before = screen.getByTestId("goals-draft-countdown").textContent;
+      const redraws = mocks.pageRenders.mock.calls.length;
+      act(() => { vi.advanceTimersByTime(3_000); });
+      expect(screen.getByTestId("goals-draft-countdown").textContent).not.toBe(before);
+      expect(mocks.pageRenders.mock.calls.length).toBe(redraws);
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it("opens the practice loading state and displays backend failure with a close action", async () => {
     const { rerender } = render(<GoalsPageContent />);

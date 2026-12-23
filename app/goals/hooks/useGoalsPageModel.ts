@@ -6,15 +6,11 @@ import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { useCountdown } from "@/app/goals/hooks/useCountdown";
 import { buildSoloUrl, type SoloMode } from "@/lib/soloNavigation";
 import { getErrorMessage } from "@/lib/errors";
 import {
   areAllThemesCompleted,
   canToggleGoalThemeCompletion,
-  formatGoalCountdown,
-  getGoalDeleteAt,
-  getGoalDraftExpiresAt,
   getWeeklyGoalLockFlags,
 } from "@/lib/weeklyGoals";
 import { formatVisibleUser } from "@/lib/userDisplay";
@@ -22,7 +18,7 @@ import { formatDateInputValue } from "@/lib/displayFormat";
 import { toast } from "sonner";
 import { MAX_THEMES_PER_GOAL, MIN_THEMES_TO_LOCK_GOAL } from "../constants";
 import { formatBossStatus } from "../bossUi";
-import { useGoalsController } from "./useGoalsController";
+import { useGoalSelection } from "./useGoalSelection";
 
 function formatDate(timestamp: number): string {
   const date = new Date(timestamp);
@@ -47,7 +43,6 @@ function getGoalStatusPresentation(selectedGoal: SelectedGoal) {
   return {
     isDraft: effectiveStatus === "draft",
     isGracePeriod: effectiveStatus === "grace_period",
-    canEditEndDate: Boolean(selectedGoal?.canEditEndDate),
     canToggleThemeCompletion: canToggleGoalThemeCompletion({ effectiveStatus }),
     ...getWeeklyGoalLockFlags(selectedGoal?.lockState ?? "none"),
   };
@@ -77,18 +72,6 @@ function getGoalDatePresentation(selectedGoal: SelectedGoal) {
   return {
     startDate: selectedGoal.goal.lockedAt ? formatDate(selectedGoal.goal.lockedAt) : null,
     endDate: selectedGoal.goal.endDate ? formatDate(selectedGoal.goal.endDate) : null,
-  };
-}
-
-function useGoalDeadlines(selectedGoal: SelectedGoal) {
-  const deleteAt = getGoalDeleteAt(selectedGoal?.goal.endDate);
-  const graceCountdown = useCountdown(deleteAt ?? 0);
-  const draftExpiresAt = getGoalDraftExpiresAt(selectedGoal?.goal.createdAt);
-  const draftCountdown = useCountdown(draftExpiresAt ?? 0);
-  return {
-    deleteAt, draftExpiresAt,
-    formattedGraceCountdown: formatGoalCountdown(graceCountdown.timeRemaining),
-    formattedDraftCountdown: formatGoalCountdown(draftCountdown.timeRemaining),
   };
 }
 
@@ -129,14 +112,12 @@ export function useGoalsPageModel() {
   const allGoals = useQuery(api.weeklyGoals.getVisibleGoals);
   const {
     selectedGoalId,
-    initialLoadDone,
     showCreationFlow,
     selectGoal,
     showCreateGoal,
     hideCreateGoal,
-    selectCreatedGoal,
     clearSelectedGoal,
-  } = useGoalsController(allGoals);
+  } = useGoalSelection(allGoals);
   const selectedGoal = useQuery(
     api.weeklyGoals.getGoalById,
     selectedGoalId ? { goalId: selectedGoalId } : "skip"
@@ -158,15 +139,13 @@ export function useGoalsPageModel() {
   const { endDateInput, setEndDateInput } = useGoalEndDateInput(selectedGoal);
 
   useEffect(() => {
-    if (!allGoals || allGoals.length === 0 || !initialLoadDone) return;
+    if (!allGoals || allGoals.length === 0) return;
 
-    const goalExists = selectedGoalId && allGoals.some((goal) => goal.goal._id === selectedGoalId);
+    const goalExists = allGoals.some((goal) => goal.goal._id === selectedGoalId);
     if (selectedGoal === null && !goalExists) {
       selectGoal(allGoals[0].goal._id);
     }
-  }, [allGoals, selectedGoal, selectedGoalId, initialLoadDone, selectGoal]);
-
-  const { deleteAt, draftExpiresAt, formattedGraceCountdown, formattedDraftCountdown } = useGoalDeadlines(selectedGoal);
+  }, [allGoals, selectedGoal, selectedGoalId, selectGoal]);
 
   const handleCreateGoal = async () => {
     if (creationMode === "shared" && !selectedPartnerId) return;
@@ -178,7 +157,7 @@ export function useGoalsPageModel() {
       toast.success("Goal created! Add themes to get started.");
       setSelectedPartnerId(null);
       setCreationMode("solo");
-      selectCreatedGoal(newGoalId);
+      selectGoal(newGoalId);
     } catch (error) {
       toast.error(getErrorMessage(error, "Failed to create goal"));
     } finally {
@@ -187,26 +166,23 @@ export function useGoalsPageModel() {
   };
 
   const handleAddThemes = async (themeIds: Id<"themes">[]) => {
-    if (!selectedGoal?.goal) return;
-    try {
-      const addPromises = selectThemesToAdd(selectedGoal.goal, themeIds).map(themeId =>
+    if (!selectedGoal) return;
+    const results = await Promise.allSettled(
+      selectThemesToAdd(selectedGoal.goal, themeIds).map(themeId =>
         addTheme({ goalId: selectedGoal.goal._id, themeId })
-      );
-      const results = addPromises.length > 0 ? await Promise.allSettled(addPromises) : [];
-      const fulfilledCount = results.filter((result) => result.status === "fulfilled").length;
-      setShowThemeSelector(false);
-      if (fulfilledCount > 0) {
-        toast.success(`Added ${fulfilledCount} theme${fulfilledCount === 1 ? "" : "s"}`);
-      } else {
-        toast.error("Failed to add themes");
-      }
-    } catch (error) {
-      toast.error(getErrorMessage(error, "Failed to add themes"));
+      )
+    );
+    const fulfilledCount = results.filter((result) => result.status === "fulfilled").length;
+    setShowThemeSelector(false);
+    if (fulfilledCount > 0) {
+      toast.success(`Added ${fulfilledCount} theme${fulfilledCount === 1 ? "" : "s"}`);
+    } else {
+      toast.error("Failed to add themes");
     }
   };
 
   const handleRemoveTheme = async (themeId: Id<"themes">) => {
-    if (!selectedGoal?.goal) return;
+    if (!selectedGoal) return;
 
     const { goal, viewerRole, creator, partner, lockState } = selectedGoal;
     const partnerName =
@@ -227,7 +203,7 @@ export function useGoalsPageModel() {
   };
 
   const handleToggleCompletion = async (themeId: Id<"themes">) => {
-    if (!selectedGoal?.goal) return;
+    if (!selectedGoal) return;
     try {
       await toggleCompletion({ goalId: selectedGoal.goal._id, themeId });
     } catch (error) {
@@ -236,7 +212,7 @@ export function useGoalsPageModel() {
   };
 
   const handleLock = async () => {
-    if (!selectedGoal?.goal) return;
+    if (!selectedGoal) return;
 
     if (selectedGoal.goal.themes.length < MIN_THEMES_TO_LOCK_GOAL) {
       toast.error(`Add at least ${MIN_THEMES_TO_LOCK_GOAL} themes before locking.`);
@@ -256,7 +232,7 @@ export function useGoalsPageModel() {
   };
 
   const handlePracticeGoalThemes = () => {
-    if (!selectedGoal?.goal || selectedGoal.goal.themes.length < MIN_THEMES_TO_LOCK_GOAL) return;
+    if (!selectedGoal || selectedGoal.goal.themes.length < MIN_THEMES_TO_LOCK_GOAL) return;
     setShowPracticeModal(true);
   };
 
@@ -265,7 +241,7 @@ export function useGoalsPageModel() {
     mode: SoloMode,
     durationSeconds?: number
   ) => {
-    if (!selectedGoal?.goal || themeIds.length === 0) return;
+    if (!selectedGoal || themeIds.length === 0) return;
 
     router.push(
       buildSoloUrl(crypto.randomUUID(), mode, {
@@ -280,7 +256,7 @@ export function useGoalsPageModel() {
   };
 
   const handleDelete = async () => {
-    if (!selectedGoal?.goal) return;
+    if (!selectedGoal) return;
     try {
       await deleteGoal({ goalId: selectedGoal.goal._id });
       clearSelectedGoal();
@@ -291,7 +267,7 @@ export function useGoalsPageModel() {
   };
 
   const handleSaveEndDate = async (dateValue: string) => {
-    if (!selectedGoal?.goal) return;
+    if (!selectedGoal) return;
 
     const timestamp = toLocalEndOfDayTimestamp(dateValue);
     if (timestamp == null) return;
@@ -324,9 +300,8 @@ export function useGoalsPageModel() {
   const availableFriends = friends.filter((friend) => !existingPartnerIds.has(friend.friendId));
 
   const hasGoals = allGoals.length > 0;
-  const { isDraft, isGracePeriod, canEditEndDate, canToggleThemeCompletion, viewerLocked, partnerLocked } = getGoalStatusPresentation(selectedGoal);
+  const { isDraft, isGracePeriod, canToggleThemeCompletion, viewerLocked, partnerLocked } = getGoalStatusPresentation(selectedGoal);
   const { canAddThemes, hasEnoughThemesToLock, hasEndDate } = getGoalThemePermissions(selectedGoal);
-  const canPracticeGoalThemes = hasEnoughThemesToLock;
   const { allSelectedThemesCompleted, miniBossDisplayStatus, miniBossLabel } = getGoalBossPresentation(selectedGoal);
   const { startDate, endDate } = getGoalDatePresentation(selectedGoal);
 
@@ -336,16 +311,10 @@ export function useGoalsPageModel() {
     allSelectedThemesCompleted,
     availableFriends,
     canAddThemes,
-    canEditEndDate,
-    canPracticeGoalThemes,
     canToggleThemeCompletion,
     creationMode,
-    deleteAt,
-    draftExpiresAt,
     endDate,
     endDateInput,
-    formattedDraftCountdown,
-    formattedGraceCountdown,
     handleAddThemes,
     handleContinuePractice,
     handleCreateGoal,

@@ -5,6 +5,7 @@ import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
+import { CheckmarkIcon } from "@/app/components/icons";
 import { MAX_THEMES_PER_GOAL } from "../constants";
 
 interface GoalThemeSelectorProps {
@@ -291,17 +292,7 @@ function GoalThemeCheckmark({ isSelected }: { isSelected: boolean }) {
       }}
     >
       {isSelected && (
-        <svg
-          className="w-4 h-4"
-          fill="white"
-          viewBox="0 0 20 20"
-        >
-          <path
-            fillRule="evenodd"
-            d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-            clipRule="evenodd"
-          />
-        </svg>
+        <CheckmarkIcon className="w-4 h-4" />
       )}
     </div>
   );
