@@ -2,7 +2,9 @@ import type {
   ViewerSafeDuel,
   ViewerSafeDuelQuestion,
 } from "@/convex/helpers/viewerSafeDuel";
+import { NONE_OF_ABOVE } from "@/lib/answerShuffle";
 import type { LearningLanguage } from "@/lib/languages";
+import { formatRevealedAnswer } from "@/lib/stringUtils";
 
 type RawSessionItem = ViewerSafeDuel["sessionItems"][number];
 
@@ -43,6 +45,21 @@ export function getPartnerAnswer(
   const text = duel.partnerAnswers?.[duel.itemOrder[position]];
   if (!text) return null;
   return { name: partnerName, language: duel.partnerLanguage, text, isCorrect };
+}
+
+/**
+ * What to show as the right answer of a word round, or null while it is hidden:
+ * the winning option as the board spells it, or the word that was held back when
+ * "None of the above" wins.
+ */
+export function getRevealedAnswerText(
+  question: ViewerSafeWordQuestion,
+  answer: string
+): string | null {
+  if (!question.answerRevealedToViewer) return null;
+  return question.correctOption === NONE_OF_ABOVE
+    ? formatRevealedAnswer(answer)
+    : (question.correctOption ?? null);
 }
 
 /**

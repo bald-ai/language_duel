@@ -4,6 +4,7 @@ import { formatVisibleUser } from "@/lib/userDisplay";
 import { PVP_HINT_ELIMINATION_PICKS } from "@/lib/hintPool/constants";
 import {
   getPartnerAnswer,
+  getRevealedAnswerText,
   requireWordQuestion,
   requireWordSessionItem,
 } from "./duelSessionTypes";
@@ -118,8 +119,7 @@ export function buildFrozenData(args: {
 
   return {
     word: prevWord.word,
-    correctAnswer:
-      prevQuestion.answerRevealedToViewer === true ? prevWord.answer : null,
+    correctAnswer: getRevealedAnswerText(prevQuestion, prevWord.answer),
     shuffledAnswers: prevQuestion.options,
     selectedAnswer: lockedAnswer,
     opponentAnswer: getOpponentPickOnMyBoard(duel, theirLastAnswer),

@@ -17,6 +17,7 @@ import {
   getOpponentPickOnMyBoard,
 } from "./duelViewModelHelpers";
 import {
+  getRevealedAnswerText,
   isWordQuestion,
   requireWordQuestion,
   requireWordSessionItem,
@@ -389,7 +390,7 @@ function revealedWordAnswer(
 ) {
   const revealed = question.answerRevealedToViewer === true;
   return {
-    correctAnswer: revealed ? (word?.answer ?? null) : null,
+    correctAnswer: word && getRevealedAnswerText(question, word.answer),
     hasNoneOption: revealed ? question.correctOption === NONE_OF_ABOVE : null,
   };
 }

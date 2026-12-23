@@ -8,7 +8,7 @@ import { SpeakerIcon } from "@/app/components/icons";
 import { useTTS } from "@/hooks/useTTS";
 import { forRole } from "@/lib/duelRole";
 import { deriveScoreNames } from "../hooks/duelViewModelHelpers";
-import { getPartnerAnswer } from "../hooks/duelSessionTypes";
+import { getPartnerAnswer, getRevealedAnswerText } from "../hooks/duelSessionTypes";
 import { duelCardBackground } from "./duelViewStyles";
 import { PartnerAnswerLine } from "./PartnerAnswerLine";
 import { getListenButtonStyle } from "@/lib/sentenceGameplay/listenButton";
@@ -185,10 +185,8 @@ function priorWordReveal(
   question: Extract<PriorQuestion, { kind: "word" }>,
   item: PriorItem | undefined,
 ) {
-  return {
-    prompt: item?.kind === "word" ? item.word : "",
-    correctAnswer: question.correctOption ?? null,
-  };
+  if (item?.kind !== "word") return { prompt: "", correctAnswer: null };
+  return { prompt: item.word, correctAnswer: getRevealedAnswerText(question, item.answer) };
 }
 
 function priorRoundReveal(

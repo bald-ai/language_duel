@@ -58,6 +58,19 @@ describe("buildFrozenData", () => {
     });
   });
 
+  it.each([
+    ["l'eau", "l'eau"],
+    [NONE_OF_ABOVE, "l'eau (f)"],
+  ])("shows a noun with a gender note when %s wins", (correctOption, correctAnswer) => {
+    const water = { kind: "word", word: "water", answer: "l'eau (f)", wrongAnswers: ["le lait"] };
+    const question = { ...revealedCatQuestion, options: ["le lait", correctOption], correctOption };
+    const duel = makeDuel({ itemOrder: [0], sessionItems: [water], duelQuestions: [question] });
+    expect(
+      buildFrozenData({ duel, prevIndex: 0, lockedAnswer: correctOption, theirLastAnswer: null, theirName: "Partner" })
+        .correctAnswer
+    ).toBe(correctAnswer);
+  });
+
   it("maps position to the session word through itemOrder, not directly", () => {
     // Position 0 resolves to sessionItems[1] via itemOrder.
     const duel = makeDuel({
