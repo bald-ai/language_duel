@@ -13,6 +13,7 @@ import type { WordEntry } from "@/lib/types";
 import type { LearningLanguage } from "@/lib/languages";
 import {
   getLanguagesAffectedByRenames,
+  getRemovedPrompts,
   projectThemeWords,
   toEditedRows,
   type EditedRow,
@@ -359,12 +360,14 @@ async function persistThemeChanges(
     };
   }
   if (selection?.kind !== "saved") return null;
+  // `theme` holds the words as the editor opened them, in the selected language.
   return {
     result: await actions.update(selection.theme._id, {
       name: theme.name,
       language: selection.language,
       words,
       keepOtherLanguagesOnRename,
+      removedPrompts: getRemovedPrompts(theme.words, words),
     }),
     failureMessage: "Failed to save theme",
   };

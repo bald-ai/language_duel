@@ -141,6 +141,7 @@ export const updateTheme = mutation({
       v.array(v.object({ ...sentenceRoundRowFields, ...editedRowFields }))
     ),
     keepOtherLanguagesOnRename: v.optional(v.boolean()),
+    removedPrompts: v.optional(v.array(v.string())),
   },
   handler: async (ctx, args) => {
     return await handleUpdateTheme(ctx, args);

@@ -609,7 +609,7 @@ describe("themes core handlers", () => {
 
     const storage = new InMemoryStorage();
     const handler = (updateTheme as unknown as {
-      _handler: (ctx: unknown, args: { themeId: Id<"themes">; language?: "es"; words?: WordEntry[] }) => Promise<ThemeDoc | null>;
+      _handler: (ctx: unknown, args: { themeId: Id<"themes">; language?: "es"; words?: WordEntry[]; removedPrompts?: string[] }) => Promise<ThemeDoc | null>;
     })._handler;
 
     await handler(createCtx(db, "clerk_owner", storage), {
@@ -621,6 +621,7 @@ describe("themes core handlers", () => {
           wrongAnswers: ["rieka", "hora", "cesta", "decoy1", "decoy2", "decoy3"],
         },
       ],
+      removedPrompts: ["cat", "dog"],
     });
 
     expect(storage.deleteCalls).toContain("storage_1" as Id<"_storage">);

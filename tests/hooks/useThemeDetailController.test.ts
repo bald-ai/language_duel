@@ -60,8 +60,14 @@ describe("word theme detail controller", () => {
     const h = mount(); act(() => h.result.current.openTheme(theme));
     act(() => h.result.current.handleThemeNameChange("Renamed"));
     await act(async () => h.result.current.handleSaveTheme());
-    expect(h.themeActions.update).toHaveBeenCalledExactlyOnceWith(theme._id, { name: "Renamed", language: "es", words: toEditedRows([word]) });
+    expect(h.themeActions.update).toHaveBeenCalledExactlyOnceWith(theme._id, { name: "Renamed", language: "es", words: toEditedRows([word]), removedPrompts: [] });
     expect(h.result.current.selectedTheme).toBeNull(); expect(h.result.current.localWords).toEqual([]);
+  });
+  it("tells the server which word was deleted, so a partner's new words stay", async () => {
+    const h = mount(); act(() => h.result.current.openTheme(theme));
+    act(() => h.result.current.setLocalWords([{ ...word, word: "dog", answer: "el perro" }]));
+    await act(async () => h.result.current.handleSaveTheme());
+    expect(h.themeActions.update).toHaveBeenCalledExactlyOnceWith(theme._id, expect.objectContaining({ removedPrompts: ["cat"] }));
   });
   it.each(["draft", "saved"])("keeps a %s open after failed persistence", async kind => {
     const create = vi.fn().mockResolvedValue({ ok: false, error: "Save rejected" });

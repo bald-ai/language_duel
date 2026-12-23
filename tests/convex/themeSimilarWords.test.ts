@@ -37,8 +37,12 @@ async function saveThemeInBothLanguages() {
     wordType: "nouns",
     words: SPANISH,
   });
-  const save = (language: LearningLanguage, words: EditedRow<WordEntry>[], keepOtherLanguagesOnRename = true) =>
-    backend.run(updateTheme, alice, { themeId, language, words, keepOtherLanguagesOnRename });
+  const save = (
+    language: LearningLanguage,
+    words: EditedRow<WordEntry>[],
+    { keepOtherLanguagesOnRename = true, removedPrompts = [] as string[] } = {}
+  ) =>
+    backend.run(updateTheme, alice, { themeId, language, words, keepOtherLanguagesOnRename, removedPrompts });
   await save("es", SPANISH);
   await save("fr", FRENCH);
   const getAnswers = () => {
@@ -61,7 +65,10 @@ describe("English words that differ only in (m) or (f)", () => {
   it("lose the other language when one is renamed into the other", async () => {
     const { save, getAnswers } = await saveThemeInBothLanguages();
     const [renamed] = rowsOf("es", { "friend (f)": "la amiga" });
-    await save("es", [{ ...renamed, sourcePrompt: "friend (m)" }], false);
+    await save("es", [{ ...renamed, sourcePrompt: "friend (m)" }], {
+      keepOtherLanguagesOnRename: false,
+      removedPrompts: ["friend (f)"],
+    });
     expect(getAnswers()).toEqual([["friend (f)", "la amiga", undefined]]);
   });
 });

@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   countItemsWithLanguage,
+  dropRowsOfGoneItems,
   findRepeatedWord,
   getLanguagesAffectedByRenames,
   getReadyLanguages,
+  getRemovedPrompts,
   getStartedLanguages,
   isThemeReadyForLanguage,
   mergeThemeSentenceRounds,
@@ -33,9 +35,10 @@ function merge(
   words: ThemeWord[],
   rows: EditedRow<WordEntry>[],
   language: LearningLanguage,
-  keepOtherLanguagesOnRename = true
+  keepOtherLanguagesOnRename = true,
+  removedPrompts: string[] = []
 ): ThemeWord[] {
-  return mergeThemeWords({ words, rows, language, keepOtherLanguagesOnRename });
+  return mergeThemeWords({ words, rows, language, keepOtherLanguagesOnRename, removedPrompts });
 }
 
 /** What the editor holds when it opens a theme in one language. */
@@ -91,8 +94,9 @@ describe("editing one language of a shared theme", () => {
   });
 
   it("removes an item for everyone when its row is deleted", () => {
-    const rows = openEditor([COFFEE, TEA], "es").slice(1);
-    expect(merge([COFFEE, TEA], rows, "es")).toEqual([TEA]);
+    const opened = openEditor([COFFEE, TEA], "es");
+    const rows = opened.slice(1);
+    expect(merge([COFFEE, TEA], rows, "es", true, getRemovedPrompts(opened, rows))).toEqual([TEA]);
   });
 
   it("adds a new row as an item in this language only", () => {
@@ -173,6 +177,34 @@ describe("two players editing different languages of one theme", () => {
       expect(versions.fr?.answer).toBe("nouveau");
     }
   });
+
+  /** Bob opened the theme in German before Alice saved; he changes nothing but the coffee. */
+  function saveBobsGerman(themeAfterAlice: ThemeWord[], opened: ThemeWord[], removed: string[] = []) {
+    const rows = openEditor(opened, "de")
+      .filter((entry) => !removed.includes(entry.word))
+      .map((entry) => (entry.word === "coffee" ? { ...entry, ...version("der Espresso") } : entry));
+    const current = dropRowsOfGoneItems({ contentType: "word", words: themeAfterAlice }, rows);
+    return merge(themeAfterAlice, current, "de", true, removed);
+  }
+  const GERMAN_TEA: ThemeWord = { word: "tea", versions: { ...TEA.versions, de: version("der Tee") } };
+  const espresso = { word: "coffee", versions: { ...COFFEE.versions, de: version("der Espresso") } };
+
+  it("keeps a word the partner renamed, with all its languages", () => {
+    const greenTea = { ...GERMAN_TEA, word: "green tea" };
+    expect(saveBobsGerman([COFFEE, greenTea], [COFFEE, GERMAN_TEA])).toEqual([espresso, greenTea]);
+  });
+
+  it("does not bring back a word the partner deleted", () => {
+    expect(saveBobsGerman([COFFEE], [COFFEE, GERMAN_TEA])).toEqual([espresso]);
+  });
+
+  it("keeps a word the partner added, in whichever languages", () => {
+    expect(saveBobsGerman([COFFEE, GERMAN_TEA, MILK], [COFFEE])).toEqual([espresso, GERMAN_TEA, MILK]);
+  });
+
+  it("still deletes what this player removed", () => {
+    expect(saveBobsGerman([COFFEE, GERMAN_TEA, MILK], [COFFEE, GERMAN_TEA], ["tea"])).toEqual([espresso, MILK]);
+  });
 });
 
 describe("sentences", () => {
@@ -184,8 +216,17 @@ describe("sentences", () => {
         rows,
         language: "de",
         keepOtherLanguagesOnRename: true,
+        removedPrompts: [],
       })
     ).toEqual(MULTILINGUAL_SENTENCES);
+  });
+
+  it("can share an English text, so deleting one of them removes just that one", () => {
+    const opened = toEditedRows(
+      projectSentenceRounds([MULTILINGUAL_SENTENCES[0], MULTILINGUAL_SENTENCES[0]], "de")
+    );
+    expect(getRemovedPrompts(opened, opened)).toEqual([]);
+    expect(getRemovedPrompts(opened, opened.slice(1))).toEqual([MULTILINGUAL_SENTENCES[0].englishPrompt]);
   });
 });
 

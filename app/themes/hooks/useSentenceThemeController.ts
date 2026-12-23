@@ -10,6 +10,7 @@ import { getErrorMessage } from "@/lib/errors";
 import { resolveLearningLanguage, type LearningLanguage } from "@/lib/languages";
 import {
   getLanguagesAffectedByRenames,
+  getRemovedPrompts,
   projectSentenceRounds,
   toEditedRows,
   type EditedRow,
@@ -850,6 +851,10 @@ export function useSentenceThemeController(params: {
             language: selectedState.language,
             sentenceRounds: localRounds,
             keepOtherLanguagesOnRename,
+            removedPrompts: getRemovedPrompts(
+              projectSentenceRounds(selectedState.theme.sentenceRounds, selectedState.language),
+              localRounds,
+            ),
           });
         }
         reset();

@@ -33,6 +33,8 @@ export interface WordThemeChanges {
   words: EditedRow<WordEntry>[];
   /** Set once the player has said what happens to the other languages. */
   keepOtherLanguagesOnRename?: boolean;
+  /** English texts of the words deleted in the editor. */
+  removedPrompts: string[];
 }
 
 interface ActionResult {

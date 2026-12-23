@@ -152,6 +152,8 @@ interface MergeInput<TItem extends VersionedItem, TRow> {
    * keep them (a spelling fix) or drop them (it means something else now).
    */
   keepOtherLanguagesOnRename: boolean;
+  /** English texts of the items that were deleted in the editor. */
+  removedPrompts: readonly string[];
   promptOfItem: (item: TItem) => string;
   promptOfRow: (row: TRow) => string;
   buildItem: (row: TRow, otherVersions: TItem["versions"]) => TItem;
@@ -159,15 +161,15 @@ interface MergeInput<TItem extends VersionedItem, TRow> {
 
 /**
  * Merge one language's edited rows into the shared items. Only that language is
- * touched: items it isn't written in yet are kept, so two players editing
- * different languages don't undo each other. An item that had this language and
- * is missing from the rows was deleted.
+ * touched, and only the removed items go. Any other item without a row is kept:
+ * it isn't written in this language yet, or a partner changed it meanwhile.
  */
 function mergeEditedRows<TItem extends VersionedItem, TRow>({
   items,
   rows,
   language,
   keepOtherLanguagesOnRename,
+  removedPrompts,
   promptOfItem,
   promptOfRow,
   buildItem,
@@ -197,7 +199,8 @@ function mergeEditedRows<TItem extends VersionedItem, TRow>({
     return buildItem(row, otherVersions);
   });
 
-  return [...mergedItems, ...unmatched.filter((item) => item.versions[language] === undefined)];
+  removedPrompts.forEach(takeItem);
+  return [...mergedItems, ...unmatched];
 }
 
 export function mergeThemeWords(args: {
@@ -205,6 +208,7 @@ export function mergeThemeWords(args: {
   rows: readonly EditedRow<WordEntry>[];
   language: LearningLanguage;
   keepOtherLanguagesOnRename: boolean;
+  removedPrompts: readonly string[];
 }): ThemeWord[] {
   const { words, language, ...rest } = args;
   return mergeEditedRows<ThemeWord, WordEntry>({
@@ -225,6 +229,7 @@ export function mergeThemeSentenceRounds(args: {
   rows: readonly EditedRow<SentenceRoundRow>[];
   language: LearningLanguage;
   keepOtherLanguagesOnRename: boolean;
+  removedPrompts: readonly string[];
 }): ThemeSentenceRound[] {
   const { sentenceRounds, language, ...rest } = args;
   return mergeEditedRows<ThemeSentenceRound, SentenceRoundRow>({
@@ -286,14 +291,51 @@ export function replaceSentenceVersions(
 // Editing
 // ---------------------------------------------------------------------------
 
+/** The English text of an editor row, for either kind of theme. */
+export const getRowPrompt = (row: WordEntry | SentenceRoundInput): string =>
+  "word" in row ? row.word : row.englishPrompt;
+
 /** Rows for the editor, each remembering the saved English text it came from. */
 export function toEditedRows<TRow extends WordEntry | SentenceRoundInput>(
   rows: readonly TRow[]
 ): EditedRow<TRow>[] {
-  return rows.map((row) => ({
-    ...row,
-    sourcePrompt: "word" in row ? row.word : row.englishPrompt,
-  }));
+  return rows.map((row) => ({ ...row, sourcePrompt: getRowPrompt(row) }));
+}
+
+/** English texts of the rows the editor opened with that have since been deleted in it. */
+export function getRemovedPrompts(
+  openedRows: readonly (WordEntry | SentenceRoundInput)[],
+  rows: readonly EditedRow<WordEntry | SentenceRoundInput>[]
+): string[] {
+  // Two sentences can share one English text, so each row accounts for one of them.
+  const remaining = rows.flatMap((row) =>
+    row.sourcePrompt === undefined ? [] : [normalizeEnglishPrompt(row.sourcePrompt)]
+  );
+  return openedRows.map(getRowPrompt).filter((prompt) => {
+    const index = remaining.indexOf(normalizeEnglishPrompt(prompt));
+    if (index === -1) return true;
+    remaining.splice(index, 1);
+    return false;
+  });
+}
+
+/**
+ * Leaves out rows whose item is gone: a partner renamed or deleted it after this
+ * editor was opened. Saving such a row would bring the item back a second time.
+ */
+export function dropRowsOfGoneItems<TRow>(
+  theme: ThemeItems,
+  rows: readonly EditedRow<TRow>[]
+): EditedRow<TRow>[] {
+  const prompts = new Set(
+    (theme.contentType === "word"
+      ? theme.words.map((item) => item.word)
+      : theme.sentenceRounds.map((item) => item.englishPrompt)
+    ).map(normalizeEnglishPrompt)
+  );
+  return rows.filter(
+    (row) => row.sourcePrompt === undefined || prompts.has(normalizeEnglishPrompt(row.sourcePrompt))
+  );
 }
 
 /** Other languages that would be affected by the English edits in these rows. */
@@ -305,9 +347,8 @@ export function getLanguagesAffectedByRenames(
   const renamedSources = new Set(
     rows.flatMap((row) => {
       if (row.sourcePrompt === undefined) return [];
-      const prompt = "word" in row ? row.word : row.englishPrompt;
       const source = normalizeEnglishPrompt(row.sourcePrompt);
-      return source === normalizeEnglishPrompt(prompt) ? [] : [source];
+      return source === normalizeEnglishPrompt(getRowPrompt(row)) ? [] : [source];
     })
   );
   const renamedItems =

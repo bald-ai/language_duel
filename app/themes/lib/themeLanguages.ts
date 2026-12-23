@@ -3,6 +3,7 @@ import { LEARNING_LANGUAGES, type LearningLanguage } from "@/lib/languages";
 import { normalizeEnglishPrompt, stripAnswerMarker } from "@/lib/stringUtils";
 import {
   countItemsWithLanguage,
+  getRowPrompt,
   getStartedLanguages,
   type EditedRow,
   type LanguageVersions,
@@ -51,10 +52,6 @@ function listPromptsWithVersions(theme: ThemeItems): PromptWithVersions[] {
   return theme.contentType === "word"
     ? theme.words.map(({ word, versions }) => ({ prompt: word, versions }))
     : theme.sentenceRounds.map(({ englishPrompt, versions }) => ({ prompt: englishPrompt, versions }));
-}
-
-function getRowPrompt(row: EditorRow): string {
-  return "word" in row ? row.word : row.englishPrompt;
 }
 
 function toReference({ prompt, versions }: PromptWithVersions): ReferenceTranslation[] {

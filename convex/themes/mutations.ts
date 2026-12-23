@@ -38,6 +38,7 @@ import {
   findRepeatedWord,
   getLanguagesAffectedByRenames,
   getThemeItems,
+  dropRowsOfGoneItems,
   mergeThemeSentenceRounds,
   mergeThemeWords,
   projectSentenceRounds,
@@ -99,6 +100,11 @@ export type UpdateThemeArgs = {
    * item that has them is renamed. See `mergeThemeWords`.
    */
   keepOtherLanguagesOnRename?: boolean;
+  /**
+   * English texts of the items deleted in the editor, in every language. An item
+   * that is only missing from the rows is kept: a partner may have added it.
+   */
+  removedPrompts?: string[];
 };
 
 export type ApplyGeneratedThemeTtsArgs = {
@@ -615,14 +621,17 @@ async function buildWordContentUpdate(
   if (updates.words === undefined) return {};
 
   const language = requireContentLanguage(updates);
+  const editedWords = dropRowsOfGoneItems(theme, updates.words);
+  if (editedWords.length === 0 && updates.words.length > 0) return {};
   const rows = reconcileThemeWordTts<EditedRow<ThemeWordWithTts>>(
     projectThemeWords(theme.words, language),
-    normalizeThemeWords(updates.words),
+    normalizeThemeWords(editedWords),
   );
   const words = mergeThemeWords({
     words: theme.words,
     rows,
     language,
+    removedPrompts: updates.removedPrompts ?? [],
     keepOtherLanguagesOnRename: requireRenameChoice(
       updates,
       getLanguagesAffectedByRenames(theme, rows, language).length,
@@ -663,8 +672,9 @@ async function buildSentenceContentUpdate(
       message: "Sentence themes don't accept word updates",
     });
   }
-  const editedRounds = updates.sentenceRounds;
-  if (editedRounds === undefined) return {};
+  if (updates.sentenceRounds === undefined) return {};
+  const editedRounds = dropRowsOfGoneItems(theme, updates.sentenceRounds);
+  if (editedRounds.length === 0 && updates.sentenceRounds.length > 0) return {};
 
   // Mirror the word branch: reconcile so audio survives distractor-only
   // edits but is dropped when either side of the sentence changes, then delete
@@ -691,6 +701,7 @@ async function buildSentenceContentUpdate(
     sentenceRounds: theme.sentenceRounds,
     rows,
     language,
+    removedPrompts: updates.removedPrompts ?? [],
     keepOtherLanguagesOnRename: requireRenameChoice(
       updates,
       getLanguagesAffectedByRenames(theme, rows, language).length,

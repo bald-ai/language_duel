@@ -674,7 +674,7 @@ describe("sentence field editing and audio refresh", () => {
     expect(result.current.selectedTheme?.name).toBe("RENAMED"); expect(result.current.isSaving).toBe(false);
     expect(onAfterSave).not.toHaveBeenCalled(); expect(mocks.toastError).toHaveBeenCalledWith("Save unavailable");
     await act(async () => result.current.handleSave());
-    expect(mocks.mutation).toHaveBeenLastCalledWith({ themeId: "theme_1", name: "RENAMED", language: "es", sentenceRounds: editorRounds });
+    expect(mocks.mutation).toHaveBeenLastCalledWith({ themeId: "theme_1", name: "RENAMED", language: "es", sentenceRounds: editorRounds, removedPrompts: [] });
     expect(result.current.selectedState).toBeNull(); expect(onAfterSave).toHaveBeenCalledOnce();
   });
 });

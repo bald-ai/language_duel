@@ -119,8 +119,8 @@ describe("useThemeActions", () => {
       let secondCall!: Promise<{ ok: boolean; error?: string }>;
 
       await act(async () => {
-        firstCall = result.current.update("theme_1" as Id<"themes">, { name: "animals", language: "es", words });
-        secondCall = result.current.update("theme_1" as Id<"themes">, { name: "animals", language: "es", words });
+        firstCall = result.current.update("theme_1" as Id<"themes">, { name: "animals", language: "es", words, removedPrompts: [] });
+        secondCall = result.current.update("theme_1" as Id<"themes">, { name: "animals", language: "es", words, removedPrompts: [] });
         await Promise.resolve();
       });
 
@@ -130,6 +130,7 @@ describe("useThemeActions", () => {
         name: "animals",
         language: "es",
         words,
+        removedPrompts: [],
       });
 
       const secondResult = await secondCall;
