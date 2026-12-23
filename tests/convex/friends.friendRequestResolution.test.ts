@@ -4,12 +4,7 @@ import {
   acceptFriendRequestNotification,
   rejectFriendRequestNotification,
 } from "@/convex/friends";
-import {
-  createAuthCtx,
-  createIndexedQuery,
-  insertRow,
-  patchRow,
-} from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<Doc<"users">, "_id" | "_creationTime" | "clerkId" | "email">;
 type FriendDoc = Pick<
@@ -25,56 +20,12 @@ type NotificationDoc = Pick<
   "_id" | "_creationTime" | "type" | "fromUserId" | "toUserId" | "status" | "payload" | "createdAt"
 >;
 
-type TableName = "users" | "friends" | "friendRequests" | "notifications";
 
-class InMemoryDb {
+class TestDb extends InMemoryDb {
   public users: UserDoc[] = [];
   public friends: FriendDoc[] = [];
   public friendRequests: FriendRequestDoc[] = [];
   public notifications: NotificationDoc[] = [];
-  private friendIdCounter = 10;
-
-  query(table: TableName) {
-    switch (table) {
-      case "users":
-        return createIndexedQuery(this.users);
-      case "friends":
-        return createIndexedQuery(this.friends);
-      case "friendRequests":
-        return createIndexedQuery(this.friendRequests);
-      case "notifications":
-        return createIndexedQuery(this.notifications);
-    }
-  }
-
-  async get(id: string) {
-    return (
-      this.users.find((row) => row._id === id) ??
-      this.friendRequests.find((row) => row._id === id) ??
-      this.notifications.find((row) => row._id === id) ??
-      null
-    );
-  }
-
-  async patch(id: string, value: Record<string, unknown>) {
-    if (this.friendRequests.some((row) => row._id === id)) {
-      patchRow(this.friendRequests, id, value);
-      return;
-    }
-
-    patchRow(this.notifications, id, value);
-  }
-
-  async insert(_table: "friends", value: Omit<FriendDoc, "_id" | "_creationTime">) {
-    const inserted = insertRow<FriendDoc>(
-      this.friends,
-      "friendship",
-      this.friendIdCounter,
-      value
-    );
-    this.friendIdCounter = inserted.nextCounter;
-    return inserted.id as Id<"friends">;
-  }
 }
 
 function userDoc(overrides: Partial<UserDoc>): UserDoc {
@@ -113,7 +64,7 @@ function notificationDoc(overrides: Partial<NotificationDoc> = {}): Notification
   };
 }
 
-function createCtx(db: InMemoryDb, clerkId = "clerk_1") {
+function createCtx(db: TestDb, clerkId = "clerk_1") {
   return createAuthCtx(db, clerkId);
 }
 
@@ -133,7 +84,7 @@ const rejectNotificationHandler = (rejectFriendRequestNotification as unknown as
 
 describe("friend request notification resolution", () => {
   it("accepts a pending request and dismisses all related receiver notifications", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc({ _id: "user_1" as Id<"users">, clerkId: "clerk_1" }));
     db.users.push(userDoc({ _id: "user_2" as Id<"users">, clerkId: "clerk_2" }));
     db.friendRequests.push(friendRequestDoc());
@@ -158,7 +109,7 @@ describe("friend request notification resolution", () => {
   });
 
   it("rejecting from a notification still requires the request to be pending", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc({ _id: "user_1" as Id<"users">, clerkId: "clerk_1" }));
     db.friendRequests.push(friendRequestDoc({ status: "accepted" }));
     db.notifications.push(notificationDoc());
@@ -174,7 +125,7 @@ describe("friend request notification resolution", () => {
   });
 
   it("accept and reject notification handlers reject wrong users", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc({ _id: "user_1" as Id<"users">, clerkId: "clerk_1" }));
     db.users.push(userDoc({ _id: "user_2" as Id<"users">, clerkId: "clerk_2" }));
     db.users.push(userDoc({ _id: "user_3" as Id<"users">, clerkId: "clerk_3" }));

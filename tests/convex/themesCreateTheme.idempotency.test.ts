@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Id } from "@/convex/_generated/dataModel";
 import { createTheme } from "@/convex/themes";
-import {
-  createAuthCtx,
-  createIndexedQuery,
-  insertRow,
-} from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
 
 type UserDoc = {
   _id: Id<"users">;
@@ -28,29 +24,13 @@ type ThemeDoc = {
   saveRequestId?: string;
 };
 
-type QueryRow = UserDoc | ThemeDoc;
 
-class InMemoryDb {
-  private nextThemeId = 1;
+class TestDb extends InMemoryDb {
   public users: UserDoc[] = [];
   public themes: ThemeDoc[] = [];
-
-  query(table: "users" | "themes") {
-    return createIndexedQuery((table === "users" ? this.users : this.themes) as QueryRow[]);
-  }
-
-  async insert(table: "themes", value: Omit<ThemeDoc, "_id" | "_creationTime">): Promise<Id<"themes">> {
-    if (table !== "themes") {
-      throw new Error(`Unsupported table for insert: ${table}`);
-    }
-
-    const inserted = insertRow<ThemeDoc>(this.themes, "theme", this.nextThemeId, value);
-    this.nextThemeId = inserted.nextCounter;
-    return inserted.id as Id<"themes">;
-  }
 }
 
-function createCtx(db: InMemoryDb) {
+function createCtx(db: TestDb) {
   return createAuthCtx(db, "clerk_test_user");
 }
 
@@ -64,7 +44,7 @@ const validWords = [
 
 describe("themes.createTheme idempotency", () => {
   it("returns existing theme id for repeated saveRequestId (no duplicate insert)", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     const userId = "user_1" as Id<"users">;
     db.users.push({
       _id: userId,
@@ -98,7 +78,7 @@ describe("themes.createTheme idempotency", () => {
   });
 
   it("creates separate themes when saveRequestId is not provided", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push({
       _id: "user_1" as Id<"users">,
       _creationTime: Date.now(),
@@ -127,7 +107,7 @@ describe("themes.createTheme idempotency", () => {
   });
 
   it("normalizes and uppercases theme name before insert", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push({
       _id: "user_1" as Id<"users">,
       _creationTime: Date.now(),
@@ -152,7 +132,7 @@ describe("themes.createTheme idempotency", () => {
   });
 
   it("rejects duplicate words at create boundary", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push({
       _id: "user_1" as Id<"users">,
       _creationTime: Date.now(),
@@ -188,7 +168,7 @@ describe("themes.createTheme idempotency", () => {
   });
 
   it("rejects wrong answers that match the correct answer", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push({
       _id: "user_1" as Id<"users">,
       _creationTime: Date.now(),
@@ -219,7 +199,7 @@ describe("themes.createTheme idempotency", () => {
   });
 
   it("accepts adjective wordType on create", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push({
       _id: "user_1" as Id<"users">,
       _creationTime: Date.now(),
@@ -250,7 +230,7 @@ describe("themes.createTheme idempotency", () => {
   });
 
   it("persists friendsCanEdit=true when provided on create", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push({
       _id: "user_1" as Id<"users">,
       _creationTime: Date.now(),
@@ -277,7 +257,7 @@ describe("themes.createTheme idempotency", () => {
   });
 
   it("defaults friendsCanEdit to false when omitted on create", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push({
       _id: "user_1" as Id<"users">,
       _creationTime: Date.now(),

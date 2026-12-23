@@ -11,12 +11,7 @@ import {
 } from "@/convex/themes";
 import { getCurrentMonthKey } from "@/convex/credits";
 import { SENTENCE_HINT_REFRESH_CREDITS } from "@/lib/credits/constants";
-import {
-  createAuthCtx,
-  createIndexedQuery,
-  insertRow,
-  patchRow,
-} from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<
   Doc<"users">,
@@ -78,68 +73,12 @@ type FriendDoc = {
   createdAt: number;
 };
 
-class InMemoryDb {
-  private themeCounter = 10;
+class TestDb extends InMemoryDb {
   public users: UserDoc[] = [];
   public themes: ThemeDoc[] = [];
   public weeklyGoals: WeeklyGoalDoc[] = [];
   public weeklyGoalThemeSnapshots: WeeklyGoalThemeSnapshotDoc[] = [];
   public friends: FriendDoc[] = [];
-
-  query(table: "users" | "themes" | "weeklyGoals" | "weeklyGoalThemeSnapshots" | "friends") {
-    switch (table) {
-      case "users":
-        return createIndexedQuery(this.users);
-      case "themes":
-        return createIndexedQuery(this.themes);
-      case "weeklyGoals":
-        return createIndexedQuery(this.weeklyGoals);
-      case "weeklyGoalThemeSnapshots":
-        return createIndexedQuery(this.weeklyGoalThemeSnapshots);
-      case "friends":
-        return createIndexedQuery(this.friends);
-    }
-  }
-
-  async get(id: Id<"themes"> | Id<"users"> | Id<"weeklyGoals"> | Id<"weeklyGoalThemeSnapshots">) {
-    return (
-      this.themes.find((theme) => theme._id === id) ??
-      this.users.find((user) => user._id === id) ??
-      this.weeklyGoals.find((goal) => goal._id === id) ??
-      this.weeklyGoalThemeSnapshots.find((snapshot) => snapshot._id === id) ??
-      null
-    );
-  }
-
-  async patch(id: Id<"themes"> | Id<"users">, value: Record<string, unknown>): Promise<void> {
-    if (String(id).startsWith("theme_")) {
-      patchRow(this.themes, id, value);
-      return;
-    }
-
-    patchRow(this.users, id, value);
-  }
-
-  async delete(id: Id<"themes"> | Id<"weeklyGoalThemeSnapshots">): Promise<void> {
-    if (String(id).startsWith("theme_")) {
-      const index = this.themes.findIndex((theme) => theme._id === id);
-      if (index >= 0) {
-        this.themes.splice(index, 1);
-      }
-      return;
-    }
-
-    const index = this.weeklyGoalThemeSnapshots.findIndex((snapshot) => snapshot._id === id);
-    if (index >= 0) {
-      this.weeklyGoalThemeSnapshots.splice(index, 1);
-    }
-  }
-
-  async insert(_table: "themes", value: Record<string, unknown>): Promise<Id<"themes">> {
-    const { id, nextCounter } = insertRow(this.themes, "theme", this.themeCounter, value);
-    this.themeCounter = nextCounter;
-    return id as Id<"themes">;
-  }
 }
 
 class InMemoryStorage {
@@ -154,7 +93,7 @@ class InMemoryStorage {
   }
 }
 
-function createCtx(db: InMemoryDb, identitySubject = "clerk_owner", storage?: InMemoryStorage) {
+function createCtx(db: TestDb, identitySubject = "clerk_owner", storage?: InMemoryStorage) {
   return createAuthCtx(db, identitySubject, { storage });
 }
 
@@ -240,7 +179,7 @@ function snapshotDoc(
 
 describe("themes core handlers", () => {
   it("createTheme rejects empty words", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc());
 
     const handler = (createTheme as unknown as {
@@ -269,7 +208,7 @@ describe("themes core handlers", () => {
   });
 
   it("updateTheme rejects empty words", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc());
     db.themes.push(themeDoc());
 
@@ -288,7 +227,7 @@ describe("themes core handlers", () => {
   });
 
   it("updateTheme throws when theme is missing", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc({ _id: "user_1" as Id<"users">, clerkId: "clerk_owner" }));
 
     const handler = (updateTheme as unknown as {
@@ -301,7 +240,7 @@ describe("themes core handlers", () => {
   });
 
   it("updateTheme rejects non-owner when friends cannot edit", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc({ _id: "user_2" as Id<"users">, clerkId: "clerk_non_owner" }));
     db.themes.push(themeDoc({ ownerId: "user_1" as Id<"users">, visibility: "shared", friendsCanEdit: false }));
 
@@ -318,7 +257,7 @@ describe("themes core handlers", () => {
   });
 
   it("updateTheme allows non-owner edit when shared, friendsCanEdit=true, and users are friends", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc({ _id: "user_2" as Id<"users">, clerkId: "clerk_non_owner" }));
     db.themes.push(themeDoc({ ownerId: "user_1" as Id<"users">, visibility: "shared", friendsCanEdit: true }));
     db.friends.push({
@@ -342,7 +281,7 @@ describe("themes core handlers", () => {
   });
 
   it("updateTheme rejects non-owner when shared and friendsCanEdit=true but users are NOT friends", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc({ _id: "user_2" as Id<"users">, clerkId: "clerk_non_owner" }));
     db.themes.push(themeDoc({ ownerId: "user_1" as Id<"users">, visibility: "shared", friendsCanEdit: true }));
 
@@ -359,7 +298,7 @@ describe("themes core handlers", () => {
   });
 
   it("updateTheme normalizes theme name", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc());
     db.themes.push(themeDoc());
 
@@ -376,7 +315,7 @@ describe("themes core handlers", () => {
   });
 
   it("updateTheme rejects duplicate words in payload", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc());
     db.themes.push(themeDoc());
 
@@ -404,7 +343,7 @@ describe("themes core handlers", () => {
   });
 
   it("updateTheme placeholders sentence meanings and schedules refresh when English changes", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc());
     db.themes.push({
       _id: "theme_1" as Id<"themes">,
@@ -486,7 +425,7 @@ describe("themes core handlers", () => {
   });
 
   it("updateTheme skips the word-meaning refresh when the owner is out of LLM credits", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(
       userDoc({ creditsMonth: getCurrentMonthKey(), llmCreditsRemaining: 1, ttsGenerationsRemaining: 5 })
     );
@@ -556,7 +495,7 @@ describe("themes core handlers", () => {
   });
 
   it("updateTheme keeps existing ttsStorageId when word+answer are unchanged", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc());
     db.themes.push(
       themeDoc({
@@ -592,7 +531,7 @@ describe("themes core handlers", () => {
   });
 
   it("updateTheme deletes stale tts storage ids when words change", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc());
     db.themes.push(
       themeDoc({
@@ -634,7 +573,7 @@ describe("themes core handlers", () => {
   });
 
   it("updateTheme keeps stale tts files that are still referenced by a goal snapshot", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc());
     db.themes.push(
       themeDoc({
@@ -670,7 +609,7 @@ describe("themes core handlers", () => {
   });
 
   it("updateTheme continues when stale file deletion fails", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc());
     db.themes.push(
       themeDoc({
@@ -706,7 +645,7 @@ describe("themes core handlers", () => {
   });
 
   it("updateThemeVisibility allows owner and rejects non-owner", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc({ _id: "user_1" as Id<"users">, clerkId: "clerk_owner" }));
     db.users.push(userDoc({ _id: "user_2" as Id<"users">, clerkId: "clerk_other" }));
     db.themes.push(themeDoc({ ownerId: "user_1" as Id<"users">, visibility: "private" }));
@@ -733,7 +672,7 @@ describe("themes core handlers", () => {
   });
 
   it("updateThemeFriendsCanEdit allows owner and rejects non-owner", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc({ _id: "user_1" as Id<"users">, clerkId: "clerk_owner" }));
     db.users.push(userDoc({ _id: "user_2" as Id<"users">, clerkId: "clerk_other" }));
     db.themes.push(themeDoc({ ownerId: "user_1" as Id<"users">, friendsCanEdit: false }));
@@ -757,7 +696,7 @@ describe("themes core handlers", () => {
   });
 
   it("deleteTheme blocks deletion when the theme is part of a draft goal", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc());
     db.themes.push(themeDoc());
     db.weeklyGoals.push(weeklyGoalDoc());
@@ -774,7 +713,7 @@ describe("themes core handlers", () => {
   });
 
   it("deleteTheme ignores unrelated draft goals and only checks the owner's own goals", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc());
     db.themes.push(themeDoc());
     db.weeklyGoals.push(
@@ -797,7 +736,7 @@ describe("themes core handlers", () => {
   });
 
   it("deleteTheme allows deletion when only locked snapshot-backed goals still reference it", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc());
     db.themes.push(themeDoc());
     db.weeklyGoals.push(weeklyGoalDoc({ status: "locked" }));
@@ -815,7 +754,7 @@ describe("themes core handlers", () => {
   });
 
   it("deleteTheme deletes live TTS files once the theme row is gone", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc());
     db.themes.push(
       themeDoc({
@@ -844,7 +783,7 @@ describe("themes core handlers", () => {
   });
 
   it("deleteTheme keeps live TTS files when snapshots still reference them", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc());
     db.themes.push(
       themeDoc({
@@ -873,7 +812,7 @@ describe("themes core handlers", () => {
   });
 
   it("applyGeneratedThemeTts applies matching items and rejects stale ones", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.themes.push(
       themeDoc({
         words: [
@@ -929,7 +868,7 @@ describe("themes core handlers", () => {
   });
 
   it("applyGeneratedThemeTts rejects a second generated file when the word already has TTS", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.themes.push(
       themeDoc({
         words: [
@@ -977,7 +916,7 @@ describe("themes core handlers", () => {
   });
 
   it("applyGeneratedThemeTts routes sentence themes and applies matching rounds", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     // Sentence themes aren't part of the word-typed ThemeDoc fixture, so build the
     // doc inline and cast on push/read — the handler only reads contentType +
     // sentenceRounds and patches generically.
@@ -1048,7 +987,7 @@ describe("themes core handlers", () => {
   });
 
   it("toggleThemeArchive toggles archived state", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(
       userDoc({
         _id: "user_1" as Id<"users">,

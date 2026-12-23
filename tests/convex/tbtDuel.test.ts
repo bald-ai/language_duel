@@ -2,29 +2,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { tbtQuestionTimeout, tbtTap } from "@/convex/tbtDuel";
 import { TBT_QUESTION_TIMEOUT_MS } from "@/lib/duelConstants";
-import { createAuthCtx, createIndexedQuery, findRowById, patchRow } from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<Doc<"users">, "_id" | "_creationTime" | "clerkId" | "email" | "name">;
 type DuelDoc = Doc<"duels">;
 
-class InMemoryDb {
+class TestDb extends InMemoryDb {
   public users: UserDoc[] = [];
   public duels: DuelDoc[] = [];
-
-  query(table: "users" | "duels") {
-    return createIndexedQuery((table === "users" ? this.users : this.duels) as Array<{ _id: string }>);
-  }
-
-  async get(id: string) {
-    return findRowById<{ _id: string }>([this.users as never, this.duels as never], id);
-  }
-
-  async patch(id: string, value: Record<string, unknown>) {
-    patchRow((id.startsWith("user_") ? this.users : this.duels) as Array<{ _id: string }>, id, value);
-  }
 }
 
-function createCtx(db: InMemoryDb, subject: string | null) {
+function createCtx(db: TestDb, subject: string | null) {
   return createAuthCtx(db, subject);
 }
 
@@ -109,8 +97,8 @@ function tbtDuelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
   } as DuelDoc;
 }
 
-function seedDb(duel: DuelDoc): InMemoryDb {
-  const db = new InMemoryDb();
+function seedDb(duel: DuelDoc): TestDb {
+  const db = new TestDb();
   db.users.push(
     userDoc({ _id: "user_1" as Id<"users">, clerkId: "clerk_1" }),
     userDoc({ _id: "user_2" as Id<"users">, clerkId: "clerk_2" })

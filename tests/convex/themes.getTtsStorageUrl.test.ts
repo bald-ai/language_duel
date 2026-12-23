@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Id } from "@/convex/_generated/dataModel";
 import { getTtsStorageUrl } from "@/convex/themes";
-import {
-  createIdentityCtx,
-  createIndexedQuery,
-  findRowById,
-} from "./testUtils/inMemoryDb";
+import { createIdentityCtx, InMemoryDb } from "./testUtils/inMemoryDb";
 
 type UserDoc = {
   _id: Id<"users">;
@@ -50,31 +46,10 @@ type SnapshotDoc = {
   createdAt: number;
 };
 
-class InMemoryDb {
+class TestDb extends InMemoryDb {
   public users: UserDoc[] = [];
   public themes: ThemeDoc[] = [];
-  public snapshots: SnapshotDoc[] = [];
-
-  query(
-    table:
-      | "users"
-      | "themes"
-      | "challenges"
-      | "duels"
-      | "soloPracticeSessions"
-      | "weeklyGoals"
-      | "weeklyGoalThemeSnapshots"
-      | "friends"
-  ) {
-    if (table === "users") return createIndexedQuery(this.users);
-    if (table === "themes") return createIndexedQuery(this.themes);
-    if (table === "weeklyGoalThemeSnapshots") return createIndexedQuery(this.snapshots);
-    return createIndexedQuery<{ _id: string }>([]);
-  }
-
-  async get(id: Id<"themes"> | Id<"users">): Promise<ThemeDoc | UserDoc | null> {
-    return findRowById<ThemeDoc | UserDoc>([this.themes, this.users], id);
-  }
+  public weeklyGoalThemeSnapshots: SnapshotDoc[] = [];
 }
 
 type StorageStub = {
@@ -93,7 +68,7 @@ function createStorageStub(): StorageStub {
   };
 }
 
-function createCtx(db: InMemoryDb, identitySubject: string | null, storage: StorageStub) {
+function createCtx(db: TestDb, identitySubject: string | null, storage: StorageStub) {
   return createIdentityCtx(
     db,
     identitySubject ? { subject: identitySubject } : null,
@@ -110,7 +85,7 @@ const HANDLER = (
   }
 )._handler;
 
-function seedOwner(db: InMemoryDb): { ownerId: Id<"users"> } {
+function seedOwner(db: TestDb): { ownerId: Id<"users"> } {
   const ownerId = "user_owner" as Id<"users">;
   db.users.push({
     _id: ownerId,
@@ -125,7 +100,7 @@ const STORAGE_ID = "storage_abc" as Id<"_storage">;
 const OTHER_STORAGE_ID = "storage_other" as Id<"_storage">;
 const THEME_ID = "theme_1" as Id<"themes">;
 
-function seedOwnedTheme(db: InMemoryDb, ownerId: Id<"users">): void {
+function seedOwnedTheme(db: TestDb, ownerId: Id<"users">): void {
   db.themes.push({
     _id: THEME_ID,
     _creationTime: Date.now(),
@@ -144,7 +119,7 @@ function seedOwnedTheme(db: InMemoryDb, ownerId: Id<"users">): void {
 
 describe("themes.getTtsStorageUrl authorization", () => {
   it("returns null when not authenticated", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedOwnedTheme(db, seedOwner(db).ownerId);
     const storage = createStorageStub();
 
@@ -158,7 +133,7 @@ describe("themes.getTtsStorageUrl authorization", () => {
   });
 
   it("returns null when caller has no access to the theme", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedOwnedTheme(db, seedOwner(db).ownerId);
     db.users.push({
       _id: "user_other" as Id<"users">,
@@ -178,7 +153,7 @@ describe("themes.getTtsStorageUrl authorization", () => {
   });
 
   it("returns null when storage id is not referenced by the theme or its snapshots", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     const { ownerId } = seedOwner(db);
     seedOwnedTheme(db, ownerId);
     const storage = createStorageStub();
@@ -193,7 +168,7 @@ describe("themes.getTtsStorageUrl authorization", () => {
   });
 
   it("returns URL for owner when storage id belongs to the theme", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     const { ownerId } = seedOwner(db);
     seedOwnedTheme(db, ownerId);
     const storage = createStorageStub();
@@ -208,7 +183,7 @@ describe("themes.getTtsStorageUrl authorization", () => {
   });
 
   it("returns URL for owner when storage id belongs to a sentence round", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     const { ownerId } = seedOwner(db);
     // Sentence themes share this query path; the handler reads contentType +
     // sentenceRounds, so a cast on push is enough for the word-typed fixture db.
@@ -242,7 +217,7 @@ describe("themes.getTtsStorageUrl authorization", () => {
   });
 
   it("returns URL when storage id is only referenced by a sentence snapshot", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     const { ownerId } = seedOwner(db);
     db.themes.push({
       _id: THEME_ID,
@@ -261,7 +236,7 @@ describe("themes.getTtsStorageUrl authorization", () => {
       ownerId,
       visibility: "private",
     } as unknown as ThemeDoc);
-    db.snapshots.push({
+    db.weeklyGoalThemeSnapshots.push({
       _id: "snap_1" as Id<"weeklyGoalThemeSnapshots">,
       _creationTime: Date.now(),
       weeklyGoalId: "goal_1" as Id<"weeklyGoals">,
@@ -293,7 +268,7 @@ describe("themes.getTtsStorageUrl authorization", () => {
   });
 
   it("returns URL when storage id is only referenced by a snapshot of an accessible theme", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     const { ownerId } = seedOwner(db);
     db.themes.push({
       _id: THEME_ID,
@@ -307,7 +282,7 @@ describe("themes.getTtsStorageUrl authorization", () => {
       ownerId,
       visibility: "private",
     });
-    db.snapshots.push({
+    db.weeklyGoalThemeSnapshots.push({
       _id: "snap_1" as Id<"weeklyGoalThemeSnapshots">,
       _creationTime: Date.now(),
       weeklyGoalId: "goal_1" as Id<"weeklyGoals">,

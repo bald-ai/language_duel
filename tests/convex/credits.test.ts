@@ -15,7 +15,7 @@ import {
   TTS_MONTHLY_GENERATIONS,
   VALID_LLM_CREDIT_COSTS,
 } from "@/lib/credits/constants";
-import { createAuthCtx, createIndexedQuery, patchRow } from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<
   Doc<"users">,
@@ -41,43 +41,9 @@ type CreditTransactionDoc = Pick<
   | "refundedAt"
 >;
 
-class InMemoryDb {
+class TestDb extends InMemoryDb {
   public users: UserDoc[] = [];
   public creditTransactions: CreditTransactionDoc[] = [];
-  private creditTransactionCounter = 1;
-
-  query(table: "users" | "creditTransactions") {
-    if (table === "creditTransactions") {
-      return createIndexedQuery(this.creditTransactions);
-    }
-    return createIndexedQuery(this.users);
-  }
-
-  async get(id: string) {
-    return this.creditTransactions.find((row) => row._id === id) ?? null;
-  }
-
-  async patch(id: Id<"users">, value: Partial<UserDoc>) {
-    if (id.toString().startsWith("creditTransaction_")) {
-      patchRow(this.creditTransactions, id, value);
-      return;
-    }
-    patchRow(this.users, id, value);
-  }
-
-  async insert(
-    _table: "creditTransactions",
-    value: Omit<CreditTransactionDoc, "_id" | "_creationTime">
-  ) {
-    const id = `creditTransaction_${this.creditTransactionCounter}` as Id<"creditTransactions">;
-    this.creditTransactionCounter += 1;
-    this.creditTransactions.push({
-      _id: id,
-      _creationTime: Date.now(),
-      ...value,
-    });
-    return id;
-  }
 }
 
 function userDoc(overrides: Partial<UserDoc> = {}): UserDoc {
@@ -94,7 +60,7 @@ function userDoc(overrides: Partial<UserDoc> = {}): UserDoc {
   };
 }
 
-function createCtx(db: InMemoryDb, identitySubject = "clerk_1") {
+function createCtx(db: TestDb, identitySubject = "clerk_1") {
   return createAuthCtx(db, identitySubject);
 }
 
@@ -166,7 +132,7 @@ describe("consumeCredits validation", () => {
   it.each([0, -1, Number.POSITIVE_INFINITY, Number.NaN, 1.5])(
     "rejects invalid credit costs: %s",
     async (cost) => {
-      const db = new InMemoryDb();
+      const db = new TestDb();
       db.users.push(userDoc());
 
       await expect(
@@ -176,7 +142,7 @@ describe("consumeCredits validation", () => {
   );
 
   it("rejects the wrong TTS cost", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc());
 
     await expect(
@@ -187,7 +153,7 @@ describe("consumeCredits validation", () => {
   it.each(Array.from(new Set(VALID_LLM_CREDIT_COSTS)))(
     "allows known LLM action cost %s",
     async (cost) => {
-      const db = new InMemoryDb();
+      const db = new TestDb();
       db.users.push(userDoc({ creditsMonth: getCurrentMonthKey(), llmCreditsRemaining: 100 }));
 
       await expect(
@@ -197,7 +163,7 @@ describe("consumeCredits validation", () => {
   );
 
   it("rejects unknown positive LLM costs", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc());
 
     await expect(
@@ -212,7 +178,7 @@ describe("consumeCredits behavior", () => {
   });
 
   it("debits LLM and TTS balances independently", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc({ llmCreditsRemaining: 25, ttsGenerationsRemaining: 3 }));
 
     await expect(
@@ -234,7 +200,7 @@ describe("consumeCredits behavior", () => {
   });
 
   it("throws CREDITS_EXHAUSTED when either balance cannot cover the cost", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc({ llmCreditsRemaining: 0, ttsGenerationsRemaining: 0 }));
 
     await expect(
@@ -247,7 +213,7 @@ describe("consumeCredits behavior", () => {
 
   it("resets stale monthly balance before debiting", async () => {
     setCurrentTime("2026-06-01T00:00:00.000Z");
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(
       userDoc({
         creditsMonth: "2026-05",
@@ -274,7 +240,7 @@ describe("consumeCredits behavior", () => {
   });
 
   it("refunds a consumed credit transaction exactly once", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc({ llmCreditsRemaining: 25, ttsGenerationsRemaining: 3 }));
 
     const consumed = await consumeCreditsHandler(createCtx(db), {
@@ -302,7 +268,7 @@ describe("consumeCredits behavior", () => {
   });
 
   it("does not refund another user's credit transaction", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc({ _id: "user_1" as Id<"users">, clerkId: "clerk_1" }));
     db.users.push(userDoc({ _id: "user_2" as Id<"users">, clerkId: "clerk_2" }));
 

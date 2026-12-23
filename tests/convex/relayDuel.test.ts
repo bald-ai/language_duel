@@ -12,30 +12,18 @@ import {
 } from "@/convex/relayDuel";
 import { RELAY_ANSWER_TIMEOUT_MS } from "@/lib/duelConstants";
 import { SENTENCE_RELAY_TIMEOUT_MS } from "@/lib/themes/sentenceConstants";
-import { createAuthCtx, createIndexedQuery, findRowById, patchRow } from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<Doc<"users">, "_id" | "_creationTime" | "clerkId" | "email" | "name">;
 type DuelDoc = Doc<"duels">;
 
-class InMemoryDb {
+class TestDb extends InMemoryDb {
   public users: UserDoc[] = [];
   public duels: DuelDoc[] = [];
-
-  query(table: "users" | "duels") {
-    return createIndexedQuery((table === "users" ? this.users : this.duels) as Array<{ _id: string }>);
-  }
-
-  async get(id: string) {
-    return findRowById<{ _id: string }>([this.users as never, this.duels as never], id);
-  }
-
-  async patch(id: string, value: Record<string, unknown>) {
-    patchRow((id.startsWith("user_") ? this.users : this.duels) as Array<{ _id: string }>, id, value);
-  }
 }
 
 function createCtx(
-  db: InMemoryDb,
+  db: TestDb,
   subject: string | null,
   scheduler: { runAfter: ReturnType<typeof vi.fn>; cancel: ReturnType<typeof vi.fn> }
 ) {
@@ -96,8 +84,8 @@ function relayDuelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
   } as DuelDoc;
 }
 
-function seedDb(duel: DuelDoc): InMemoryDb {
-  const db = new InMemoryDb();
+function seedDb(duel: DuelDoc): TestDb {
+  const db = new TestDb();
   db.users.push(
     { _id: "user_1" as UserDoc["_id"], _creationTime: 1, clerkId: "clerk_1", email: "c@e.com", name: "C" },
     { _id: "user_2" as UserDoc["_id"], _creationTime: 1, clerkId: "clerk_2", email: "o@e.com", name: "O" }

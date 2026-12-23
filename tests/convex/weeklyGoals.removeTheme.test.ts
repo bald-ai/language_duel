@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { removeTheme } from "@/convex/weeklyGoals";
-import {
-  createAuthCtx,
-  createIndexedQuery,
-  insertRow,
-  patchRow,
-} from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<
   Doc<"users">,
@@ -41,53 +36,13 @@ type NotificationDoc = Pick<
   | "createdAt"
 >;
 
-class InMemoryDb {
-  private notificationCounter = 10;
-
+class TestDb extends InMemoryDb {
   constructor(
     public users: UserDoc[],
     public weeklyGoals: WeeklyGoalDoc[],
     public notifications: NotificationDoc[] = []
-  ) {}
-
-  query(table: "users" | "weeklyGoals" | "notifications") {
-    switch (table) {
-      case "users":
-        return createIndexedQuery(this.users);
-      case "weeklyGoals":
-        return createIndexedQuery(this.weeklyGoals);
-      case "notifications":
-        return createIndexedQuery(this.notifications);
-    }
-  }
-
-  async get(id: string) {
-    return (
-      this.users.find((row) => row._id === id) ??
-      this.weeklyGoals.find((row) => row._id === id) ??
-      this.notifications.find((row) => row._id === id) ??
-      null
-    );
-  }
-
-  async patch(id: string, value: Record<string, unknown>) {
-    if (this.notifications.some((row) => row._id === id)) {
-      patchRow(this.notifications, id, value);
-      return;
-    }
-
-    patchRow(this.weeklyGoals, id, value);
-  }
-
-  async insert(_table: "notifications", value: Record<string, unknown>) {
-    const { id, nextCounter } = insertRow(
-      this.notifications,
-      "notification",
-      this.notificationCounter,
-      value
-    );
-    this.notificationCounter = nextCounter;
-    return id as Id<"notifications">;
+  ) {
+    super();
   }
 }
 
@@ -162,7 +117,7 @@ const removeThemeHandler = (removeTheme as unknown as {
 
 describe("weeklyGoals removeTheme", () => {
   it("removes a theme without notifications when nobody has locked", async () => {
-    const db = new InMemoryDb(
+    const db = new TestDb(
       [
         buildUser({ nickname: "Learner", _id: "user_creator" as Id<"users">, clerkId: "creator" }),
         buildUser({ nickname: "Learner", _id: "user_partner" as Id<"users">, clerkId: "partner" }),
@@ -182,7 +137,7 @@ describe("weeklyGoals removeTheme", () => {
   });
 
   it("clears the locked partner, upserts goal_unlocked for them, and dismisses stale notifications for the actor", async () => {
-    const db = new InMemoryDb(
+    const db = new TestDb(
       [
         buildUser({ _id: "user_creator" as Id<"users">, clerkId: "creator", nickname: "Creator" }),
         buildUser({ _id: "user_partner" as Id<"users">, clerkId: "partner", nickname: "Partner" }),
@@ -237,7 +192,7 @@ describe("weeklyGoals removeTheme", () => {
   });
 
   it("clears the actor's own lock without creating a self-notification", async () => {
-    const db = new InMemoryDb(
+    const db = new TestDb(
       [
         buildUser({ nickname: "Learner", _id: "user_creator" as Id<"users">, clerkId: "creator" }),
         buildUser({ nickname: "Learner", _id: "user_partner" as Id<"users">, clerkId: "partner" }),
@@ -275,7 +230,7 @@ describe("weeklyGoals removeTheme", () => {
   });
 
   it("still blocks removal once the goal is no longer a draft", async () => {
-    const db = new InMemoryDb(
+    const db = new TestDb(
       [
         buildUser({ nickname: "Learner", _id: "user_creator" as Id<"users">, clerkId: "creator" }),
         buildUser({ nickname: "Learner", _id: "user_partner" as Id<"users">, clerkId: "partner" }),
@@ -294,7 +249,7 @@ describe("weeklyGoals removeTheme", () => {
 
 
 it("clears a solo creator lock without generating partner notifications", async () => {
-  const db = new InMemoryDb(
+  const db = new TestDb(
     [buildUser({ nickname: "Learner", _id: "user_creator" as Id<"users">, clerkId: "creator" })],
     [buildGoal({ mode: "solo", partnerId: undefined, partnerLocked: undefined, creatorLocked: true })]
   );

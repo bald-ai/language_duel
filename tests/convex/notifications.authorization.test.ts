@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { dismissNotification } from "@/convex/notifications";
-import { createAuthCtx, createIndexedQuery, patchRow } from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<Doc<"users">, "_id" | "_creationTime" | "clerkId" | "email">;
 type NotificationDoc = Pick<
@@ -9,24 +9,9 @@ type NotificationDoc = Pick<
   "_id" | "_creationTime" | "type" | "fromUserId" | "toUserId" | "status" | "payload" | "createdAt"
 >;
 
-class InMemoryDb {
+class TestDb extends InMemoryDb {
   public users: UserDoc[] = [];
   public notifications: NotificationDoc[] = [];
-
-  query(table: "users" | "notifications") {
-    if (table === "users") {
-      return createIndexedQuery(this.users);
-    }
-    return createIndexedQuery(this.notifications);
-  }
-
-  async get(id: string) {
-    return this.notifications.find((row) => row._id === id) ?? null;
-  }
-
-  async patch(id: string, value: Record<string, unknown>) {
-    patchRow(this.notifications, id, value);
-  }
 }
 
 const dismissHandler = (dismissNotification as unknown as {
@@ -36,7 +21,7 @@ const dismissHandler = (dismissNotification as unknown as {
   ) => Promise<void>;
 })._handler;
 
-function createCtx(db: InMemoryDb, clerkId: string) {
+function createCtx(db: TestDb, clerkId: string) {
   return createAuthCtx(db, clerkId);
 }
 
@@ -66,7 +51,7 @@ function notificationDoc(overrides: Partial<NotificationDoc> = {}): Notification
 
 describe("notifications authorization", () => {
   it("dismissNotification rejects wrong users", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc({ _id: "user_1" as Id<"users">, clerkId: "clerk_1" }));
     db.users.push(userDoc({ _id: "user_3" as Id<"users">, clerkId: "clerk_3" }));
     db.notifications.push(notificationDoc());

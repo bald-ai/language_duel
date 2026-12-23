@@ -3,7 +3,7 @@ import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { advanceUserIfReady } from "@/convex/weeklyGoalRepetitions/attemptMutations";
 import { buildBoardItem } from "@/convex/weeklyGoalRepetitions/readModel";
 import { assertSnapshotContentReady, loadSpacedRepetitionSnapshotContent } from "@/convex/weeklyGoalRepetitions/contentLoading";
-import { createIndexedQuery, patchRow } from "./testUtils/inMemoryDb";
+import { createIndexedQuery } from "./testUtils/inMemoryDb";
 const day = 86400000;
 const creatorId = "creator" as Id<"users">;
 const goalId = "goal" as Id<"weeklyGoals">;
@@ -18,7 +18,13 @@ function record(changes: Partial<Doc<"weeklyGoalRepetitions">> = {}): Doc<"weekl
     weeklyGoalId: goalId, userId: creatorId, completedSteps: [], ...changes };
 }
 function database(records: Doc<"weeklyGoalRepetitions">[]) {
-  return { query: () => createIndexedQuery(records), patch: vi.fn(async (id: string, values: Record<string, unknown>) => patchRow(records, id, values)) };
+  return {
+    query: () => createIndexedQuery(records),
+    patch: vi.fn(async (id: string, values: Record<string, unknown>) => {
+      const index = records.findIndex(record => record._id === id);
+      records[index] = { ...records[index], ...values };
+    }),
+  };
 }
 beforeEach(() => vi.spyOn(console, "warn").mockImplementation(() => {}));
 afterEach(() => vi.restoreAllMocks());

@@ -1,36 +1,21 @@
 import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { fireSentenceHint } from "@/convex/hintPool";
-import { createIndexedQuery, patchRow } from "./testUtils/inMemoryDb";
+import { InMemoryDb } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<Doc<"users">, "_id" | "_creationTime" | "clerkId" | "email">;
 type DuelDoc = Doc<"duels">;
 
-class InMemoryDb {
+class TestDb extends InMemoryDb {
   constructor(
     public users: UserDoc[],
     public duels: DuelDoc[]
-  ) {}
-
-  query(table: "users") {
-    if (table !== "users") throw new Error(`Unexpected table: ${table}`);
-    return createIndexedQuery(this.users);
-  }
-
-  async get(id: Id<"users"> | Id<"duels">) {
-    return (
-      this.users.find((user) => user._id === id) ??
-      this.duels.find((duel) => duel._id === id) ??
-      null
-    );
-  }
-
-  async patch(id: Id<"duels">, value: Partial<DuelDoc>) {
-    patchRow(this.duels, id, value);
+  ) {
+    super();
   }
 }
 
-function createCtx(db: InMemoryDb) {
+function createCtx(db: TestDb) {
   return {
     db,
     auth: { getUserIdentity: async () => ({ subject: "clerk_1" }) },
@@ -107,7 +92,7 @@ const fireSentenceHintHandler = (fireSentenceHint as unknown as {
 })._handler;
 
 function seedDb(duelOverrides: Partial<DuelDoc> = {}) {
-  return new InMemoryDb(
+  return new TestDb(
     [
       userDoc({ _id: "user_1" as Id<"users">, clerkId: "clerk_1" }),
       userDoc({ _id: "user_2" as Id<"users">, clerkId: "clerk_2" }),

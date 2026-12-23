@@ -15,13 +15,7 @@ import {
   TTS_GENERATION_COST,
   TTS_MONTHLY_GENERATIONS,
 } from "@/lib/credits/constants";
-import {
-  createAuthCtx,
-  createIdentityCtx,
-  createIndexedQuery,
-  insertRow,
-  patchRow,
-} from "./testUtils/inMemoryDb";
+import { createAuthCtx, createIdentityCtx, InMemoryDb } from "./testUtils/inMemoryDb";
 import { MAX_USERS_QUERY } from "@/convex/constants";
 import { NICKNAME_ERRORS } from "@/lib/users/constants";
 
@@ -65,56 +59,12 @@ type CreditTransactionDoc = Pick<
   | "createdAt"
 >;
 
-type TableName = "users" | "friends" | "friendRequests" | "creditTransactions";
 
-class InMemoryDb {
+class TestDb extends InMemoryDb {
   public users: UserDoc[] = [];
   public friends: FriendDoc[] = [];
   public friendRequests: FriendRequestDoc[] = [];
   public creditTransactions: CreditTransactionDoc[] = [];
-  private userIdCounter = 10;
-  private creditTransactionCounter = 1;
-
-  query(table: TableName) {
-    if (table === "users") {
-      return createIndexedQuery(this.users);
-    }
-
-    if (table === "friends") {
-      return createIndexedQuery(this.friends);
-    }
-
-    if (table === "creditTransactions") {
-      return createIndexedQuery(this.creditTransactions);
-    }
-
-    return createIndexedQuery(this.friendRequests);
-  }
-
-  async patch(id: Id<"users">, value: Partial<UserDoc>): Promise<void> {
-    patchRow(this.users, id, value);
-  }
-
-  async insert(
-    table: "users" | "creditTransactions",
-    value:
-      | Omit<UserDoc, "_id" | "_creationTime">
-      | Omit<CreditTransactionDoc, "_id" | "_creationTime">
-  ): Promise<Id<"users"> | Id<"creditTransactions">> {
-    if (table === "creditTransactions") {
-      const inserted = insertRow<CreditTransactionDoc>(
-        this.creditTransactions,
-        "creditTransaction",
-        this.creditTransactionCounter,
-        value
-      );
-      this.creditTransactionCounter = inserted.nextCounter;
-      return inserted.id as Id<"creditTransactions">;
-    }
-    const inserted = insertRow<UserDoc>(this.users, "user", this.userIdCounter, value);
-    this.userIdCounter = inserted.nextCounter;
-    return inserted.id as Id<"users">;
-  }
 }
 
 function currentMonthKey() {
@@ -158,12 +108,12 @@ function requestDoc(overrides: Partial<FriendRequestDoc> = {}): FriendRequestDoc
   };
 }
 
-function createCtx(db: InMemoryDb, identitySubject: string | null) {
+function createCtx(db: TestDb, identitySubject: string | null) {
   return createAuthCtx(db, identitySubject);
 }
 
 function createTrustedIdentityCtx(
-  db: InMemoryDb,
+  db: TestDb,
   identity: { subject: string; email?: string; name?: string; pictureUrl?: string } | null
 ) {
   return createIdentityCtx(db, identity as { subject: string } | null);
@@ -171,7 +121,7 @@ function createTrustedIdentityCtx(
 
 describe("users core handlers", () => {
   it("getCurrentUser returns null when unauthenticated", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
 
     const result = await callConvex(getCurrentUser, createCtx(db, null), {});
 
@@ -179,7 +129,7 @@ describe("users core handlers", () => {
   });
 
   it("getCurrentUser normalizes stale credits and defaults TTS provider", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(
       userDoc({ nickname: "Learner",
         _id: "user_1" as Id<"users">,
@@ -199,7 +149,7 @@ describe("users core handlers", () => {
   });
 
   it("searchUsers matches nickname#discriminator format", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc({ nickname: "Learner", _id: "user_1" as Id<"users">, clerkId: "clerk_1" }));
     db.users.push(
       userDoc({ llmCreditsRemaining: 150, ttsGenerationsRemaining: 20, creditsMonth: "2026-09",
@@ -217,7 +167,7 @@ describe("users core handlers", () => {
   });
 
   it("searchUsers finds an exact handle beyond the prefix-scan limit", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc());
     for (let index = 2; index <= MAX_USERS_QUERY + 1; index += 1) {
       db.users.push(userDoc({ _id: `user_${index}` as Id<"users">, clerkId: `clerk_${index}`, nickname: "Someone" }));
@@ -230,7 +180,7 @@ describe("users core handlers", () => {
   });
 
   it("searchUsers marks friend and pending states", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc({ nickname: "Learner", llmCreditsRemaining: 150, ttsGenerationsRemaining: 20, creditsMonth: "2026-09", _id: "user_1" as Id<"users">, clerkId: "clerk_1", email: "me@example.com" }));
     db.users.push(userDoc({ llmCreditsRemaining: 150, ttsGenerationsRemaining: 20, creditsMonth: "2026-09", _id: "user_2" as Id<"users">, clerkId: "clerk_2", email: "friend@example.com", nickname: "AlexFriend" }));
     db.users.push(userDoc({ llmCreditsRemaining: 150, ttsGenerationsRemaining: 20, creditsMonth: "2026-09", _id: "user_3" as Id<"users">, clerkId: "clerk_3", email: "sent@example.com", nickname: "AlexSent" }));
@@ -252,7 +202,7 @@ describe("users core handlers", () => {
   });
 
   it("syncUser rejects unauthenticated and mismatched identity", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     const callSync = (identity: string | null, args: { clerkId: string }) =>
       callConvex(syncUser, createCtx(db, identity), args);
 
@@ -266,7 +216,7 @@ describe("users core handlers", () => {
   });
 
   it("syncUser creates new users from trusted auth identity", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
 
     const id = await callConvex(
       syncUser,
@@ -292,7 +242,7 @@ describe("users core handlers", () => {
   });
 
   it("syncUser rejects new users when trusted auth identity has no email", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
 
     await expect(
       callConvex(
@@ -304,7 +254,7 @@ describe("users core handlers", () => {
   });
 
   it("syncUser existing user does not backfill nickname/discriminator", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(
       userDoc({
         _id: "user_1" as Id<"users">,
@@ -327,7 +277,7 @@ describe("users core handlers", () => {
   });
 
   it("syncUser existing user resets monthly credits when needed", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(
       userDoc({ nickname: "Learner",
         _id: "user_1" as Id<"users">,
@@ -351,7 +301,7 @@ describe("users core handlers", () => {
   });
 
   it("updateNickname rejects invalid nicknames", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc({ nickname: "Learner", _id: "user_1" as Id<"users">, clerkId: "clerk_1" }));
 
     await expect(
@@ -364,7 +314,7 @@ describe("users core handlers", () => {
   });
 
   it("updateNickname sets nickname and generates valid discriminator for new nicknames", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc({ nickname: "Learner", _id: "user_1" as Id<"users">, clerkId: "clerk_1" }));
 
     const result = await callConvex(updateNickname, createCtx(db, "clerk_1"), { nickname: "ValidName" });
@@ -377,7 +327,7 @@ describe("users core handlers", () => {
   });
 
   it("updateNickname keeps discriminator unchanged when nickname is unchanged", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(
       userDoc({
         _id: "user_1" as Id<"users">,
@@ -395,7 +345,7 @@ describe("users core handlers", () => {
   });
 
   it("consumeCredits rejects invalid costs and decrements balances on success", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(
       userDoc({ nickname: "Learner",
         _id: "user_1" as Id<"users">,
@@ -426,7 +376,7 @@ describe("users core handlers", () => {
     expect(isUserOnline(Date.now() - 60_000)).toBe(true);
     expect(isUserOnline(Date.now() - 10 * 60_000)).toBe(false);
 
-    const db = new InMemoryDb();
+    const db = new TestDb();
     await expect(
       callConvex(updatePresence, createCtx(db, null), {})
     ).resolves.toBeUndefined();
@@ -449,7 +399,7 @@ it.each([
   ["Alpha_Name-123", "Alpha_Name123"],
   ["abcdefghijklmnopqrstuvwxyz", "abcdefghijklmnopqrst"],
 ])("creates a valid nickname from identity name %s", async (name, nickname) => {
-  const db = new InMemoryDb();
+  const db = new TestDb();
   const id = await callConvex(syncUser, createTrustedIdentityCtx(db, { subject: "clerk_1", email: "trusted@example.com", name }), { clerkId: "clerk_1" });
   expect(db.users.find(user => user._id === id)?.nickname).toBe(nickname);
 });
@@ -457,7 +407,7 @@ it.each([
 
 describe("nickname discriminator allocation", () => {
   it("retries random collisions before assigning an unused discriminator", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc({ nickname: "Original" }), userDoc({ _id: "collision" as Id<"users">, clerkId: "collision", nickname: "Chosen", discriminator: 1000 }));
     const random = vi.spyOn(Math, "random").mockReturnValueOnce(0).mockReturnValue(0.5);
     try {
@@ -467,7 +417,7 @@ describe("nickname discriminator allocation", () => {
     } finally { random.mockRestore(); }
   });
   it("finds the first available discriminator after random attempts are exhausted", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc({ nickname: "Original" }), userDoc({ _id: "collision" as Id<"users">, clerkId: "collision", nickname: "Chosen", discriminator: 1000 }));
     const random = vi.spyOn(Math, "random").mockReturnValue(0);
     try {
@@ -476,7 +426,7 @@ describe("nickname discriminator allocation", () => {
     } finally { random.mockRestore(); }
   });
   it("reports exhaustion without changing the current nickname", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc({ nickname: "Original", discriminator: 1234 }), ...Array.from({ length: 9000 }, (_, i) => userDoc({ _id: `taken_${i}` as Id<"users">, clerkId: `taken_${i}`, nickname: "Chosen", discriminator: 1000 + i })));
     const random = vi.spyOn(Math, "random").mockReturnValue(0);
     try {

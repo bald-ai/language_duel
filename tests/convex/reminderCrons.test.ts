@@ -7,7 +7,7 @@ import {
 import { getDraftGoalsExpiringSoon } from "@/convex/weeklyGoals";
 import { WEEKLY_GOAL_DRAFT_TTL_MS } from "@/convex/constants";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/notificationPreferences";
-import { createIndexedQuery } from "./testUtils/inMemoryDb";
+import { InMemoryDb } from "./testUtils/inMemoryDb";
 
 type WeeklyGoalDoc = Pick<
   Doc<"weeklyGoals">,
@@ -25,11 +25,9 @@ type WeeklyGoalDoc = Pick<
   | "endDate"
 >;
 
-class InMemoryDb {
-  constructor(public weeklyGoals: WeeklyGoalDoc[]) {}
-
-  query(_table: "weeklyGoals") {
-    return createIndexedQuery(this.weeklyGoals);
+class TestDb extends InMemoryDb {
+  constructor(public weeklyGoals: WeeklyGoalDoc[]) {
+    super();
   }
 }
 
@@ -114,7 +112,7 @@ describe("reminder crons", () => {
       status: "draft",
       createdAt: now - WEEKLY_GOAL_DRAFT_TTL_MS + 21 * 60 * 60 * 1000,
     });
-    const db = new InMemoryDb([insideOlderEdge, insideNewerEdge, outside]);
+    const db = new TestDb([insideOlderEdge, insideNewerEdge, outside]);
 
     const result = await getDraftGoalsExpiringSoonHandler({ db } as never, {});
 

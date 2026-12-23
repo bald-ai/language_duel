@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import {
   acceptChallenge,
+  acceptChallengeFromNotification,
+  declineChallengeFromNotification,
   getChallenge,
   getPendingChallenges,
   cancelChallenge,
@@ -10,14 +12,9 @@ import {
   createSelfDuel,
   declineChallenge,
 } from "@/convex/challenges";
+import { stopDuel } from "@/convex/duels";
 import { CHALLENGE_INVITE_TTL_MS } from "@/convex/constants";
-import {
-  createAuthCtx,
-  createIndexedQuery,
-  findRowById,
-  insertRow,
-  patchRow,
-} from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<Doc<"users">, "_id" | "_creationTime" | "clerkId" | "email" | "name">;
 type FriendDoc = Pick<Doc<"friends">, "_id" | "_creationTime" | "userId" | "friendId">;
@@ -77,18 +74,8 @@ type NotificationDoc = Partial<Doc<"notifications">> &
 type SoloPracticeSessionDoc = Pick<Doc<"soloPracticeSessions">, "_id" | "_creationTime" | "userId" | "themeIds">;
 type WeeklyGoalDoc = Pick<Doc<"weeklyGoals">, "_id" | "_creationTime" | "creatorId" | "partnerId" | "themes" | "status">;
 
-type Row = UserDoc | FriendDoc | ThemeDoc | ChallengeDoc | DuelDoc | NotificationDoc | SoloPracticeSessionDoc | WeeklyGoalDoc;
-type TableName =
-  | "users"
-  | "friends"
-  | "themes"
-  | "challenges"
-  | "duels"
-  | "notifications"
-  | "soloPracticeSessions"
-  | "weeklyGoals";
 
-class InMemoryDb {
+class TestDb extends InMemoryDb {
   public users: UserDoc[] = [];
   public friends: FriendDoc[] = [];
   public themes: ThemeDoc[] = [];
@@ -97,88 +84,9 @@ class InMemoryDb {
   public notifications: NotificationDoc[] = [];
   public soloPracticeSessions: SoloPracticeSessionDoc[] = [];
   public weeklyGoals: WeeklyGoalDoc[] = [];
-
-  private counters = {
-    challenges: 10,
-    duels: 20,
-    notifications: 30,
-  };
-
-  query(table: TableName) {
-    return createIndexedQuery([...this.getTable(table)] as Row[]);
-  }
-
-  async get(id: string): Promise<Row | null> {
-    return findRowById<Row>(
-      [
-        this.users,
-        this.friends,
-        this.themes,
-        this.challenges,
-        this.duels,
-        this.notifications,
-        this.soloPracticeSessions,
-        this.weeklyGoals,
-      ],
-      id
-    );
-  }
-
-  async patch(id: string, value: Record<string, unknown>) {
-    patchRow<Row>(this.getTable(this.findTableForId(id)) as Row[], id, value);
-  }
-
-  async insert(table: "challenges" | "duels" | "notifications", value: Record<string, unknown>) {
-    if (table === "challenges") {
-      const inserted = insertRow<ChallengeDoc>(this.challenges, "challenge", this.counters.challenges, value);
-      this.counters.challenges = inserted.nextCounter;
-      return inserted.id as Id<"challenges">;
-    }
-    if (table === "duels") {
-      const inserted = insertRow<DuelDoc>(this.duels, "duel", this.counters.duels, value);
-      this.counters.duels = inserted.nextCounter;
-      return inserted.id as Id<"duels">;
-    }
-    const inserted = insertRow<NotificationDoc>(this.notifications, "notification", this.counters.notifications, value);
-    this.counters.notifications = inserted.nextCounter;
-    return inserted.id as Id<"notifications">;
-  }
-
-  private getTable(table: TableName) {
-    switch (table) {
-      case "users":
-        return this.users;
-      case "friends":
-        return this.friends;
-      case "themes":
-        return this.themes;
-      case "challenges":
-        return this.challenges;
-      case "duels":
-        return this.duels;
-      case "notifications":
-        return this.notifications;
-      case "soloPracticeSessions":
-        return this.soloPracticeSessions;
-      case "weeklyGoals":
-        return this.weeklyGoals;
-    }
-  }
-
-  private findTableForId(id: string): TableName {
-    if (id.startsWith("user_")) return "users";
-    if (id.startsWith("friend_")) return "friends";
-    if (id.startsWith("theme_")) return "themes";
-    if (id.startsWith("challenge_")) return "challenges";
-    if (id.startsWith("duel_")) return "duels";
-    if (id.startsWith("notification_")) return "notifications";
-    if (id.startsWith("solo_")) return "soloPracticeSessions";
-    if (id.startsWith("goal_")) return "weeklyGoals";
-    throw new Error(`Unsupported id: ${id}`);
-  }
 }
 
-function createCtx(db: InMemoryDb, identitySubject: string | null) {
+function createCtx(db: TestDb, identitySubject: string | null) {
   return createAuthCtx(db, identitySubject, {
     scheduler: { runAfter: async () => undefined },
   });
@@ -251,7 +159,7 @@ function notificationDoc(overrides: Partial<Extract<Doc<"notifications">, { type
   };
 }
 
-function seedUsersAndTheme(db: InMemoryDb) {
+function seedUsersAndTheme(db: TestDb) {
   db.users.push(
     userDoc({ _id: "user_1" as Id<"users">, clerkId: "clerk_1" }),
     userDoc({ _id: "user_2" as Id<"users">, clerkId: "clerk_2" })
@@ -289,6 +197,9 @@ const createSelfDuelHandler = (createSelfDuel as unknown as {
   ) => Promise<{ duelId: Id<"duels"> }>;
 })._handler;
 
+const call = (fn: unknown, ctx: unknown, args: Record<string, unknown> = {}): Promise<unknown> =>
+  (fn as { _handler: (ctx: unknown, args: Record<string, unknown>) => Promise<unknown> })._handler(ctx, args);
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -296,7 +207,7 @@ afterEach(() => {
 describe("challenge backend", () => {
   it("creates a challenge for friends and sends a pending invite notification", async () => {
     vi.spyOn(Date, "now").mockReturnValue(10_000);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedUsersAndTheme(db);
     db.friends.push(friendDoc());
 
@@ -330,7 +241,7 @@ describe("challenge backend", () => {
     // Relay now supports sentence decks, so a relay challenge over a sentence
     // theme is accepted like any other.
     vi.spyOn(Date, "now").mockReturnValue(10_000);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedUsersAndTheme(db);
     db.friends.push(friendDoc());
     db.themes[0] = themeDoc({
@@ -361,7 +272,7 @@ describe("challenge backend", () => {
 
   it("creates a Tag Team challenge with sentence themes", async () => {
     vi.spyOn(Date, "now").mockReturnValue(10_000);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedUsersAndTheme(db);
     db.friends.push(friendDoc());
     db.themes[0] = themeDoc({
@@ -392,7 +303,7 @@ describe("challenge backend", () => {
   });
 
   it("rejects Tag Team challenge creation with word themes", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedUsersAndTheme(db);
     db.friends.push(friendDoc());
 
@@ -406,7 +317,7 @@ describe("challenge backend", () => {
   });
 
   it("rejects challenge creation when opponent is missing, not a friend, or self", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedUsersAndTheme(db);
 
     await expect(
@@ -436,7 +347,7 @@ describe("challenge backend", () => {
 
   it("accepts a pending challenge for the recipient and creates a duel", async () => {
     vi.spyOn(Date, "now").mockReturnValue(20_000);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedUsersAndTheme(db);
     db.challenges.push(challengeDoc({ duelMode: "pve" }));
     db.notifications.push(notificationDoc({ payload: { themeName: "Basics", duelDifficultyPreset: "easy", challengeId: "challenge_1" as Id<"challenges">, duelMode: "pve" } }));
@@ -445,29 +356,82 @@ describe("challenge backend", () => {
       challengeId: "challenge_1" as Id<"challenges">,
     });
 
-    expect(result).toEqual({ duelId: "duel_20" });
+    expect(result).toEqual({ duelId: "duel_10" });
     expect(db.challenges[0]).toMatchObject({
       status: "accepted",
       acceptedAt: 20_000,
       resolvedAt: 20_000,
-      duelId: "duel_20",
+      duelId: "duel_10",
     });
     expect(db.duels[0]).toMatchObject({
       challengerId: "user_1",
       opponentId: "user_2",
+      challengeId: "challenge_1",
       status: "active",
       sourceType: "normal",
       duelMode: "pve",
+      currentItemIndex: 0,
+      challengerScore: 0,
+      opponentScore: 0,
+      questionStartTime: 20_000,
       hintPoolUsed: [],
       sentenceHintPoolUsed: [],
       currentQuestionHintFired: false,
     });
+    expect(db.duels[0].sessionItems).toHaveLength(2);
+    expect(db.duels[0].duelQuestions).toHaveLength(2);
     expect(db.notifications[0].status).toBe("dismissed");
+  });
+
+  it("accepts from the notification and dismisses it", async () => {
+    const db = new TestDb();
+    seedUsersAndTheme(db);
+    db.challenges.push(challengeDoc({ createdAt: Date.now() }));
+    db.notifications.push(notificationDoc());
+
+    await expect(call(acceptChallengeFromNotification, createCtx(db, "clerk_2"), { notificationId: "notification_1" }))
+      .resolves.toEqual({ success: true, duelId: "duel_10" });
+    expect(db.challenges[0]).toMatchObject({ status: "accepted", duelId: "duel_10" });
+    expect(db.notifications[0].status).toBe("dismissed");
+  });
+
+  it("refuses answering an invite twice, directly or from its notification", async () => {
+    const db = new TestDb();
+    seedUsersAndTheme(db);
+    db.challenges.push(challengeDoc({ status: "accepted" }));
+    db.notifications.push(notificationDoc());
+    const recipient = createCtx(db, "clerk_2");
+
+    await expect(call(acceptChallenge, recipient, { challengeId: "challenge_1" })).rejects.toThrow("Challenge is no longer pending");
+    await expect(call(declineChallengeFromNotification, recipient, { notificationId: "notification_1" })).rejects.toThrow("Challenge is no longer pending");
+    expect(db.duels).toHaveLength(0);
+  });
+
+  it.each(["clerk_1", "clerk_3"])("lets only the notified user answer from the notification, not %s", async (identity) => {
+    const db = new TestDb();
+    seedUsersAndTheme(db);
+    db.users.push(userDoc({ _id: "user_3" as Id<"users">, clerkId: "clerk_3" }));
+    db.challenges.push(challengeDoc());
+    db.notifications.push(notificationDoc());
+
+    await expect(call(declineChallengeFromNotification, createCtx(db, identity), { notificationId: "notification_1" })).rejects.toThrow("Not authorized");
+    expect(db.challenges[0].status).toBe("pending");
+  });
+
+  it.each([["active", "stopped"], ["completed", "completed"]] as const)("stopping a duel that is %s leaves it %s", async (status, expected) => {
+    const db = new TestDb();
+    seedUsersAndTheme(db);
+    db.challenges.push(challengeDoc({ createdAt: Date.now() }));
+    await call(acceptChallenge, createCtx(db, "clerk_2"), { challengeId: "challenge_1" });
+    db.duels[0].status = status;
+
+    await call(stopDuel, createCtx(db, "clerk_1"), { duelId: "duel_10" });
+    expect(db.duels[0].status).toBe(expected);
   });
 
   it("accepts a relay challenge whose themes build sentence rounds into a relay duel", async () => {
     vi.spyOn(Date, "now").mockReturnValue(20_000);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedUsersAndTheme(db);
     db.themes[0] = themeDoc({
       contentType: "sentence",
@@ -487,15 +451,15 @@ describe("challenge backend", () => {
       challengeId: "challenge_1" as Id<"challenges">,
     });
 
-    expect(result).toEqual({ duelId: "duel_20" });
-    expect(db.challenges[0]).toMatchObject({ status: "accepted", duelId: "duel_20" });
+    expect(result).toEqual({ duelId: "duel_10" });
+    expect(db.challenges[0]).toMatchObject({ status: "accepted", duelId: "duel_10" });
     expect(db.duels[0]).toMatchObject({ duelMode: "relay", status: "active" });
     expect(db.notifications[0].status).toBe("dismissed");
   });
 
   it("accepts a Tag Team challenge and creates a sentence-only duel with turn state", async () => {
     vi.spyOn(Date, "now").mockReturnValue(20_000);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedUsersAndTheme(db);
     db.themes[0] = themeDoc({
       contentType: "sentence",
@@ -515,7 +479,7 @@ describe("challenge backend", () => {
       challengeId: "challenge_1" as Id<"challenges">,
     });
 
-    expect(result).toEqual({ duelId: "duel_20" });
+    expect(result).toEqual({ duelId: "duel_10" });
     expect(db.duels[0]).toMatchObject({
       duelMode: "tbt",
       status: "active",
@@ -527,7 +491,7 @@ describe("challenge backend", () => {
 
   it("rejects expired and wrong-recipient accept attempts", async () => {
     vi.spyOn(Date, "now").mockReturnValue(1_000 + CHALLENGE_INVITE_TTL_MS + 1);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedUsersAndTheme(db);
     db.users.push(userDoc({ _id: "user_3" as Id<"users">, clerkId: "clerk_3" }));
     db.challenges.push(challengeDoc());
@@ -557,7 +521,7 @@ describe("challenge backend", () => {
 
   it("declines a pending challenge for the recipient and rejects wrong-recipient decline", async () => {
     vi.spyOn(Date, "now").mockReturnValue(30_000);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedUsersAndTheme(db);
     db.users.push(userDoc({ _id: "user_3" as Id<"users">, clerkId: "clerk_3" }));
     db.challenges.push(challengeDoc());
@@ -585,7 +549,7 @@ describe("challenge backend", () => {
 
   it("auto-expires old pending challenges from challenge records", async () => {
     vi.spyOn(Date, "now").mockReturnValue(1_000 + CHALLENGE_INVITE_TTL_MS + 1);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedUsersAndTheme(db);
     db.challenges.push(
       challengeDoc({ _id: "challenge_1" as Id<"challenges">, createdAt: 1_000 }),
@@ -604,7 +568,7 @@ describe("challenge backend", () => {
 describe("createSelfDuel", () => {
   it("creates a self-duel as a normal pve duel without challenges or notifications", async () => {
     vi.spyOn(Date, "now").mockReturnValue(40_000);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedUsersAndTheme(db);
 
     const result = await createSelfDuelHandler(createCtx(db, "clerk_1"), {
@@ -612,7 +576,7 @@ describe("createSelfDuel", () => {
       duelDifficultyPreset: "medium",
     });
 
-    expect(result.duelId).toBe("duel_20");
+    expect(result.duelId).toBe("duel_10");
     expect(db.challenges).toHaveLength(0);
     expect(db.notifications).toHaveLength(0);
     expect(db.duels[0]).toMatchObject({
@@ -629,7 +593,7 @@ describe("createSelfDuel", () => {
   });
 
   it("rejects empty themeIds with INVALID_INPUT", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedUsersAndTheme(db);
 
     await expect(
@@ -638,7 +602,7 @@ describe("createSelfDuel", () => {
   });
 
   it("rejects inaccessible themes with NOT_FOUND", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedUsersAndTheme(db);
 
     await expect(
@@ -651,24 +615,22 @@ describe("createSelfDuel", () => {
 
 
 describe("challenge read and cancel boundaries", () => {
-  const call = (fn: unknown, ctx: unknown, args: Record<string, unknown> = {}): Promise<unknown> =>
-    (fn as { _handler: (ctx: unknown, args: Record<string, unknown>) => Promise<unknown> })._handler(ctx, args);
   it.each([null, "missing", "outsider"])("does not disclose a challenge to %s", async identity => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedUsersAndTheme(db);
     db.users.push(userDoc({ _id: "user_outsider" as Id<"users">, clerkId: "outsider" }));
     db.challenges.push(challengeDoc());
     await expect(call(getChallenge, createCtx(db, identity), { challengeId: "challenge_1" })).resolves.toBeNull();
   });
   it.each(["clerk_1", "clerk_2"])("returns the challenge to participant %s", async identity => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedUsersAndTheme(db);
     db.challenges.push(challengeDoc());
     await expect(call(getChallenge, createCtx(db, identity), { challengeId: "challenge_1" })).resolves.toEqual({ challenge: db.challenges[0] });
     await expect(call(getChallenge, createCtx(db, identity), { challengeId: "missing" })).resolves.toBeNull();
   });
   it("lists only pending invites addressed to the viewer and projects deleted senders as null", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedUsersAndTheme(db);
     db.challenges.push(challengeDoc(), challengeDoc({ _id: "challenge_deleted" as Id<"challenges">, challengerId: "user_deleted" as Id<"users"> }), challengeDoc({ _id: "challenge_accepted" as Id<"challenges">, status: "accepted" }), challengeDoc({ _id: "challenge_outgoing" as Id<"challenges">, challengerId: "user_2" as Id<"users">, opponentId: "user_1" as Id<"users"> }));
     const list = await call(getPendingChallenges, createCtx(db, "clerk_2")) as Array<{ challenge: ChallengeDoc; challenger: unknown }>;
@@ -680,7 +642,7 @@ describe("challenge read and cancel boundaries", () => {
   });
   it("cancels a pending invite and dismisses only its recipient's linked notifications", async () => {
     vi.spyOn(Date, "now").mockReturnValue(5000);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedUsersAndTheme(db);
     db.challenges.push(challengeDoc());
     db.notifications.push(notificationDoc(), notificationDoc({ _id: "notification_read" as Id<"notifications">, status: "read" }), notificationDoc({ _id: "notification_other" as Id<"notifications">, payload: { themeName: "Basics", duelDifficultyPreset: "easy", challengeId: "challenge_other" as Id<"challenges">, duelMode: "pvp" } }));
@@ -689,7 +651,7 @@ describe("challenge read and cancel boundaries", () => {
     expect(db.notifications.map(row => row.status)).toEqual(["dismissed", "dismissed", "pending"]);
   });
   it.each(["recipient", "accepted"])("rejects cancellation by %s without changing the invite", async state => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedUsersAndTheme(db);
     db.challenges.push(challengeDoc({ status: state === "accepted" ? "accepted" : "pending" }));
     db.notifications.push(notificationDoc());

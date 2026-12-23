@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { lockGoal, setGoalEndDate } from "@/convex/weeklyGoals";
-import {
-  createAuthCtx,
-  createIndexedQuery,
-  insertRow,
-  patchRow,
-} from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<
   Doc<"users">,
@@ -68,76 +63,15 @@ type WeeklyGoalThemeSnapshotDoc = Pick<
   | "createdAt"
 >;
 
-class InMemoryDb {
-  private notificationCounter = 10;
-  private snapshotCounter = 10;
-
+class TestDb extends InMemoryDb {
   constructor(
     public users: UserDoc[],
     public weeklyGoals: WeeklyGoalDoc[],
     public themes: ThemeDoc[] = [],
     public notifications: NotificationDoc[] = [],
     public weeklyGoalThemeSnapshots: WeeklyGoalThemeSnapshotDoc[] = []
-  ) {}
-
-  query(table: "users" | "weeklyGoals" | "themes" | "notifications" | "weeklyGoalThemeSnapshots") {
-    switch (table) {
-      case "users":
-        return createIndexedQuery(this.users);
-      case "weeklyGoals":
-        return createIndexedQuery(this.weeklyGoals);
-      case "themes":
-        return createIndexedQuery(this.themes);
-      case "notifications":
-        return createIndexedQuery(this.notifications);
-      case "weeklyGoalThemeSnapshots":
-        return createIndexedQuery(this.weeklyGoalThemeSnapshots);
-    }
-  }
-
-  async get(id: string) {
-    return (
-      this.users.find((row) => row._id === id) ??
-      this.weeklyGoals.find((row) => row._id === id) ??
-      this.themes.find((row) => row._id === id) ??
-      this.notifications.find((row) => row._id === id) ??
-      this.weeklyGoalThemeSnapshots.find((row) => row._id === id) ??
-      null
-    );
-  }
-
-  async patch(id: string, value: Record<string, unknown>) {
-    if (this.notifications.some((row) => row._id === id)) {
-      patchRow(this.notifications, id, value);
-      return;
-    }
-
-    patchRow(this.weeklyGoals, id, value);
-  }
-
-  async insert(
-    table: "notifications" | "weeklyGoalThemeSnapshots",
-    value: Record<string, unknown>
   ) {
-    if (table === "notifications") {
-      const { id, nextCounter } = insertRow(
-        this.notifications,
-        "notification",
-        this.notificationCounter,
-        value
-      );
-      this.notificationCounter = nextCounter;
-      return id as Id<"notifications">;
-    }
-
-    const { id, nextCounter } = insertRow(
-      this.weeklyGoalThemeSnapshots,
-      "snapshot",
-      this.snapshotCounter,
-      value
-    );
-    this.snapshotCounter = nextCounter;
-    return id as Id<"weeklyGoalThemeSnapshots">;
+    super();
   }
 }
 
@@ -225,7 +159,7 @@ describe("weeklyGoals lockGoal", () => {
   it("rejects setting an end date less than 24 hours ahead", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(1_000_000);
-    const db = new InMemoryDb(
+    const db = new TestDb(
       [
         buildUser({ _id: "user_creator" as Id<"users">, clerkId: "creator", nickname: "Creator" }),
         buildUser({ _id: "user_partner" as Id<"users">, clerkId: "partner", nickname: "Partner" }),
@@ -244,7 +178,7 @@ describe("weeklyGoals lockGoal", () => {
   it("rejects locking a goal with an end date less than 24 hours ahead", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(1_000_000);
-    const db = new InMemoryDb(
+    const db = new TestDb(
       [
         buildUser({ _id: "user_creator" as Id<"users">, clerkId: "creator", nickname: "Creator" }),
         buildUser({ _id: "user_partner" as Id<"users">, clerkId: "partner", nickname: "Partner" }),
@@ -269,7 +203,7 @@ describe("weeklyGoals lockGoal", () => {
 
   it("schedules the retained weekly_goal_locked email when the creator locks", async () => {
     const scheduledCalls: Array<{ trigger: string; toUserId: Id<"users"> }> = [];
-    const db = new InMemoryDb(
+    const db = new TestDb(
       [
         buildUser({ _id: "user_creator" as Id<"users">, clerkId: "creator", nickname: "Creator" }),
         buildUser({ _id: "user_partner" as Id<"users">, clerkId: "partner", nickname: "Partner" }),
@@ -301,7 +235,7 @@ describe("weeklyGoals lockGoal", () => {
 
   it("creates snapshots and activates the goal when the partner locks", async () => {
     const scheduledCalls: Array<{ trigger: string; toUserId: Id<"users"> }> = [];
-    const db = new InMemoryDb(
+    const db = new TestDb(
       [
         buildUser({ _id: "user_creator" as Id<"users">, clerkId: "creator", nickname: "Creator" }),
         buildUser({ _id: "user_partner" as Id<"users">, clerkId: "partner", nickname: "Partner" }),
@@ -340,7 +274,7 @@ describe("weeklyGoals lockGoal", () => {
   });
 
   it("fails cleanly when the partner locks and a selected theme is missing", async () => {
-    const db = new InMemoryDb(
+    const db = new TestDb(
       [
         buildUser({ _id: "user_creator" as Id<"users">, clerkId: "creator", nickname: "Creator" }),
         buildUser({ _id: "user_partner" as Id<"users">, clerkId: "partner", nickname: "Partner" }),
@@ -375,7 +309,7 @@ describe("weeklyGoals lockGoal", () => {
 
   it("activates a solo goal when the creator locks it", async () => {
     const scheduledCalls: Array<{ trigger: string; toUserId: Id<"users"> }> = [];
-    const db = new InMemoryDb(
+    const db = new TestDb(
       [
         buildUser({ _id: "user_creator" as Id<"users">, clerkId: "creator", nickname: "Creator" }),
       ],

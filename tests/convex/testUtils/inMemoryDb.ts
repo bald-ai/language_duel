@@ -108,52 +108,69 @@ export function createIndexedQuery<T extends TestRow>(rows: T[]) {
   };
 }
 
-export type { FilterBuilder };
+/** Ids of inserted rows look like the ones the tests seed by hand. */
+const INSERTED_ID_PREFIXES: Record<string, string> = {
+  challenges: "challenge",
+  creditTransactions: "creditTransaction",
+  duels: "duel",
+  emailNotificationLog: "email_log",
+  friends: "friendship",
+  notifications: "notification",
+  soloPracticeSessions: "solo_practice",
+  themes: "theme",
+  users: "user",
+  weeklyGoalThemeSnapshots: "snapshot",
+};
 
-export function findRowById<T extends TestRow>(tables: Array<ReadonlyArray<T>>, id: string): T | null {
-  for (const table of tables) {
-    const match = table.find((row) => row._id === id);
-    if (match) {
-      return match;
-    }
+const FIRST_INSERTED_ID = 10;
+
+/**
+ * Minimal stand-in for the Convex database. A test extends it and declares one
+ * public array per table; tables it does not declare are simply empty.
+ */
+export class InMemoryDb {
+  private insertedCount = 0;
+
+  private allTables(): TestRow[][] {
+    return Object.values(this).filter((value): value is TestRow[] => Array.isArray(value));
   }
 
-  return null;
-}
+  private rows(table: string): TestRow[] {
+    const tables = this as unknown as Record<string, TestRow[] | undefined>;
+    return (tables[table] ??= []);
+  }
 
-export function patchRow<T extends TestRow>(rows: T[], id: string, value: Record<string, unknown>): void {
-  const index = rows.findIndex((row) => row._id === id);
-  if (index < 0) {
+  query(table: string) {
+    return createIndexedQuery(this.rows(table));
+  }
+
+  async get(id: string): Promise<TestRow | null> {
+    return this.allTables().flat().find((row) => row._id === id) ?? null;
+  }
+
+  async patch(id: string, value: Record<string, unknown>): Promise<void> {
+    for (const rows of this.allTables()) {
+      const index = rows.findIndex((row) => row._id === id);
+      if (index < 0) continue;
+      rows[index] = { ...rows[index], ...value };
+      return;
+    }
     throw new Error(`Row not found: ${id}`);
   }
 
-  rows[index] = {
-    ...rows[index],
-    ...value,
-  } as T;
-}
-
-export function deleteRow<T extends TestRow>(rows: T[], id: string): void {
-  const index = rows.findIndex((row) => row._id === id);
-  if (index >= 0) {
-    rows.splice(index, 1);
+  async insert(table: string, value: Record<string, unknown>): Promise<string> {
+    const id = `${INSERTED_ID_PREFIXES[table] ?? table}_${FIRST_INSERTED_ID + this.insertedCount}`;
+    this.insertedCount += 1;
+    this.rows(table).push({ _id: id, _creationTime: Date.now(), ...value });
+    return id;
   }
-}
 
-export function insertRow<T extends TestRow>(
-  rows: T[],
-  prefix: string,
-  counter: number,
-  value: Record<string, unknown>
-): { id: string; nextCounter: number } {
-  const id = `${prefix}_${counter}`;
-  rows.push({
-    _id: id,
-    _creationTime: Date.now(),
-    ...value,
-  } as unknown as T);
-
-  return { id, nextCounter: counter + 1 };
+  async delete(id: string): Promise<void> {
+    for (const rows of this.allTables()) {
+      const index = rows.findIndex((row) => row._id === id);
+      if (index >= 0) rows.splice(index, 1);
+    }
+  }
 }
 
 export function createAuthCtx<TDb, TExtras extends object = Record<string, never>>(

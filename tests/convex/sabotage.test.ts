@@ -3,12 +3,7 @@ import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { buildNextRoundPatch } from "@/convex/rules/duelGameplayRules";
 import { sendSabotage } from "@/convex/sabotage";
 import { MAX_SABOTAGES } from "@/lib/sabotage/constants";
-import {
-  createAuthCtx,
-  createIndexedQuery,
-  findRowById,
-  patchRow,
-} from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<
   Doc<"users">,
@@ -35,27 +30,13 @@ type DuelDoc = Partial<Doc<"duels">> &
     | "createdAt"
   >;
 
-type Row = UserDoc | DuelDoc;
-type TableRows = Row[];
 
-class InMemoryDb {
+class TestDb extends InMemoryDb {
   public users: UserDoc[] = [];
   public duels: DuelDoc[] = [];
-
-  query(table: "users" | "duels") {
-    return createIndexedQuery((table === "users" ? this.users : this.duels) as TableRows);
-  }
-
-  async get(id: string): Promise<Row | null> {
-    return findRowById<Row>([this.users, this.duels], id);
-  }
-
-  async patch(id: string, value: Record<string, unknown>): Promise<void> {
-    patchRow<Row>((id.startsWith("user_") ? this.users : this.duels) as TableRows, id, value);
-  }
 }
 
-function createCtx(db: InMemoryDb, identitySubject: string) {
+function createCtx(db: TestDb, identitySubject: string) {
   return createAuthCtx(db, identitySubject);
 }
 
@@ -97,7 +78,7 @@ function duelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
 }
 
 function seedDb(duelOverrides: Partial<DuelDoc> = {}) {
-  const db = new InMemoryDb();
+  const db = new TestDb();
   db.users.push(
     userDoc(),
     userDoc({

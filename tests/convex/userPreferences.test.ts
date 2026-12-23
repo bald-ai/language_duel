@@ -9,7 +9,7 @@ import {
   updateShowExperimentalFeatures,
   updateTtsProvider,
 } from "@/convex/userPreferences";
-import { createAuthCtx, createIndexedQuery, patchRow } from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function callConvex(fn: any, ctx: unknown, args: Record<string, unknown> = {}) {
@@ -28,19 +28,8 @@ type UserDoc = Pick<
   | "showExperimentalFeatures"
 >;
 
-class InMemoryDb {
+class TestDb extends InMemoryDb {
   public users: UserDoc[] = [];
-
-  query(table: "users") {
-    if (table !== "users") {
-      throw new Error(`Unsupported table: ${table}`);
-    }
-    return createIndexedQuery(this.users);
-  }
-
-  async patch(id: Id<"users">, value: Partial<UserDoc>): Promise<void> {
-    patchRow(this.users, id, value);
-  }
 }
 
 function userDoc(overrides: Partial<UserDoc> = {}): UserDoc {
@@ -57,18 +46,18 @@ function userDoc(overrides: Partial<UserDoc> = {}): UserDoc {
   };
 }
 
-function createCtx(db: InMemoryDb, clerkId = "clerk_1") {
+function createCtx(db: TestDb, clerkId = "clerk_1") {
   return createAuthCtx(db, clerkId);
 }
 
 describe("userPreferences", () => {
   it.each([null, "missing"])("returns no preferences for absent identity/user %s", async identity => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     await expect(callConvex(getUserPreferences, createAuthCtx(db, identity))).resolves.toBeNull();
   });
 
   it("uses unset visual preferences and the default TTS provider", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc({ selectedColorSet: undefined, selectedBackground: undefined, ttsProvider: undefined }));
     await expect(callConvex(getUserPreferences, createCtx(db))).resolves.toEqual({
       selectedColorSet: null, selectedBackground: null, ttsProvider: "resemble", showExperimentalFeatures: false,
@@ -76,7 +65,7 @@ describe("userPreferences", () => {
   });
 
   it("returns visual preferences and TTS provider together", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(
       userDoc({
         selectedColorSet: "friendly-rivalry",
@@ -97,7 +86,7 @@ describe("userPreferences", () => {
   });
 
   it("defaults experimental features to hidden when the preference is absent", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc({ showExperimentalFeatures: undefined }));
 
     const result = await callConvex(getUserPreferences, createCtx(db));
@@ -108,7 +97,7 @@ describe("userPreferences", () => {
   });
 
   it("updates color set, background, TTS, and experimental feature preferences", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc());
 
     await callConvex(updateColorSet, createCtx(db), { colorSet: "candy-coop" });

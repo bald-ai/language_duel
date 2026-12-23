@@ -1,13 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { declineWeeklyGoalInvitation } from "@/convex/weeklyGoals";
-import {
-  createAuthCtx,
-  createIndexedQuery,
-  deleteRow,
-  insertRow,
-  patchRow,
-} from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<
   Doc<"users">,
@@ -55,9 +49,7 @@ type WeeklyGoalThemeSnapshotDoc = Pick<
   "_id" | "_creationTime" | "weeklyGoalId" | "originalThemeId" | "order"
 >;
 
-class InMemoryDb {
-  private notificationCounter = 100;
-
+class TestDb extends InMemoryDb {
   constructor(
     public users: UserDoc[],
     public weeklyGoals: WeeklyGoalDoc[],
@@ -66,76 +58,8 @@ class InMemoryDb {
     public weeklyGoalThemeSnapshots: WeeklyGoalThemeSnapshotDoc[] = [],
     public duels: DuelDoc[] = [],
     public soloPracticeSessions: SoloPracticeSessionDoc[] = []
-  ) {}
-
-  query(
-    table:
-      | "users"
-      | "weeklyGoals"
-      | "notifications"
-      | "challenges"
-      | "duels"
-      | "soloPracticeSessions"
-      | "weeklyGoalThemeSnapshots"
   ) {
-    switch (table) {
-      case "users":
-        return createIndexedQuery(this.users);
-      case "weeklyGoals":
-        return createIndexedQuery(this.weeklyGoals);
-      case "notifications":
-        return createIndexedQuery(this.notifications);
-      case "challenges":
-        return createIndexedQuery(this.challenges);
-      case "duels":
-        return createIndexedQuery(this.duels);
-      case "soloPracticeSessions":
-        return createIndexedQuery(this.soloPracticeSessions);
-      case "weeklyGoalThemeSnapshots":
-        return createIndexedQuery(this.weeklyGoalThemeSnapshots);
-    }
-  }
-
-  async get(id: string) {
-    return (
-      this.users.find((row) => row._id === id) ??
-      this.weeklyGoals.find((row) => row._id === id) ??
-      this.notifications.find((row) => row._id === id) ??
-      this.challenges.find((row) => row._id === id) ??
-      this.duels.find((row) => row._id === id) ??
-      this.soloPracticeSessions.find((row) => row._id === id) ??
-      this.weeklyGoalThemeSnapshots.find((row) => row._id === id) ??
-      null
-    );
-  }
-
-  async patch(id: string, value: Record<string, unknown>) {
-    if (this.notifications.some((row) => row._id === id)) {
-      patchRow(this.notifications, id, value);
-      return;
-    }
-
-    patchRow(this.weeklyGoals, id, value);
-  }
-
-  async delete(id: string) {
-    deleteRow(this.weeklyGoals, id);
-    deleteRow(this.notifications, id);
-    deleteRow(this.challenges, id);
-    deleteRow(this.duels, id);
-    deleteRow(this.soloPracticeSessions, id);
-    deleteRow(this.weeklyGoalThemeSnapshots, id);
-  }
-
-  async insert(_table: "notifications", value: Record<string, unknown>) {
-    const { id, nextCounter } = insertRow(
-      this.notifications,
-      "notification",
-      this.notificationCounter,
-      value
-    );
-    this.notificationCounter = nextCounter;
-    return id as Id<"notifications">;
+    super();
   }
 }
 
@@ -206,7 +130,7 @@ const declineWeeklyGoalInvitationHandler = (declineWeeklyGoalInvitation as unkno
 
 describe("weeklyGoals declineWeeklyGoalInvitation", () => {
   it("lets the invitee decline a draft goal, keeps the in-app notification, and deletes the goal", async () => {
-    const db = new InMemoryDb(
+    const db = new TestDb(
       [
         buildUser({ _id: "user_creator" as Id<"users">, clerkId: "creator", nickname: "Creator" }),
         buildUser({ _id: "user_partner" as Id<"users">, clerkId: "partner", nickname: "Partner" }),
@@ -234,7 +158,7 @@ describe("weeklyGoals declineWeeklyGoalInvitation", () => {
   });
 
   it("rejects decline when the caller is not the invitee", async () => {
-    const db = new InMemoryDb(
+    const db = new TestDb(
       [
         buildUser({ nickname: "Learner", _id: "user_creator" as Id<"users">, clerkId: "creator" }),
         buildUser({ nickname: "Learner", _id: "user_partner" as Id<"users">, clerkId: "partner" }),
@@ -254,7 +178,7 @@ describe("weeklyGoals declineWeeklyGoalInvitation", () => {
   });
 
   it("rejects decline when the goal is no longer editable", async () => {
-    const db = new InMemoryDb(
+    const db = new TestDb(
       [
         buildUser({ nickname: "Learner", _id: "user_creator" as Id<"users">, clerkId: "creator" }),
         buildUser({ nickname: "Learner", _id: "user_partner" as Id<"users">, clerkId: "partner" }),
@@ -274,7 +198,7 @@ describe("weeklyGoals declineWeeklyGoalInvitation", () => {
   });
 
   it("rejects decline for solo goals", async () => {
-    const db = new InMemoryDb(
+    const db = new TestDb(
       [buildUser({ nickname: "Learner", _id: "user_creator" as Id<"users">, clerkId: "creator" })],
       [
         buildGoal({
@@ -307,7 +231,7 @@ describe("weeklyGoals declineWeeklyGoalInvitation", () => {
   });
 
   it("dismisses the invite quietly when the goal was already deleted", async () => {
-    const db = new InMemoryDb(
+    const db = new TestDb(
       [
         buildUser({ nickname: "Learner", _id: "user_creator" as Id<"users">, clerkId: "creator" }),
         buildUser({ nickname: "Learner", _id: "user_partner" as Id<"users">, clerkId: "partner" }),

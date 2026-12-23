@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Id } from "@/convex/_generated/dataModel";
 import { acquireTtsGenerationLock, releaseTtsGenerationLock } from "@/convex/ttsGenerationLocks";
-import { patchRow } from "./testUtils/inMemoryDb";
+import { InMemoryDb } from "./testUtils/inMemoryDb";
 
 type UserDoc = {
   _id: Id<"users">;
@@ -12,16 +12,8 @@ type UserDoc = {
   ttsGenerationLockExpiresAt?: number;
 };
 
-class InMemoryDb {
+class TestDb extends InMemoryDb {
   public users: UserDoc[] = [];
-
-  async get(id: Id<"users">): Promise<UserDoc | null> {
-    return this.users.find((user) => user._id === id) ?? null;
-  }
-
-  async patch(id: Id<"users">, value: Partial<UserDoc>): Promise<void> {
-    patchRow(this.users, id, value as Record<string, unknown>);
-  }
 }
 
 
@@ -36,7 +28,7 @@ describe("TTS generation lock", () => {
   function setup(lock: { token: string; remainingMs: number } | null = null) {
     vi.useFakeTimers();
     vi.setSystemTime(2_000_000_000_000);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push({
       _id: userId,
       _creationTime: 1,

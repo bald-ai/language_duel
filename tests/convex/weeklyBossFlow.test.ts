@@ -5,13 +5,7 @@ import {
   getBossPracticeSession,
   startBossSoloPractice,
 } from "@/convex/weeklyGoals";
-import {
-  createAuthCtx,
-  createIndexedQuery,
-  findRowById,
-  insertRow,
-  patchRow,
-} from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<
   Doc<"users">,
@@ -108,18 +102,8 @@ type NotificationDoc = Partial<Doc<"notifications">> &
 
 type SnapshotDoc = Doc<"weeklyGoalThemeSnapshots">;
 
-type Row =
-  | UserDoc
-  | ThemeDoc
-  | GoalDoc
-  | ChallengeDoc
-  | DuelDoc
-  | SoloPracticeSessionDoc
-  | NotificationDoc
-  | SnapshotDoc;
-type TableRows = Array<Row>;
 
-class InMemoryDb {
+class TestDb extends InMemoryDb {
   public users: UserDoc[] = [];
   public themes: ThemeDoc[] = [];
   public weeklyGoals: GoalDoc[] = [];
@@ -128,136 +112,9 @@ class InMemoryDb {
   public soloPracticeSessions: SoloPracticeSessionDoc[] = [];
   public notifications: NotificationDoc[] = [];
   public weeklyGoalThemeSnapshots: SnapshotDoc[] = [];
-
-  private counters = {
-    challenges: 10,
-    soloPracticeSessions: 10,
-    notifications: 10,
-  };
-
-  query(
-    table:
-      | "users"
-      | "themes"
-      | "weeklyGoals"
-      | "challenges"
-      | "duels"
-      | "soloPracticeSessions"
-      | "notifications"
-      | "weeklyGoalThemeSnapshots"
-  ) {
-    return createIndexedQuery([...this.getTable(table)] as TableRows);
-  }
-
-  async get(id: string): Promise<Row | null> {
-    return findRowById<Row>(
-      [
-        this.users,
-        this.themes,
-        this.weeklyGoals,
-        this.challenges,
-        this.duels,
-        this.soloPracticeSessions,
-        this.notifications,
-        this.weeklyGoalThemeSnapshots,
-      ],
-      id
-    );
-  }
-
-  async patch(id: string, value: Record<string, unknown>): Promise<void> {
-    patchRow<Row>(this.getTable(this.findTableForId(id)) as TableRows, id, value);
-  }
-
-  async insert(
-    table: "challenges" | "soloPracticeSessions" | "notifications",
-    value: Record<string, unknown>
-  ) {
-    if (table === "challenges") {
-      const inserted = insertRow<ChallengeDoc>(
-        this.challenges,
-        "challenge",
-        this.counters.challenges,
-        value
-      );
-      this.counters.challenges = inserted.nextCounter;
-      return inserted.id as Id<"challenges">;
-    }
-    if (table === "soloPracticeSessions") {
-      const inserted = insertRow<SoloPracticeSessionDoc>(
-        this.soloPracticeSessions,
-        "solo_practice",
-        this.counters.soloPracticeSessions,
-        value
-      );
-      this.counters.soloPracticeSessions = inserted.nextCounter;
-      return inserted.id as Id<"soloPracticeSessions">;
-    }
-    const inserted = insertRow<NotificationDoc>(
-      this.notifications,
-      "notification",
-      this.counters.notifications,
-      value
-    );
-    this.counters.notifications = inserted.nextCounter;
-    return inserted.id as Id<"notifications">;
-  }
-
-  private getTable(
-    table:
-      | "users"
-      | "themes"
-      | "weeklyGoals"
-      | "challenges"
-      | "duels"
-      | "soloPracticeSessions"
-      | "notifications"
-      | "weeklyGoalThemeSnapshots"
-  ) {
-    switch (table) {
-      case "users":
-        return this.users;
-      case "themes":
-        return this.themes;
-      case "weeklyGoals":
-        return this.weeklyGoals;
-      case "challenges":
-        return this.challenges;
-      case "duels":
-        return this.duels;
-      case "soloPracticeSessions":
-        return this.soloPracticeSessions;
-      case "notifications":
-        return this.notifications;
-      case "weeklyGoalThemeSnapshots":
-        return this.weeklyGoalThemeSnapshots;
-    }
-  }
-
-  private findTableForId(
-    id: string
-  ):
-    | "users"
-    | "themes"
-    | "weeklyGoals"
-    | "challenges"
-    | "duels"
-    | "soloPracticeSessions"
-    | "notifications"
-    | "weeklyGoalThemeSnapshots" {
-    if (id.startsWith("user_")) return "users";
-    if (id.startsWith("theme_")) return "themes";
-    if (id.startsWith("goal_")) return "weeklyGoals";
-    if (id.startsWith("challenge_")) return "challenges";
-    if (id.startsWith("duel_")) return "duels";
-    if (id.startsWith("solo_practice_")) return "soloPracticeSessions";
-    if (id.startsWith("notification_")) return "notifications";
-    if (id.startsWith("snapshot_")) return "weeklyGoalThemeSnapshots";
-    throw new Error(`Unsupported id: ${id}`);
-  }
 }
 
-function createCtx(db: InMemoryDb, identitySubject: string | null, schedulerRunAfter = vi.fn()) {
+function createCtx(db: TestDb, identitySubject: string | null, schedulerRunAfter = vi.fn()) {
   return createAuthCtx(db, identitySubject, {
     scheduler: {
       runAfter: schedulerRunAfter,
@@ -335,7 +192,7 @@ function sentenceSnapshotDoc(id: string, themeId: string, name: string): Snapsho
   };
 }
 
-function addLockedGoalSnapshots(db: InMemoryDb) {
+function addLockedGoalSnapshots(db: TestDb) {
   db.weeklyGoalThemeSnapshots.push(
     snapshotDoc("snapshot_1", "theme_1", "Animals"),
     snapshotDoc("snapshot_2", "theme_2", "Food")
@@ -407,7 +264,7 @@ describe("weekly boss flow", () => {
   it("createBossChallenge creates a pending challenge invite, not a duel row", async () => {
     vi.spyOn(Date, "now").mockReturnValue(5_000);
     const schedulerRunAfter = vi.fn();
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(
       userDoc({ nickname: "Learner", _id: "user_1" as Id<"users">, clerkId: "clerk_1" }),
       userDoc({ nickname: "Learner", _id: "user_2" as Id<"users">, clerkId: "clerk_2" })
@@ -458,7 +315,7 @@ describe("weekly boss flow", () => {
 
   it("createBossChallenge rejects relay mode", async () => {
     vi.spyOn(Date, "now").mockReturnValue(5_000);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(
       userDoc({ nickname: "Learner", _id: "user_1" as Id<"users">, clerkId: "clerk_1" }),
       userDoc({ nickname: "Learner", _id: "user_2" as Id<"users">, clerkId: "clerk_2" })
@@ -485,7 +342,7 @@ describe("weekly boss flow", () => {
 
   it("createBossChallenge rejects Tag Team mode", async () => {
     vi.spyOn(Date, "now").mockReturnValue(5_000);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(
       userDoc({ nickname: "Learner", _id: "user_1" as Id<"users">, clerkId: "clerk_1" }),
       userDoc({ nickname: "Learner", _id: "user_2" as Id<"users">, clerkId: "clerk_2" })
@@ -512,7 +369,7 @@ describe("weekly boss flow", () => {
 
   it("createBossChallenge blocks duplicate pending or active boss attempts", async () => {
     vi.spyOn(Date, "now").mockReturnValue(5_000);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(
       userDoc({ nickname: "Learner", _id: "user_1" as Id<"users">, clerkId: "clerk_1" }),
       userDoc({ nickname: "Learner", _id: "user_2" as Id<"users">, clerkId: "clerk_2" })
@@ -550,7 +407,7 @@ describe("weekly boss flow", () => {
 
   it("createBossChallenge ignores accepted invite history when no duel is active", async () => {
     vi.spyOn(Date, "now").mockReturnValue(5_000);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(
       userDoc({ nickname: "Learner", _id: "user_1" as Id<"users">, clerkId: "clerk_1" }),
       userDoc({ nickname: "Learner", _id: "user_2" as Id<"users">, clerkId: "clerk_2" })
@@ -613,7 +470,7 @@ describe("weekly boss flow", () => {
 
   it("createBossChallenge fails when partner user no longer exists", async () => {
     vi.spyOn(Date, "now").mockReturnValue(5_000);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(
       userDoc({ nickname: "Learner", _id: "user_1" as Id<"users">, clerkId: "clerk_1" }),
     );
@@ -642,7 +499,7 @@ describe("weekly boss flow", () => {
     ["unfinished", "This boss is not ready yet"],
   ] as const)("rejects %s boss practice before creating a session", async (scenario, message) => {
     vi.spyOn(Date, "now").mockReturnValue(6_000);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc({ nickname: "Learner", _id: (scenario === "outsider" ? "user_3" : "user_1") as Id<"users">, clerkId: "clerk_1" }));
     if (scenario !== "missing") {
       db.weeklyGoals.push(readyMiniBossGoal(scenario === "draft" ? { status: "draft" } : {}));
@@ -662,7 +519,7 @@ describe("weekly boss flow", () => {
 
   it("startBossSoloPractice creates a solo-practice session, not a challenge", async () => {
     vi.spyOn(Date, "now").mockReturnValue(6_000);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc({ nickname: "Learner", _id: "user_1" as Id<"users">, clerkId: "clerk_1" }));
     db.themes.push(themeDoc("theme_1", "Animals"), themeDoc("theme_2", "Food"));
     db.weeklyGoals.push(readyMiniBossGoal());
@@ -697,7 +554,7 @@ describe("weekly boss flow", () => {
 
   it("startBossSoloPractice includes sentence themes in the solo-practice session", async () => {
     vi.spyOn(Date, "now").mockReturnValue(6_000);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc({ nickname: "Learner", _id: "user_1" as Id<"users">, clerkId: "clerk_1" }));
     db.weeklyGoals.push(readyMiniBossGoal({
       themes: [
@@ -746,7 +603,7 @@ describe("weekly boss flow", () => {
   });
 
   it("getBossPracticeSession reads persisted solo-practice sessions by soloPracticeSessionId", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(
       userDoc({ nickname: "Learner", _id: "user_1" as Id<"users">, clerkId: "clerk_1" }),
       userDoc({ nickname: "Learner", _id: "user_2" as Id<"users">, clerkId: "clerk_2" })

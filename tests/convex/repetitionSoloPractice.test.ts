@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { completeRepetitionSoloPracticeForCurrentUser, recordRepetitionSoloMasteryForCurrentUser } from "@/convex/weeklyGoalRepetitions/soloPractice";
-import { createAuthCtx, createIndexedQuery, patchRow } from "./testUtils/inMemoryDb";
+import { createAuthCtx, createIndexedQuery } from "./testUtils/inMemoryDb";
 const now = 400_000_000;
 const userId = "user" as Id<"users">;
 const goalId = "goal" as Id<"weeklyGoals">;
@@ -17,7 +17,9 @@ function fixture(changes: Partial<Doc<"soloPracticeSessions">> = {}) {
   const users = [{ nickname: "Learner", _id: userId, clerkId: "clerk" }];
   const tables = { users, weeklyGoals: goals, soloPracticeSessions: sessions, weeklyGoalRepetitions: records };
   const patch = vi.fn(async (id: string, values: Record<string, unknown>) => {
-    if (id === sessionId) patchRow(sessions, id, values); else patchRow(records, id, values);
+    const rows: { _id: string }[] = id === sessionId ? sessions : records;
+    const index = rows.findIndex(row => row._id === id);
+    rows[index] = { ...rows[index], ...values };
   });
   const db = { get: async (id: string) => [...goals, ...sessions, ...records, ...users].find(row => row._id === id) ?? null,
     query: (table: keyof typeof tables) => createIndexedQuery<{ _id: string }>(tables[table]), patch };

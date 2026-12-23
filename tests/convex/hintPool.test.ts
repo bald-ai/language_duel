@@ -1,36 +1,21 @@
 import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { fireHint } from "@/convex/hintPool";
-import { createIndexedQuery, patchRow } from "./testUtils/inMemoryDb";
+import { InMemoryDb } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<Doc<"users">, "_id" | "_creationTime" | "clerkId" | "email">;
 type DuelDoc = Doc<"duels">;
 
-class InMemoryDb {
+class TestDb extends InMemoryDb {
   constructor(
     public users: UserDoc[],
     public duels: DuelDoc[]
-  ) {}
-
-  query(table: "users") {
-    if (table !== "users") throw new Error(`Unexpected table: ${table}`);
-    return createIndexedQuery(this.users);
-  }
-
-  async get(id: Id<"users"> | Id<"duels">) {
-    return (
-      this.users.find((user) => user._id === id) ??
-      this.duels.find((duel) => duel._id === id) ??
-      null
-    );
-  }
-
-  async patch(id: Id<"duels">, value: Partial<DuelDoc>) {
-    patchRow(this.duels, id, value);
+  ) {
+    super();
   }
 }
 
-function createCtx(db: InMemoryDb) {
+function createCtx(db: TestDb) {
   return {
     db,
     auth: {
@@ -102,7 +87,7 @@ const fireHintHandler = (fireHint as unknown as {
 
 describe("hintPool.fireHint", () => {
   it("fires one PvE hint and writes the shared effect", async () => {
-    const db = new InMemoryDb(
+    const db = new TestDb(
       [
         userDoc({ _id: "user_1" as Id<"users">, clerkId: "clerk_1" }),
         userDoc({ _id: "user_2" as Id<"users">, clerkId: "clerk_2" }),
@@ -123,7 +108,7 @@ describe("hintPool.fireHint", () => {
   });
 
   it("rejects a second hint on the same question", async () => {
-    const db = new InMemoryDb(
+    const db = new TestDb(
       [userDoc({ _id: "user_1" as Id<"users">, clerkId: "clerk_1" })],
       [duelDoc({ currentQuestionHintFired: true })]
     );
@@ -137,7 +122,7 @@ describe("hintPool.fireHint", () => {
   });
 
   it("rejects PvE hints in PvP duels", async () => {
-    const db = new InMemoryDb(
+    const db = new TestDb(
       [userDoc({ _id: "user_1" as Id<"users">, clerkId: "clerk_1" })],
       [duelDoc({ duelMode: "pvp" })]
     );
@@ -157,14 +142,14 @@ it.each([
   [{ duelQuestions: [] }, "Duel question data is missing"],
   [{ duelQuestions: [{ kind: "sentence", englishPrompt: "Coffee please", spanishSentence: "Cafe porfavor", tilePool: ["Cafe", "porfavor"], tileMeanings: [null, null] }] }, "Hints are not available on sentence rounds"],
 ] satisfies [Partial<DuelDoc>, string][])("rejects invalid word hint state without writes (%#)", async (overrides, message) => {
-  const db = new InMemoryDb([userDoc({})], [duelDoc(overrides)]);
+  const db = new TestDb([userDoc({})], [duelDoc(overrides)]);
   const before = structuredClone(db.duels);
   await expect(fireHintHandler(createCtx(db), { duelId: "duel_1" as Id<"duels">, hintType: "anagram" })).rejects.toThrow(message);
   expect(db.duels).toEqual(before);
 });
 
 it("retains existing eliminations and adds the full time hint bonus", async () => {
-  const db = new InMemoryDb([userDoc({})], [duelDoc({ eliminatedOptions: ["dog"] })]);
+  const db = new TestDb([userDoc({})], [duelDoc({ eliminatedOptions: ["dog"] })]);
   await fireHintHandler(createCtx(db), { duelId: "duel_1" as Id<"duels">, hintType: "plus_ten_seconds" });
   expect(db.duels[0].eliminatedOptions).toEqual(["dog"]);
   expect(db.duels[0].questionStartTime).toBe(16_000);

@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { removeFriend } from "@/convex/friends";
-import {
-  createAuthCtx,
-  createIndexedQuery,
-  deleteRow,
-  patchRow,
-} from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<
   Doc<"users">,
@@ -61,7 +56,7 @@ type WeeklyGoalThemeSnapshotDoc = Pick<
   "_id" | "_creationTime" | "weeklyGoalId" | "originalThemeId" | "order"
 >;
 
-class InMemoryDb {
+class TestDb extends InMemoryDb {
   constructor(
     public users: UserDoc[],
     public friends: FriendDoc[],
@@ -71,70 +66,8 @@ class InMemoryDb {
     public weeklyGoalThemeSnapshots: WeeklyGoalThemeSnapshotDoc[] = [],
     public duels: DuelDoc[] = [],
     public soloPracticeSessions: SoloPracticeSessionDoc[] = []
-  ) {}
-
-  query(
-    table:
-      | "users"
-      | "friends"
-      | "weeklyGoals"
-      | "notifications"
-      | "challenges"
-      | "duels"
-      | "soloPracticeSessions"
-      | "weeklyGoalThemeSnapshots"
   ) {
-    switch (table) {
-      case "users":
-        return createIndexedQuery(this.users);
-      case "friends":
-        return createIndexedQuery(this.friends);
-      case "weeklyGoals":
-        return createIndexedQuery(this.weeklyGoals);
-      case "notifications":
-        return createIndexedQuery(this.notifications);
-      case "challenges":
-        return createIndexedQuery(this.challenges);
-      case "duels":
-        return createIndexedQuery(this.duels);
-      case "soloPracticeSessions":
-        return createIndexedQuery(this.soloPracticeSessions);
-      case "weeklyGoalThemeSnapshots":
-        return createIndexedQuery(this.weeklyGoalThemeSnapshots);
-    }
-  }
-
-  async get(id: string) {
-    return (
-      this.users.find((row) => row._id === id) ??
-      this.friends.find((row) => row._id === id) ??
-      this.weeklyGoals.find((row) => row._id === id) ??
-      this.notifications.find((row) => row._id === id) ??
-      this.challenges.find((row) => row._id === id) ??
-      this.duels.find((row) => row._id === id) ??
-      this.soloPracticeSessions.find((row) => row._id === id) ??
-      this.weeklyGoalThemeSnapshots.find((row) => row._id === id) ??
-      null
-    );
-  }
-
-  async patch(id: string, value: Record<string, unknown>) {
-    if (this.notifications.some((row) => row._id === id)) {
-      patchRow(this.notifications, id, value);
-      return;
-    }
-
-    patchRow(this.weeklyGoals, id, value);
-  }
-
-  async delete(id: string) {
-    deleteRow(this.friends, id);
-    deleteRow(this.weeklyGoals, id);
-    deleteRow(this.notifications, id);
-    deleteRow(this.challenges, id);
-    deleteRow(this.duels, id);
-    deleteRow(this.soloPracticeSessions, id);
-    deleteRow(this.weeklyGoalThemeSnapshots, id);
+    super();
   }
 }
 
@@ -217,7 +150,7 @@ const removeFriendHandler = (removeFriend as unknown as {
 
 describe("friends removeFriend", () => {
   it("removes the friendship and closes visible shared goals", async () => {
-    const db = new InMemoryDb(
+    const db = new TestDb(
       [
         buildUser({ _id: "user_1" as Id<"users">, clerkId: "clerk_1", nickname: "One" }),
         buildUser({ _id: "user_2" as Id<"users">, clerkId: "clerk_2", nickname: "Two" }),
@@ -255,7 +188,7 @@ describe("friends removeFriend", () => {
   });
 
   it("also closes a planning goal because it still exists for the pair", async () => {
-    const db = new InMemoryDb(
+    const db = new TestDb(
       [
         buildUser({ _id: "user_1" as Id<"users">, clerkId: "clerk_1", nickname: "One" }),
         buildUser({ _id: "user_2" as Id<"users">, clerkId: "clerk_2", nickname: "Two" }),
@@ -291,7 +224,7 @@ describe("friends removeFriend", () => {
   });
 
   it("does not close a completed goal because it no longer exists for the user", async () => {
-    const db = new InMemoryDb(
+    const db = new TestDb(
       [
         buildUser({ _id: "user_1" as Id<"users">, clerkId: "clerk_1", nickname: "One" }),
         buildUser({ _id: "user_2" as Id<"users">, clerkId: "clerk_2", nickname: "Two" }),

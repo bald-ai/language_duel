@@ -3,7 +3,7 @@ import type { Doc, Id } from "@/convex/_generated/dataModel";
 import {
   loadWeeklyGoalSessionThemesByThemeIds,
 } from "@/convex/helpers/weeklyGoalSnapshots";
-import { createIndexedQuery } from "./testUtils/inMemoryDb";
+import { InMemoryDb } from "./testUtils/inMemoryDb";
 
 type WordThemeBranch = Extract<Doc<"themes">, { contentType: "word" }>;
 type WordSnapshotBranch = Extract<
@@ -27,18 +27,12 @@ type SnapshotDoc = Pick<
   | "createdAt"
 >;
 
-class InMemoryDb {
+class TestDb extends InMemoryDb {
   constructor(
     public themes: ThemeDoc[] = [],
     public weeklyGoalThemeSnapshots: SnapshotDoc[] = []
-  ) {}
-
-  query(_table: "weeklyGoalThemeSnapshots") {
-    return createIndexedQuery(this.weeklyGoalThemeSnapshots);
-  }
-
-  async get(id: Id<"themes">) {
-    return this.themes.find((theme) => theme._id === id) ?? null;
+  ) {
+    super();
   }
 }
 
@@ -68,7 +62,7 @@ function snapshotDoc(id: string, themeId: string, order: number): SnapshotDoc {
 
 describe("weekly goal snapshot session loading", () => {
   it("uses live themes while the goal is still draft", async () => {
-    const db = new InMemoryDb([themeDoc("theme_1", "Live Theme")]);
+    const db = new TestDb([themeDoc("theme_1", "Live Theme")]);
     const goal: GoalDoc = {
       _id: "goal_1" as Id<"weeklyGoals">,
       status: "draft",
@@ -84,7 +78,7 @@ describe("weekly goal snapshot session loading", () => {
   });
 
   it("throws instead of falling back to live themes after lock when a snapshot is missing", async () => {
-    const db = new InMemoryDb(
+    const db = new TestDb(
       [themeDoc("theme_1", "Live Theme 1"), themeDoc("theme_2", "Live Theme 2")],
       [snapshotDoc("snapshot_1", "theme_1", 0)]
     );

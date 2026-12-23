@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Id } from "@/convex/_generated/dataModel";
 import { duplicateTheme } from "@/convex/themes";
-import {
-  createAuthCtx,
-  createIndexedQuery,
-  findRowById,
-  insertRow,
-} from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
 
 type UserDoc = {
   _id: Id<"users">;
@@ -35,51 +30,18 @@ type ThemeDoc = {
   visibility: "private" | "shared";
 };
 
-class InMemoryDb {
+class TestDb extends InMemoryDb {
   public users: UserDoc[] = [];
   public themes: ThemeDoc[] = [];
-  private nextThemeId = 1;
-
-  query(
-    table:
-      | "users"
-      | "challenges"
-      | "duels"
-      | "soloPracticeSessions"
-      | "weeklyGoals"
-      | "friends"
-  ) {
-    if (table === "users") {
-      return createIndexedQuery(this.users);
-    }
-    return createIndexedQuery<{ _id: string }>([]);
-  }
-
-  async get(id: Id<"themes"> | Id<"users">): Promise<ThemeDoc | UserDoc | null> {
-    return findRowById<ThemeDoc | UserDoc>([this.themes, this.users], id);
-  }
-
-  async insert(
-    table: "themes",
-    value: Omit<ThemeDoc, "_id" | "_creationTime">
-  ): Promise<Id<"themes">> {
-    if (table !== "themes") {
-      throw new Error(`Unsupported table for insert: ${table}`);
-    }
-
-    const inserted = insertRow<ThemeDoc>(this.themes, "theme", this.nextThemeId, value);
-    this.nextThemeId = inserted.nextCounter;
-    return inserted.id as Id<"themes">;
-  }
 }
 
-function createCtx(db: InMemoryDb) {
+function createCtx(db: TestDb) {
   return createAuthCtx(db, "clerk_test_user");
 }
 
 describe("themes.duplicateTheme TTS behavior", () => {
   it("strips ttsStorageId when duplicating words", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     const ownerId = "user_1" as Id<"users">;
     db.users.push({
       _id: ownerId,
@@ -134,7 +96,7 @@ describe("themes.duplicateTheme TTS behavior", () => {
   });
 
   it("rejects duplication when caller has no access to the source theme", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     const ownerId = "user_1" as Id<"users">;
     const otherUserId = "user_2" as Id<"users">;
 

@@ -16,7 +16,7 @@ import {
   NOTIFICATION_EMAIL_TRIGGER_DEFINITIONS,
   NOTIFICATION_EMAIL_TRIGGERS,
 } from "@/lib/notifications/definitions";
-import { createAuthCtx, createIndexedQuery } from "./testUtils/inMemoryDb";
+import { createAuthCtx, createIndexedQuery, InMemoryDb } from "./testUtils/inMemoryDb";
 
 type NotificationPreferenceDoc = Partial<Doc<"notificationPreferences">> & {
   _id: Id<"notificationPreferences">;
@@ -24,11 +24,9 @@ type NotificationPreferenceDoc = Partial<Doc<"notificationPreferences">> & {
   userId: Id<"users">;
 };
 
-class InMemoryDb {
-  constructor(public notificationPreferences: NotificationPreferenceDoc[]) {}
-
-  query(_table: "notificationPreferences") {
-    return createIndexedQuery(this.notificationPreferences);
+class TestDb extends InMemoryDb {
+  constructor(public notificationPreferences: NotificationPreferenceDoc[]) {
+    super();
   }
 }
 
@@ -77,7 +75,7 @@ describe("notificationPreferences.getByUserId", () => {
   });
 
   it("returns stored preference fields", async () => {
-    const db = new InMemoryDb([
+    const db = new TestDb([
       {
         ...DEFAULT_NOTIFICATION_PREFS,
         _id: "prefs_1" as Id<"notificationPreferences">,

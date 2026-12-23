@@ -11,12 +11,7 @@ import {
 } from "@/convex/gameplay";
 import { eliminateOption } from "@/convex/hints";
 import { NONE_OF_ABOVE } from "@/lib/answerShuffle";
-import {
-  createAuthCtx,
-  createIndexedQuery,
-  findRowById,
-  patchRow,
-} from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<
   Doc<"users">,
@@ -45,28 +40,14 @@ type DuelDoc = Partial<Doc<"duels">> &
     | "seed"
   >;
 
-type Row = UserDoc | DuelDoc;
-type TableRows = Array<Row>;
 
-class InMemoryDb {
+class TestDb extends InMemoryDb {
   public users: UserDoc[] = [];
   public duels: DuelDoc[] = [];
-
-  query(table: "users" | "duels") {
-    return createIndexedQuery((table === "users" ? this.users : this.duels) as TableRows);
-  }
-
-  async get(id: string): Promise<Row | null> {
-    return findRowById<Row>([this.users, this.duels], id);
-  }
-
-  async patch(id: string, value: Record<string, unknown>): Promise<void> {
-    patchRow<Row>((id.startsWith("user_") ? this.users : this.duels) as TableRows, id, value);
-  }
 }
 
 function createCtx(
-  db: InMemoryDb,
+  db: TestDb,
   identitySubject: string | null,
   schedulerRunAfter: ReturnType<typeof vi.fn> = vi.fn()
 ) {
@@ -132,7 +113,7 @@ function duelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
 
 describe("duel gameplay", () => {
   it("scores None of the above using the stored server question snapshot", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(
       userDoc(),
       userDoc({ _id: "user_2" as Id<"users">, clerkId: "clerk_2", email: "p@example.com" })
@@ -168,7 +149,7 @@ describe("duel gameplay", () => {
   });
 
   it("awards the hint-provider bonus after both players have answered", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(
       userDoc(),
       userDoc({ _id: "user_2" as Id<"users">, clerkId: "clerk_2", email: "p@example.com" })
@@ -213,7 +194,7 @@ describe("duel gameplay", () => {
   });
 
   it("blocks eliminating the stored correct option when None of the above is right", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(
       userDoc(),
       userDoc({ _id: "user_2" as Id<"users">, clerkId: "clerk_2", email: "p@example.com" })
@@ -251,7 +232,7 @@ describe("duel gameplay", () => {
   });
 
   it("removes shared limited lives when players miss", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(
       userDoc(),
       userDoc({ _id: "user_2" as Id<"users">, clerkId: "clerk_2", email: "p@example.com" })
@@ -312,7 +293,7 @@ describe("duel gameplay", () => {
   });
 
   it("ends a boss attempt on the result state when a timeout removes the last life", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(
       userDoc(),
       userDoc({ _id: "user_2" as Id<"users">, clerkId: "clerk_2", email: "p@example.com" })
@@ -350,7 +331,7 @@ describe("duel gameplay", () => {
   });
 
   it("rejects stale timeout submissions without marking the active question timed out", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(
       userDoc(),
       userDoc({ _id: "user_2" as Id<"users">, clerkId: "clerk_2", email: "p@example.com" })
@@ -413,7 +394,7 @@ describe("duel gameplay", () => {
   });
 
   it("returns DUEL_NOT_ACTIVE for answer submissions after duel completion", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(
       userDoc(),
       userDoc({ _id: "user_2" as Id<"users">, clerkId: "clerk_2", email: "p@example.com" })
@@ -441,7 +422,7 @@ describe("duel gameplay", () => {
 
 describe("duel lifecycle completion commands", () => {
   function setupCtx(duel: DuelDoc) {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(
       userDoc(),
       userDoc({ _id: "user_2" as Id<"users">, clerkId: "clerk_2", email: "p@example.com" })
@@ -568,7 +549,7 @@ describe("self-duel gameplay", () => {
   })._handler;
 
   it("mirrors a correct answer onto the opponent half and completes the round on one input", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc());
     db.duels.push(
       selfDuelDoc({
@@ -606,7 +587,7 @@ describe("self-duel gameplay", () => {
   });
 
   it("mirrors a timeout onto the opponent half without touching scores", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc());
     db.duels.push(selfDuelDoc());
 
@@ -624,7 +605,7 @@ describe("self-duel gameplay", () => {
 
   it("confirmUnpauseCountdown clears pause fields immediately on self-duel with no prior request", async () => {
     vi.spyOn(Date, "now").mockReturnValue(2_000);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc());
     db.duels.push(
       selfDuelDoc({
@@ -648,7 +629,7 @@ describe("self-duel gameplay", () => {
 
   it("confirmUnpauseCountdown succeeds after the same user's own request on self-duel", async () => {
     vi.spyOn(Date, "now").mockReturnValue(2_000);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc());
     db.duels.push(
       selfDuelDoc({
@@ -669,7 +650,7 @@ describe("self-duel gameplay", () => {
   });
 
   it("skipCountdown returns bothSkipped:true and writes both roles for self-duel", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc());
     db.duels.push(selfDuelDoc());
 
@@ -683,7 +664,7 @@ describe("self-duel gameplay", () => {
 
   it("skipCountdown collapses the unspent transition offset onto questionStartTime when both skip", async () => {
     vi.spyOn(Date, "now").mockReturnValue(10_000);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc());
     db.duels.push(
       selfDuelDoc({
@@ -705,7 +686,7 @@ describe("self-duel gameplay", () => {
 
   it("skipCountdown never shortens an already-active question timer", async () => {
     vi.spyOn(Date, "now").mockReturnValue(10_000);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc());
     db.duels.push(
       selfDuelDoc({
@@ -728,7 +709,7 @@ describe("two-player countdown handshake", () => {
   afterEach(() => vi.restoreAllMocks());
   const confirm = (confirmUnpauseCountdown as unknown as { _handler: (ctx: unknown, args: { duelId: Id<"duels"> }) => Promise<void> })._handler;
   function fixture(overrides: Partial<DuelDoc> = {}) {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc(), userDoc({ _id: "user_2" as Id<"users">, clerkId: "clerk_2" }));
     db.duels.push(duelDoc(overrides));
     const patch = vi.spyOn(db, "patch");
@@ -762,7 +743,7 @@ describe("sentence answer mutation", () => {
       duelQuestions: [{ kind: "sentence", englishPrompt: "I want coffee", spanishSentence: "Quiero cafe", tilePool: ["Quiero", "cafe", "leche"], tileMeanings: ["I want", "coffee", "milk"] }],
       sentenceProgress: [{ questionIndex: 0, role: "challenger", placedTileIndices: [0, 1], mistakes: 0, completed: true, finalized: false, failedConfirms: 0 }],
     });
-    const db = new InMemoryDb(); db.duels.push(duel); db.users.push(userDoc(), userDoc({ _id: "user_2" as Id<"users">, clerkId: "clerk_2" }));
+    const db = new TestDb(); db.duels.push(duel); db.users.push(userDoc(), userDoc({ _id: "user_2" as Id<"users">, clerkId: "clerk_2" }));
     const patch = vi.spyOn(db, "patch"); const scheduler = vi.fn();
     return { get duel() { return db.duels[0]; }, db, patch, scheduler, run: (clerk = "clerk_1", questionIndex = 0, timedOut = false) => submit(createCtx(db, clerk, scheduler), { duelId: duel._id, questionIndex, timedOut }) };
   }

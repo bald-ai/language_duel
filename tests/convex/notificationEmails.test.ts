@@ -9,7 +9,7 @@ import {
   markNotificationSendSent,
 } from "@/convex/emails/emailNotificationLog";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/notificationPreferences";
-import { createIndexedQuery, deleteRow, insertRow } from "./testUtils/inMemoryDb";
+import { InMemoryDb } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<
   Doc<"users">,
@@ -31,40 +31,12 @@ type EmailLogDoc = Pick<
   | "failedAt"
 >;
 
-class InMemoryDb {
-  private emailLogCounter = 10;
-
+class TestDb extends InMemoryDb {
   constructor(
     public users: UserDoc[] = [],
     public emailNotificationLog: EmailLogDoc[] = []
-  ) {}
-
-  query(table: "users" | "emailNotificationLog") {
-    if (table === "users") {
-      return createIndexedQuery(this.users);
-    }
-    return createIndexedQuery(this.emailNotificationLog);
-  }
-
-  async insert(_table: "emailNotificationLog", value: Record<string, unknown>) {
-    const { id, nextCounter } = insertRow(
-      this.emailNotificationLog,
-      "email_log",
-      this.emailLogCounter,
-      value
-    );
-    this.emailLogCounter = nextCounter;
-    return id as Id<"emailNotificationLog">;
-  }
-
-  async delete(id: Id<"emailNotificationLog">) {
-    deleteRow(this.emailNotificationLog, id);
-  }
-
-  async patch(id: Id<"emailNotificationLog">, value: Record<string, unknown>) {
-    const row = this.emailNotificationLog.find((log) => log._id === id);
-    if (!row) return;
-    Object.assign(row, value);
+  ) {
+    super();
   }
 }
 
@@ -134,7 +106,7 @@ describe("notification email claim-before-send", () => {
   });
 
   it("skips when an existing claim already matches", async () => {
-    const db = new InMemoryDb([], [
+    const db = new TestDb([], [
       {
         _id: "email_log_1" as Id<"emailNotificationLog">,
         _creationTime: 1,
@@ -160,7 +132,7 @@ describe("notification email claim-before-send", () => {
   });
 
   it("rejects a log claim without the source required by its trigger", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     await expect(claimNotificationSendHandler({ db }, {
       toUserId: "user_1" as Id<"users">,
       trigger: "weekly_goal_draft_expiring",
@@ -182,7 +154,7 @@ describe("notification email claim-before-send", () => {
   });
 
   it("keeps the claim when the email send succeeds", async () => {
-    const db = new InMemoryDb([buildUser()]);
+    const db = new TestDb([buildUser()]);
     let sentCount = 0;
 
     const result = await sendNotificationEmailHandler(
@@ -220,7 +192,7 @@ describe("notification email claim-before-send", () => {
   });
 
   it("sends notifications to the email stored on the trusted user record", async () => {
-    const db = new InMemoryDb([
+    const db = new TestDb([
       buildUser({ email: "trusted-stored@example.com" }),
     ]);
     let sentTo: string | undefined;
@@ -257,7 +229,7 @@ describe("notification email claim-before-send", () => {
   });
 
   it("marks the claim failed and rethrows when the email send fails", async () => {
-    const db = new InMemoryDb([buildUser()]);
+    const db = new TestDb([buildUser()]);
 
     await expect(
       sendNotificationEmailHandler(
@@ -294,7 +266,7 @@ describe("notification email claim-before-send", () => {
 
   it("fails loudly at the email boundary when APP_URL is missing", async () => {
     delete process.env.APP_URL;
-    const db = new InMemoryDb([buildUser()]);
+    const db = new TestDb([buildUser()]);
 
     await expect(
       sendNotificationEmailHandler(

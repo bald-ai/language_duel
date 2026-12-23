@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { deleteGoal } from "@/convex/weeklyGoals";
-import { createAuthCtx, createIndexedQuery, deleteRow } from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<Doc<"users">, "_id" | "_creationTime" | "clerkId" | "email">;
 type ThemeWord = {
@@ -63,7 +63,7 @@ type WeeklyGoalThemeSnapshotDoc = Pick<
   | "createdAt"
 >;
 
-class InMemoryDb {
+class TestDb extends InMemoryDb {
   constructor(
     public users: UserDoc[],
     public themes: ThemeDoc[],
@@ -73,70 +73,8 @@ class InMemoryDb {
     public weeklyGoalThemeSnapshots: WeeklyGoalThemeSnapshotDoc[] = [],
     public duels: DuelDoc[] = [],
     public soloPracticeSessions: SoloPracticeSessionDoc[] = []
-  ) {}
-
-  query(
-    table:
-      | "users"
-      | "themes"
-      | "weeklyGoals"
-      | "notifications"
-      | "challenges"
-      | "duels"
-      | "soloPracticeSessions"
-      | "weeklyGoalThemeSnapshots"
   ) {
-    switch (table) {
-      case "users":
-        return createIndexedQuery(this.users);
-      case "themes":
-        return createIndexedQuery(this.themes);
-      case "weeklyGoals":
-        return createIndexedQuery(this.weeklyGoals);
-      case "notifications":
-        return createIndexedQuery(this.notifications);
-      case "challenges":
-        return createIndexedQuery(this.challenges);
-      case "duels":
-        return createIndexedQuery(this.duels);
-      case "soloPracticeSessions":
-        return createIndexedQuery(this.soloPracticeSessions);
-      case "weeklyGoalThemeSnapshots":
-        return createIndexedQuery(this.weeklyGoalThemeSnapshots);
-    }
-  }
-
-  async get(id: string) {
-    return (
-      this.users.find((row) => row._id === id) ??
-      this.themes.find((row) => row._id === id) ??
-      this.weeklyGoals.find((row) => row._id === id) ??
-      this.notifications.find((row) => row._id === id) ??
-      this.challenges.find((row) => row._id === id) ??
-      this.duels.find((row) => row._id === id) ??
-      this.soloPracticeSessions.find((row) => row._id === id) ??
-      this.weeklyGoalThemeSnapshots.find((row) => row._id === id) ??
-      null
-    );
-  }
-
-  async patch(id: string, value: Record<string, unknown>) {
-    const notificationIndex = this.notifications.findIndex((row) => row._id === id);
-    if (notificationIndex >= 0) {
-      this.notifications[notificationIndex] = {
-        ...this.notifications[notificationIndex],
-        ...value,
-      };
-    }
-  }
-
-  async delete(id: string) {
-    deleteRow(this.weeklyGoals, id);
-    deleteRow(this.notifications, id);
-    deleteRow(this.challenges, id);
-    deleteRow(this.duels, id);
-    deleteRow(this.soloPracticeSessions, id);
-    deleteRow(this.weeklyGoalThemeSnapshots, id);
+    super();
   }
 }
 
@@ -241,7 +179,7 @@ const deleteGoalHandler = (deleteGoal as unknown as {
 describe("weeklyGoals deleteGoal TTS cleanup", () => {
   it("deletes snapshot-owned TTS files once the goal snapshots are removed", async () => {
     const storage = new InMemoryStorage();
-    const db = new InMemoryDb(
+    const db = new TestDb(
       [
         buildUser({ _id: "user_1" as Id<"users">, clerkId: "clerk_1" }),
         buildUser({ _id: "user_2" as Id<"users">, clerkId: "clerk_2", email: "friend@example.com" }),
@@ -303,7 +241,7 @@ describe("weeklyGoals deleteGoal TTS cleanup", () => {
       ],
     } as unknown as WeeklyGoalThemeSnapshotDoc;
 
-    const db = new InMemoryDb(
+    const db = new TestDb(
       [
         buildUser({ _id: "user_1" as Id<"users">, clerkId: "clerk_1" }),
         buildUser({ _id: "user_2" as Id<"users">, clerkId: "clerk_2", email: "friend@example.com" }),
@@ -354,7 +292,7 @@ describe("weeklyGoals deleteGoal TTS cleanup", () => {
       ],
     } as unknown as WeeklyGoalThemeSnapshotDoc;
 
-    const db = new InMemoryDb(
+    const db = new TestDb(
       [
         buildUser({ _id: "user_1" as Id<"users">, clerkId: "clerk_1" }),
         buildUser({ _id: "user_2" as Id<"users">, clerkId: "clerk_2", email: "friend@example.com" }),
@@ -376,7 +314,7 @@ describe("weeklyGoals deleteGoal TTS cleanup", () => {
 
   it("keeps TTS files when the live theme still uses them after goal deletion", async () => {
     const storage = new InMemoryStorage();
-    const db = new InMemoryDb(
+    const db = new TestDb(
       [
         buildUser({ _id: "user_1" as Id<"users">, clerkId: "clerk_1" }),
         buildUser({ _id: "user_2" as Id<"users">, clerkId: "clerk_2", email: "friend@example.com" }),

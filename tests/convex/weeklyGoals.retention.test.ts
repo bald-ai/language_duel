@@ -2,12 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { GRACE_PERIOD_MS, WEEKLY_GOAL_DRAFT_TTL_MS } from "@/convex/constants";
 import { cleanupWeeklyGoalRetention } from "@/convex/weeklyGoals";
-import {
-  createIndexedQuery,
-  deleteRow,
-  findRowById,
-  patchRow,
-} from "./testUtils/inMemoryDb";
+import { InMemoryDb } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<Doc<"users">, "_id" | "_creationTime" | "clerkId" | "email">;
 type WeeklyGoalDoc = Pick<
@@ -38,15 +33,8 @@ type WeeklyGoalThemeSnapshotDoc = Pick<
   "_id" | "_creationTime" | "weeklyGoalId" | "originalThemeId" | "order"
 >;
 type RelatedSession = { _id: string; weeklyGoalId: Id<"weeklyGoals"> };
-type Row =
-  | RelatedSession
-  | UserDoc
-  | WeeklyGoalDoc
-  | NotificationDoc
-  | ChallengeDoc
-  | WeeklyGoalThemeSnapshotDoc;
 
-class InMemoryDb {
+class TestDb extends InMemoryDb {
   public duels: RelatedSession[] = [];
   public soloPracticeSessions: RelatedSession[] = [];
   public users: UserDoc[] = [];
@@ -54,54 +42,6 @@ class InMemoryDb {
   public notifications: NotificationDoc[] = [];
   public challenges: ChallengeDoc[] = [];
   public weeklyGoalThemeSnapshots: WeeklyGoalThemeSnapshotDoc[] = [];
-
-  query(table: "users" | "weeklyGoals" | "notifications" | "challenges" | "weeklyGoalThemeSnapshots" | "duels" | "soloPracticeSessions") {
-    switch (table) {
-      case "duels": return createIndexedQuery(this.duels);
-      case "soloPracticeSessions": return createIndexedQuery(this.soloPracticeSessions);
-      case "users":
-        return createIndexedQuery(this.users);
-      case "weeklyGoals":
-        return createIndexedQuery(this.weeklyGoals);
-      case "notifications":
-        return createIndexedQuery(this.notifications);
-      case "challenges":
-        return createIndexedQuery(this.challenges);
-      case "weeklyGoalThemeSnapshots":
-        return createIndexedQuery(this.weeklyGoalThemeSnapshots);
-    }
-  }
-
-  async get(id: string) {
-    return findRowById<Row>(
-      [
-        this.users,
-        this.weeklyGoals,
-        this.notifications,
-        this.challenges,
-        this.weeklyGoalThemeSnapshots,
-      ],
-      id
-    );
-  }
-
-  async patch(id: string, value: Record<string, unknown>) {
-    if (this.weeklyGoals.some((row) => row._id === id)) {
-      patchRow(this.weeklyGoals, id, value);
-      return;
-    }
-
-    patchRow(this.notifications, id, value);
-  }
-
-  async delete(id: string) {
-    deleteRow(this.duels, id);
-    deleteRow(this.soloPracticeSessions, id);
-    deleteRow(this.weeklyGoals, id);
-    deleteRow(this.notifications, id);
-    deleteRow(this.challenges, id);
-    deleteRow(this.weeklyGoalThemeSnapshots, id);
-  }
 }
 
 function buildUser(overrides: Partial<UserDoc> = {}): UserDoc {
@@ -158,7 +98,7 @@ describe("weeklyGoals retention cleanup", () => {
     vi.useFakeTimers();
     const now = 2_000_000_000_000;
     vi.setSystemTime(now);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.weeklyGoals = [
       buildGoal({ _id: "draft" as Id<"weeklyGoals">, status: "draft", createdAt: now - WEEKLY_GOAL_DRAFT_TTL_MS - 1 }),
       buildGoal({ _id: "locked_old" as Id<"weeklyGoals">, status: "locked", endDate: now - GRACE_PERIOD_MS - 1 }),
@@ -183,7 +123,7 @@ describe("weeklyGoals retention cleanup", () => {
     vi.useFakeTimers();
     const now = 2_000_000_000_000;
     vi.setSystemTime(now);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.weeklyGoals = [
       buildGoal({ _id: "recent" as Id<"weeklyGoals">, status: "locked", endDate: now - 1 }),
       buildGoal({ _id: "active" as Id<"weeklyGoals">, status: "locked", endDate: now }),
@@ -196,7 +136,7 @@ describe("weeklyGoals retention cleanup", () => {
 
   it("does not delete completed goals after their old grace window passes", async () => {
     vi.setSystemTime(new Date("2026-05-07T12:00:00.000Z"));
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users = [buildUser()];
     db.weeklyGoals = [buildGoal()];
 

@@ -7,13 +7,7 @@ import {
   recordRepetitionSoloMastery,
   startRepetitionSoloPractice,
 } from "@/convex/weeklyGoalRepetitions";
-import {
-  createAuthCtx,
-  createIndexedQuery,
-  findRowById,
-  insertRow,
-  patchRow,
-} from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const READY_NOW = 1_000 + 3 * DAY_MS;
@@ -133,18 +127,8 @@ type SentenceSnapshotDoc = Pick<
 >;
 type SnapshotDoc = WordSnapshotDoc | SentenceSnapshotDoc;
 
-type Row =
-  | UserDoc
-  | GoalDoc
-  | RepetitionDoc
-  | ChallengeDoc
-  | DuelDoc
-  | SoloPracticeSessionDoc
-  | NotificationDoc
-  | SnapshotDoc;
-type TableRows = Array<Row>;
 
-class InMemoryDb {
+class TestDb extends InMemoryDb {
   public users: UserDoc[] = [];
   public weeklyGoals: GoalDoc[] = [];
   public weeklyGoalRepetitions: RepetitionDoc[] = [];
@@ -153,136 +137,9 @@ class InMemoryDb {
   public soloPracticeSessions: SoloPracticeSessionDoc[] = [];
   public notifications: NotificationDoc[] = [];
   public weeklyGoalThemeSnapshots: SnapshotDoc[] = [];
-
-  private counters = {
-    challenges: 10,
-    soloPracticeSessions: 10,
-    notifications: 10,
-  };
-
-  query(
-    table:
-      | "users"
-      | "weeklyGoals"
-      | "weeklyGoalRepetitions"
-      | "challenges"
-      | "duels"
-      | "soloPracticeSessions"
-      | "notifications"
-      | "weeklyGoalThemeSnapshots"
-  ) {
-    return createIndexedQuery([...this.getTable(table)] as TableRows);
-  }
-
-  async get(id: string): Promise<Row | null> {
-    return findRowById<Row>(
-      [
-        this.users,
-        this.weeklyGoals,
-        this.weeklyGoalRepetitions,
-        this.challenges,
-        this.duels,
-        this.soloPracticeSessions,
-        this.notifications,
-        this.weeklyGoalThemeSnapshots,
-      ],
-      id
-    );
-  }
-
-  async patch(id: string, value: Record<string, unknown>): Promise<void> {
-    patchRow<Row>(this.getTable(this.findTableForId(id)) as TableRows, id, value);
-  }
-
-  async insert(
-    table: "challenges" | "soloPracticeSessions" | "notifications",
-    value: Record<string, unknown>
-  ) {
-    if (table === "challenges") {
-      const inserted = insertRow<ChallengeDoc>(
-        this.challenges,
-        "challenge",
-        this.counters.challenges,
-        value
-      );
-      this.counters.challenges = inserted.nextCounter;
-      return inserted.id as Id<"challenges">;
-    }
-    if (table === "soloPracticeSessions") {
-      const inserted = insertRow<SoloPracticeSessionDoc>(
-        this.soloPracticeSessions,
-        "solo_practice",
-        this.counters.soloPracticeSessions,
-        value
-      );
-      this.counters.soloPracticeSessions = inserted.nextCounter;
-      return inserted.id as Id<"soloPracticeSessions">;
-    }
-    const inserted = insertRow<NotificationDoc>(
-      this.notifications,
-      "notification",
-      this.counters.notifications,
-      value
-    );
-    this.counters.notifications = inserted.nextCounter;
-    return inserted.id as Id<"notifications">;
-  }
-
-  private getTable(
-    table:
-      | "users"
-      | "weeklyGoals"
-      | "weeklyGoalRepetitions"
-      | "challenges"
-      | "duels"
-      | "soloPracticeSessions"
-      | "notifications"
-      | "weeklyGoalThemeSnapshots"
-  ) {
-    switch (table) {
-      case "users":
-        return this.users;
-      case "weeklyGoals":
-        return this.weeklyGoals;
-      case "weeklyGoalRepetitions":
-        return this.weeklyGoalRepetitions;
-      case "challenges":
-        return this.challenges;
-      case "duels":
-        return this.duels;
-      case "soloPracticeSessions":
-        return this.soloPracticeSessions;
-      case "notifications":
-        return this.notifications;
-      case "weeklyGoalThemeSnapshots":
-        return this.weeklyGoalThemeSnapshots;
-    }
-  }
-
-  private findTableForId(
-    id: string
-  ):
-    | "users"
-    | "weeklyGoals"
-    | "weeklyGoalRepetitions"
-    | "challenges"
-    | "duels"
-    | "soloPracticeSessions"
-    | "notifications"
-    | "weeklyGoalThemeSnapshots" {
-    if (id.startsWith("user_")) return "users";
-    if (id.startsWith("goal_")) return "weeklyGoals";
-    if (id.startsWith("repetition_")) return "weeklyGoalRepetitions";
-    if (id.startsWith("challenge_")) return "challenges";
-    if (id.startsWith("duel_")) return "duels";
-    if (id.startsWith("solo_practice_")) return "soloPracticeSessions";
-    if (id.startsWith("notification_")) return "notifications";
-    if (id.startsWith("snapshot_")) return "weeklyGoalThemeSnapshots";
-    throw new Error(`Unsupported id: ${id}`);
-  }
 }
 
-function createCtx(db: InMemoryDb, identitySubject: string | null, schedulerRunAfter = vi.fn()) {
+function createCtx(db: TestDb, identitySubject: string | null, schedulerRunAfter = vi.fn()) {
   return createAuthCtx(db, identitySubject, {
     scheduler: {
       runAfter: schedulerRunAfter,
@@ -467,7 +324,7 @@ function duelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
   };
 }
 
-function seedCompletedGoal(db: InMemoryDb) {
+function seedCompletedGoal(db: TestDb) {
   db.users.push(
     userDoc({ nickname: "Learner", _id: "user_1" as Id<"users">, clerkId: "clerk_1" }),
     userDoc({ nickname: "Learner", _id: "user_2" as Id<"users">, clerkId: "clerk_2" })
@@ -477,7 +334,7 @@ function seedCompletedGoal(db: InMemoryDb) {
   db.weeklyGoalThemeSnapshots.push(snapshotDoc());
 }
 
-function seedCompletedSentenceGoal(db: InMemoryDb) {
+function seedCompletedSentenceGoal(db: TestDb) {
   db.users.push(
     userDoc({ nickname: "Learner", _id: "user_1" as Id<"users">, clerkId: "clerk_1" }),
     userDoc({ nickname: "Learner", _id: "user_2" as Id<"users">, clerkId: "clerk_2" })
@@ -504,7 +361,7 @@ describe("weekly goal spaced repetition", () => {
   it("createRepetitionChallenge creates a challenge invite, not a duel", async () => {
     vi.spyOn(Date, "now").mockReturnValue(READY_NOW);
     const schedulerRunAfter = vi.fn();
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedCompletedGoal(db);
 
     const handler = (createRepetitionChallenge as unknown as {
@@ -545,7 +402,7 @@ describe("weekly goal spaced repetition", () => {
 
   it("createRepetitionChallenge accepts sentence snapshot items", async () => {
     vi.spyOn(Date, "now").mockReturnValue(READY_NOW);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedCompletedSentenceGoal(db);
 
     const handler = (createRepetitionChallenge as unknown as {
@@ -577,7 +434,7 @@ describe("weekly goal spaced repetition", () => {
 
   it("createRepetitionChallenge rejects relay mode", async () => {
     vi.spyOn(Date, "now").mockReturnValue(READY_NOW);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedCompletedGoal(db);
 
     const handler = (createRepetitionChallenge as unknown as {
@@ -597,7 +454,7 @@ describe("weekly goal spaced repetition", () => {
 
   it("createRepetitionChallenge rejects Tag Team mode", async () => {
     vi.spyOn(Date, "now").mockReturnValue(READY_NOW);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedCompletedGoal(db);
 
     const handler = (createRepetitionChallenge as unknown as {
@@ -617,7 +474,7 @@ describe("weekly goal spaced repetition", () => {
 
   it("createRepetitionChallenge ignores accepted invite history when no duel is active", async () => {
     vi.spyOn(Date, "now").mockReturnValue(READY_NOW);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedCompletedGoal(db);
     db.challenges.push({
       _id: "challenge_existing" as Id<"challenges">,
@@ -651,7 +508,7 @@ describe("weekly goal spaced repetition", () => {
 
   it("createRepetitionChallenge fails when partner user no longer exists", async () => {
     vi.spyOn(Date, "now").mockReturnValue(READY_NOW);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedCompletedGoal(db);
     db.users = db.users.filter((user) => user._id !== ("user_2" as Id<"users">));
 
@@ -670,7 +527,7 @@ describe("weekly goal spaced repetition", () => {
 
   it("startRepetitionSoloPractice creates a persisted solo-practice session", async () => {
     vi.spyOn(Date, "now").mockReturnValue(READY_NOW);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedCompletedGoal(db);
 
     const handler = (startRepetitionSoloPractice as unknown as {
@@ -700,7 +557,7 @@ describe("weekly goal spaced repetition", () => {
 
   it("startRepetitionSoloPractice creates a persisted solo session for sentence snapshot items", async () => {
     vi.spyOn(Date, "now").mockReturnValue(READY_NOW);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedCompletedSentenceGoal(db);
 
     const handler = (startRepetitionSoloPractice as unknown as {
@@ -734,7 +591,7 @@ describe("weekly goal spaced repetition", () => {
 
   it("startRepetitionSoloPractice still works when partner user no longer exists", async () => {
     vi.spyOn(Date, "now").mockReturnValue(READY_NOW);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedCompletedGoal(db);
     db.users = db.users.filter((user) => user._id !== ("user_2" as Id<"users">));
 
@@ -761,7 +618,7 @@ describe("weekly goal spaced repetition", () => {
 
   it("completeRepetitionSoloPractice advances the record and completes the solo session", async () => {
     vi.spyOn(Date, "now").mockReturnValue(READY_NOW);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedCompletedGoal(db);
     db.soloPracticeSessions.push(soloPracticeSessionDoc({ masteredItemIndices: [0] }));
 
@@ -794,7 +651,7 @@ describe("weekly goal spaced repetition", () => {
 
   it("completeRepetitionSoloPractice refuses incomplete server-owned progress", async () => {
     vi.spyOn(Date, "now").mockReturnValue(READY_NOW);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedCompletedGoal(db);
     db.soloPracticeSessions.push(soloPracticeSessionDoc());
 
@@ -817,7 +674,7 @@ describe("weekly goal spaced repetition", () => {
 
   it("recordRepetitionSoloMastery stores unique mastered item indices", async () => {
     vi.spyOn(Date, "now").mockReturnValue(READY_NOW);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedCompletedGoal(db);
     db.soloPracticeSessions.push(soloPracticeSessionDoc({
       sessionItems: [
@@ -861,7 +718,7 @@ describe("weekly goal spaced repetition", () => {
 
   it("recordRepetitionSoloMastery advances repetition for a mastered sentence item", async () => {
     vi.spyOn(Date, "now").mockReturnValue(READY_NOW);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedCompletedSentenceGoal(db);
     db.soloPracticeSessions.push(sentenceSoloPracticeSessionDoc());
 
@@ -895,7 +752,7 @@ describe("weekly goal spaced repetition", () => {
 
   it("final mastery write advances repetition even if completion was called too early", async () => {
     vi.spyOn(Date, "now").mockReturnValue(READY_NOW);
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedCompletedGoal(db);
     db.soloPracticeSessions.push(soloPracticeSessionDoc());
 
@@ -939,7 +796,7 @@ describe("weekly goal spaced repetition", () => {
 
   it.each(["missing", "locked"])("does not advance a duel when its goal is %s", async scenario => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    const db = new InMemoryDb();
+    const db = new TestDb();
     if (scenario === "locked") db.weeklyGoals.push(completedGoal({ status: "locked", completedAt: undefined }));
     db.weeklyGoalRepetitions.push(repetitionDoc());
     const patch = vi.spyOn(db, "patch");
@@ -948,7 +805,7 @@ describe("weekly goal spaced repetition", () => {
   });
   it.each(["record", "snapshot"])("refuses to start repetition practice without its %s", async missing => {
     vi.spyOn(Date, "now").mockReturnValue(READY_NOW);
-    const db = new InMemoryDb(); seedCompletedGoal(db);
+    const db = new TestDb(); seedCompletedGoal(db);
     if (missing === "record") db.weeklyGoalRepetitions.length = 0; else db.weeklyGoalThemeSnapshots.length = 0;
     const insert = vi.spyOn(db, "insert");
     const handler = (startRepetitionSoloPractice as unknown as { _handler: (ctx: unknown, args: { weeklyGoalId: Id<"weeklyGoals"> }) => Promise<unknown> })._handler;
@@ -958,7 +815,7 @@ describe("weekly goal spaced repetition", () => {
 
   it("does not advance either participant after a repetition duel loses its last life", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    const db = new InMemoryDb();
+    const db = new TestDb();
     seedCompletedGoal(db);
     const before = structuredClone(db.weeklyGoalRepetitions);
     const patch = vi.spyOn(db, "patch");
@@ -968,7 +825,7 @@ describe("weekly goal spaced repetition", () => {
   });
 
   it("completeRepetitionDuel advances both participants with duel completion metadata", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.weeklyGoals.push(completedGoal());
     db.weeklyGoalRepetitions.push(
       repetitionDoc({ _id: "repetition_1" as Id<"weeklyGoalRepetitions">, userId: "user_1" as Id<"users"> }),

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { addTheme } from "@/convex/weeklyGoals";
-import { createAuthCtx, createIndexedQuery, patchRow } from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<
   Doc<"users">,
@@ -28,35 +28,13 @@ type WeeklyGoalDoc = Pick<
   | "createdAt"
 >;
 
-class InMemoryDb {
+class TestDb extends InMemoryDb {
   constructor(
     public users: UserDoc[],
     public themes: ThemeDoc[],
     public weeklyGoals: WeeklyGoalDoc[]
-  ) {}
-
-  query(table: "users" | "themes" | "weeklyGoals") {
-    switch (table) {
-      case "users":
-        return createIndexedQuery(this.users);
-      case "themes":
-        return createIndexedQuery(this.themes);
-      case "weeklyGoals":
-        return createIndexedQuery(this.weeklyGoals);
-    }
-  }
-
-  async get(id: string) {
-    return (
-      this.users.find((row) => row._id === id) ??
-      this.themes.find((row) => row._id === id) ??
-      this.weeklyGoals.find((row) => row._id === id) ??
-      null
-    );
-  }
-
-  async patch(id: string, value: Record<string, unknown>) {
-    patchRow(this.weeklyGoals, id, value);
+  ) {
+    super();
   }
 }
 
@@ -119,7 +97,7 @@ const addThemeHandler = (addTheme as unknown as {
 
 describe("weeklyGoals addTheme", () => {
   it("allows adding a tenth theme to a goal", async () => {
-    const db = new InMemoryDb(
+    const db = new TestDb(
       [
         buildUser(),
         buildUser({
@@ -148,7 +126,7 @@ describe("weeklyGoals addTheme", () => {
   });
 
   it("blocks adding an eleventh theme to a goal", async () => {
-    const db = new InMemoryDb(
+    const db = new TestDb(
       [
         buildUser(),
         buildUser({
@@ -177,7 +155,7 @@ describe("weeklyGoals addTheme", () => {
 describe("weekly goal theme boundaries", () => {
   const args = { goalId: "goal_1" as Id<"weeklyGoals">, themeId: "theme_1" as Id<"themes"> };
   function setup(goalOverrides: Partial<WeeklyGoalDoc> = {}) {
-    return new InMemoryDb([buildUser()], [buildTheme(1, "user_1" as Id<"users">)], [{ ...buildGoal(0), ...goalOverrides }]);
+    return new TestDb([buildUser()], [buildTheme(1, "user_1" as Id<"users">)], [{ ...buildGoal(0), ...goalOverrides }]);
   }
 
   it.each([

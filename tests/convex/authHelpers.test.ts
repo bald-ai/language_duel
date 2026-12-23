@@ -7,10 +7,7 @@ import {
   hasPlayerAnswered,
   assertDuelActive,
 } from "@/convex/helpers/auth";
-import {
-  createIdentityCtx,
-  createIndexedQuery,
-} from "./testUtils/inMemoryDb";
+import { createIdentityCtx, InMemoryDb } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<Doc<"users">, "_id" | "_creationTime" | "clerkId" | "email">;
 
@@ -19,20 +16,12 @@ type DuelDoc = Pick<
   "_id" | "_creationTime" | "challengerId" | "opponentId" | "status" | "challengerAnswered" | "opponentAnswered"
 >;
 
-class InMemoryDb {
+class TestDb extends InMemoryDb {
   public users: UserDoc[] = [];
   public duels: DuelDoc[] = [];
-
-  query(table: "users") {
-    return createIndexedQuery(table === "users" ? this.users : []);
-  }
-
-  async get(id: Id<"duels">): Promise<DuelDoc | null> {
-    return this.duels.find((duel) => duel._id === id) ?? null;
-  }
 }
 
-function createCtx(db: InMemoryDb, identity: { subject: string } | null) {
+function createCtx(db: TestDb, identity: { subject: string } | null) {
   return createIdentityCtx(db, identity);
 }
 
@@ -61,19 +50,19 @@ function duelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
 
 describe("auth helpers", () => {
   it("getAuthenticatedUser throws when identity is missing", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     await expect(getAuthenticatedUser(createCtx(db, null) as never)).rejects.toThrow("Unauthorized");
   });
 
   it("getAuthenticatedUser throws when user does not exist", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     await expect(
       getAuthenticatedUser(createCtx(db, { subject: "missing" }) as never)
     ).rejects.toThrow("User not found");
   });
 
   it("getAuthenticatedUser returns user and clerkId", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc({ clerkId: "clerk_123" }));
 
     const result = await getAuthenticatedUser(
@@ -85,7 +74,7 @@ describe("auth helpers", () => {
   });
 
   it("getAuthenticatedUserOrNull returns null when unauthenticated or missing user", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
 
     const unauth = await getAuthenticatedUserOrNull(createCtx(db, null) as never);
     expect(unauth).toBeNull();
@@ -97,7 +86,7 @@ describe("auth helpers", () => {
   });
 
   it("getDuelParticipant throws for missing duel and non-participant", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc({ _id: "user_1" as Id<"users">, clerkId: "clerk_1" }));
 
     await expect(
@@ -124,7 +113,7 @@ describe("auth helpers", () => {
   });
 
   it("getDuelParticipant returns challenger role flags", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc({ _id: "user_1" as Id<"users">, clerkId: "clerk_1" }));
     db.duels.push(
       duelDoc({
@@ -145,7 +134,7 @@ describe("auth helpers", () => {
   });
 
   it("rejects missing authentication, missing duels and non-participants", async () => {
-    const db = new InMemoryDb();
+    const db = new TestDb();
     db.users.push(userDoc({ _id: "user_1" as Id<"users">, clerkId: "clerk_1" }));
     db.duels.push(duelDoc({ _id: "duel_3" as Id<"duels">, challengerId: "user_9" as Id<"users">, opponentId: "user_8" as Id<"users"> }));
     await expect(getDuelParticipant(createCtx(db, null) as never, "duel_3" as Id<"duels">)).rejects.toThrow("Unauthorized");

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getWeeklyGoalPracticeThemes } from "@/convex/weeklyGoals";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
-import { createAuthCtx, createIndexedQuery } from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
 
 type UserDoc = Doc<"users">;
 type ThemeDoc = Extract<Doc<"themes">, { contentType: "word" }>;
@@ -11,35 +11,14 @@ type SnapshotDoc = Extract<
   { contentType: "word" }
 >;
 
-class InMemoryDb {
+class TestDb extends InMemoryDb {
   constructor(
     public users: UserDoc[],
     public themes: ThemeDoc[],
     public weeklyGoals: WeeklyGoalDoc[],
     public weeklyGoalThemeSnapshots: SnapshotDoc[] = []
-  ) {}
-
-  query(table: "users" | "themes" | "weeklyGoals" | "weeklyGoalThemeSnapshots") {
-    switch (table) {
-      case "users":
-        return createIndexedQuery(this.users);
-      case "themes":
-        return createIndexedQuery(this.themes);
-      case "weeklyGoals":
-        return createIndexedQuery(this.weeklyGoals);
-      case "weeklyGoalThemeSnapshots":
-        return createIndexedQuery(this.weeklyGoalThemeSnapshots);
-    }
-  }
-
-  async get(id: Id<"users"> | Id<"themes"> | Id<"weeklyGoals"> | Id<"weeklyGoalThemeSnapshots">) {
-    return (
-      this.users.find((row) => row._id === id) ??
-      this.themes.find((row) => row._id === id) ??
-      this.weeklyGoals.find((row) => row._id === id) ??
-      this.weeklyGoalThemeSnapshots.find((row) => row._id === id) ??
-      null
-    );
+  ) {
+    super();
   }
 }
 
@@ -127,7 +106,7 @@ const handler = (getWeeklyGoalPracticeThemes as unknown as {
 })._handler;
 
 function createDb(goal: WeeklyGoalDoc, snapshots: SnapshotDoc[] = []) {
-  return new InMemoryDb(
+  return new TestDb(
     [
       buildUser(),
       buildUser({ nickname: "Learner", llmCreditsRemaining: 150, ttsGenerationsRemaining: 20, creditsMonth: "2026-09",
