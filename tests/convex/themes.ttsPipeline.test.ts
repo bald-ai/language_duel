@@ -87,24 +87,24 @@ describe("theme TTS pipeline", () => {
   });
 
   it("generates word audio with the prepared answer text", async () => {
-    const audio = new Uint8Array([1, 2, 3]).buffer;
-    vi.mocked(generateTtsAudioWithFallback).mockResolvedValue({
-      audioBuffer: audio,
+    const audio = {
+      audioBuffer: new Uint8Array([1, 2, 3]).buffer,
       provider: TTS_PROVIDER_IDS.RESEMBLE,
       contentType: "audio/wav",
-    });
+    };
+    vi.mocked(generateTtsAudioWithFallback).mockResolvedValue(audio);
 
     await expect(generateThemeTtsAudio(WORD_TTS_PIPELINE_SHAPE, wordTarget)).resolves.toBe(audio);
     expect(generateTtsAudioWithFallback).toHaveBeenCalledWith({ text: "la gata" });
   });
 
   it("generates sentence audio with the prepared Spanish sentence text", async () => {
-    const audio = new Uint8Array([4, 5, 6]).buffer;
-    vi.mocked(generateTtsAudioWithFallback).mockResolvedValue({
-      audioBuffer: audio,
+    const audio = {
+      audioBuffer: new Uint8Array([4, 5, 6]).buffer,
       provider: TTS_PROVIDER_IDS.RESEMBLE,
       contentType: "audio/wav",
-    });
+    };
+    vi.mocked(generateTtsAudioWithFallback).mockResolvedValue(audio);
 
     await expect(
       generateThemeTtsAudio(SENTENCE_TTS_PIPELINE_SHAPE, sentenceTarget)
@@ -112,14 +112,19 @@ describe("theme TTS pipeline", () => {
     expect(generateTtsAudioWithFallback).toHaveBeenLastCalledWith({ text: "El gato duerme" });
   });
 
-  it("stores generated audio and builds a word apply payload", async () => {
+  it("stores audio under the provider's own format and builds a word apply payload", async () => {
     const storage = {
-      store: vi.fn(async () => "storage_new" as Id<"_storage">),
+      store: vi.fn(async (_blob: Blob) => "storage_new" as Id<"_storage">),
     };
 
-    const storageId = await storeThemeTtsAudio(storage, new Uint8Array([1]).buffer);
+    const storageId = await storeThemeTtsAudio(storage, {
+      audioBuffer: new Uint8Array([1]).buffer,
+      provider: TTS_PROVIDER_IDS.ELEVENLABS,
+      contentType: "audio/mpeg",
+    });
     expect(storageId).toBe("storage_new");
     expect(storage.store).toHaveBeenCalledOnce();
+    expect(storage.store.mock.calls[0][0].type).toBe("audio/mpeg");
     expect(buildGeneratedThemeTtsResult(WORD_TTS_PIPELINE_SHAPE, wordTarget, storageId)).toEqual({
       index: 1,
       sourceSignature: JSON.stringify(["cat", "la gata (irr)"]),

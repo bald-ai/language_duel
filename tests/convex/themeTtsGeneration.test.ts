@@ -203,7 +203,7 @@ describe("stored theme audio generation action", () => {
     const lock = f.calls[0];
     expect(lock).toEqual({
       name: "ttsGenerationLocks:acquireTtsGenerationLock",
-      args: { userId, token: expect.any(String), lockMs: 600_000 },
+      args: { userId, token: expect.any(String) },
     });
     expect(f.calls.at(-1)).toEqual({
       name: "ttsGenerationLocks:releaseTtsGenerationLock",

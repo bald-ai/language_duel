@@ -1,7 +1,10 @@
 import { ConvexError } from "convex/values";
 import type { Id } from "../_generated/dataModel";
 import { stripIrr } from "../../lib/stringUtils";
-import { generateTtsAudioWithFallback } from "../../lib/tts/providerAdapters";
+import {
+  generateTtsAudioWithFallback,
+  type TtsProviderAudio,
+} from "../../lib/tts/providerAdapters";
 import {
   SENTENCE_TTS_SHAPE,
   WORD_TTS_SHAPE,
@@ -96,20 +99,21 @@ export function prepareThemeTtsProviderText(text: string): string {
 export async function generateThemeTtsAudio<TRow extends ConvexTtsRow>(
   shape: ThemeTtsShape<TRow>,
   target: ThemeTtsTarget<TRow>
-): Promise<ArrayBuffer> {
+): Promise<TtsProviderAudio> {
   const cleanText = prepareThemeTtsProviderText(shape.voicedText(target));
   const generatedAudio = await generateTtsAudioWithFallback({ text: cleanText });
   if (!generatedAudio) {
     throw new ConvexError({ code: "INTERNAL_ERROR", message: "TTS generation failed" });
   }
-  return generatedAudio.audioBuffer;
+  return generatedAudio;
 }
 
 export async function storeThemeTtsAudio(
   storage: { store: (blob: Blob) => Promise<Id<"_storage">> },
-  audioBuffer: ArrayBuffer
+  audio: TtsProviderAudio
 ): Promise<Id<"_storage">> {
-  return await storage.store(new Blob([audioBuffer], { type: "audio/wav" }));
+  // The backup provider returns MP3 instead of WAV.
+  return await storage.store(new Blob([audio.audioBuffer], { type: audio.contentType }));
 }
 
 export function buildGeneratedThemeTtsResult<TRow extends ConvexTtsRow>(

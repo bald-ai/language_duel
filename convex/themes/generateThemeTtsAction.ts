@@ -18,8 +18,6 @@ import {
   type ThemeWordWithTts,
 } from "./ttsPipeline";
 
-const TTS_GENERATION_LOCK_MS = 10 * 60 * 1000;
-
 type ConvexTtsRow = { ttsStorageId?: Id<"_storage"> };
 type ChargedGeneratedThemeTtsResult = GeneratedThemeTtsResult & {
   creditTransactionId: Id<"creditTransactions">;
@@ -64,8 +62,8 @@ async function generateAndStoreThemeTtsTarget<TRow extends ConvexTtsRow>(
   });
 
   try {
-    const audioBuffer = await generateThemeTtsAudio(shape, target);
-    const storageId = await storeThemeTtsAudio(ctx.storage, audioBuffer);
+    const audio = await generateThemeTtsAudio(shape, target);
+    const storageId = await storeThemeTtsAudio(ctx.storage, audio);
     return {
       ...buildGeneratedThemeTtsResult(shape, target, storageId),
       creditTransactionId: creditTransaction.creditTransactionId,
@@ -172,7 +170,6 @@ async function runThemeTtsGeneration<TRow extends ConvexTtsRow>(
   await ctx.runMutation(internal.ttsGenerationLocks.acquireTtsGenerationLock, {
     userId: params.userId,
     token: lockToken,
-    lockMs: TTS_GENERATION_LOCK_MS,
   });
 
   try {
