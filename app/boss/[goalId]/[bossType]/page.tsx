@@ -243,7 +243,6 @@ function BossLaunchActions({
             onSelectMode={setSelectedMode}
             dataTestIdPrefix="boss-mode"
             allowedModes={LIMITED_LIVES_DUEL_MODES}
-            layout="rows"
           />
 
           <button

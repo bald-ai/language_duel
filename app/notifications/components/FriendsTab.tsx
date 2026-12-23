@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { FriendListItem } from "./FriendListItem";
 import { AddFriendSection } from "./AddFriendSection";
 import { FriendDuelLauncher } from "./FriendDuelLauncher";
-import { UserAvatar } from "./UserAvatar";
+import { FriendsPanelAvatar } from "./FriendsPanelAvatar";
 import { Spinner } from "@/app/components/Spinner";
 
 /**
@@ -113,7 +113,7 @@ export function FriendsTab() {
                                         className="flex items-center gap-3 p-2 rounded-lg"
                                         style={{ backgroundColor: `${colors.background.DEFAULT}60` }}
                                     >
-                                        <UserAvatar
+                                        <FriendsPanelAvatar
                                             user={request}
                                             size="small"
                                             backgroundColor={colors.neutral.DEFAULT}

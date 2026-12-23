@@ -1,9 +1,8 @@
 "use client";
 
-import { useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { getButtonStyles } from "@/lib/appearance";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
+import { getGradientButtonStyle } from "@/app/components/gradientButtonStyle";
 
 type BackButtonProps = {
   /**
@@ -28,9 +27,8 @@ export function BackButton({
 }: BackButtonProps) {
   const router = useRouter();
   const colors = useAppearanceColors();
-  const primaryStyle = getButtonStyles(colors).primary;
 
-  const handleClick = useCallback(() => {
+  const handleClick = () => {
     if (onClick) {
       onClick();
       return;
@@ -38,26 +36,18 @@ export function BackButton({
 
     // "Back" should go to the previous page when possible.
     // If the user opened this page directly (no history), fall back to Home.
-    if (typeof window !== "undefined" && window.history.length > 1) {
+    if (window.history.length > 1) {
       router.back();
     } else {
       router.push(fallbackHref);
     }
-  }, [fallbackHref, onClick, router]);
+  };
 
   return (
     <button
       onClick={handleClick}
       className={[baseClassName, className].filter(Boolean).join(" ")}
-      style={{
-        backgroundImage: `linear-gradient(to bottom, ${primaryStyle.gradient.from}, ${primaryStyle.gradient.to})`,
-        borderTopColor: primaryStyle.border.top,
-        borderBottomColor: primaryStyle.border.bottom,
-        borderLeftColor: primaryStyle.border.sides,
-        borderRightColor: primaryStyle.border.sides,
-        color: colors.text.DEFAULT,
-        textShadow: "0 2px 4px rgba(0,0,0,0.4)",
-      }}
+      style={getGradientButtonStyle(colors, "primary")}
       data-testid={dataTestId}
       type="button"
     >

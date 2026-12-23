@@ -1,8 +1,9 @@
 "use client";
 
 import { ReactNode } from "react";
-import { getButtonStyles, type ButtonVariant } from "@/lib/appearance";
+import type { ButtonVariant } from "@/lib/appearance";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
+import { getGradientButtonStyle } from "@/app/components/gradientButtonStyle";
 
 interface MenuButtonProps {
   onClick: () => void;
@@ -16,13 +17,9 @@ interface MenuButtonProps {
  * Design System:
  * - primary: Standard menu buttons - used for most actions
  * - cta: Call-to-action for the MOST important action - use sparingly, ideally only once per screen
- *
- * Gradient/border colors come from the canonical getButtonStyles (lib/appearance.ts),
- * the same source the modal CTA buttons use, so a palette change reaches every button.
  */
 export function MenuButton({ onClick, children, badge, variant = "primary", dataTestId }: MenuButtonProps) {
   const colors = useAppearanceColors();
-  const buttonStyle = getButtonStyles(colors)[variant];
 
   return (
     <div className="relative group">
@@ -41,13 +38,8 @@ export function MenuButton({ onClick, children, badge, variant = "primary", data
           backdrop-blur-sm
         "
         style={{
-          backgroundImage: `linear-gradient(to bottom, ${buttonStyle.gradient.from}, ${buttonStyle.gradient.to})`,
-          borderTopColor: buttonStyle.border.top,
-          borderBottomColor: buttonStyle.border.bottom,
-          borderLeftColor: buttonStyle.border.sides,
-          borderRightColor: buttonStyle.border.sides,
+          ...getGradientButtonStyle(colors, variant),
           color: "white",
-          textShadow: "0 2px 4px rgba(0,0,0,0.4)",
           letterSpacing: "0.15em",
         }}
       >

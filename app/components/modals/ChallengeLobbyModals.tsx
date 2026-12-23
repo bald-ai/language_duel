@@ -3,18 +3,9 @@
 import dynamic from "next/dynamic";
 import type { useChallengeLobby } from "@/hooks/useChallengeLobby";
 
-const ChallengeModal = dynamic(
-  () => import("@/app/components/modals/ChallengeModal").then((mod) => mod.ChallengeModal),
-  { loading: () => null }
-);
-const WaitingModal = dynamic(
-  () => import("@/app/components/modals/WaitingModal").then((mod) => mod.WaitingModal),
-  { loading: () => null }
-);
-const JoiningModal = dynamic(
-  () => import("@/app/components/modals/JoiningModal").then((mod) => mod.JoiningModal),
-  { loading: () => null }
-);
+const ChallengeModal = dynamic(() => import("@/app/components/modals/ChallengeModal").then((mod) => mod.ChallengeModal));
+const WaitingModal = dynamic(() => import("@/app/components/modals/WaitingModal").then((mod) => mod.WaitingModal));
+const JoiningModal = dynamic(() => import("@/app/components/modals/JoiningModal").then((mod) => mod.JoiningModal));
 
 interface ChallengeLobbyModalsProps {
   lobby: ReturnType<typeof useChallengeLobby>;

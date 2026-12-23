@@ -64,7 +64,7 @@ describe("weekly goal theme markers", () => {
           pickerTheme("theme_2", "Travel"),
         ]}
         selectedThemeIds={[]}
-        onConfirmSelection={vi.fn()}
+        onThemeIdsChange={vi.fn()}
         onCreateTheme={vi.fn()}
       />
     );

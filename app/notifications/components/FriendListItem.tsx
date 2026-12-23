@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { formatVisibleUser } from "@/lib/userDisplay";
 import type { FriendWithDetails } from "@/convex/friends";
-import { UserAvatar } from "./UserAvatar";
+import { FriendsPanelAvatar } from "./FriendsPanelAvatar";
 
 interface FriendListItemProps {
   friend: FriendWithDetails;
@@ -330,7 +330,7 @@ function FriendAvatar({ friend }: Pick<FriendListItemProps, "friend">) {
   const colors = useAppearanceColors();
   return (
     <div className="relative">
-      <UserAvatar
+      <FriendsPanelAvatar
         user={friend}
         imageUrl={friend.imageUrl}
         size="medium"

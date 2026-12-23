@@ -8,7 +8,7 @@ const AVATAR_SIZES = {
   medium: { className: "w-10 h-10", pixels: 40 },
 } as const;
 
-interface UserAvatarProps {
+interface FriendsPanelAvatarProps {
   user: VisibleUser;
   imageUrl?: string;
   size: keyof typeof AVATAR_SIZES;
@@ -16,7 +16,7 @@ interface UserAvatarProps {
 }
 
 /** Round profile picture, or the user's initials when there is none. */
-export function UserAvatar({ user, imageUrl, size, backgroundColor }: UserAvatarProps) {
+export function FriendsPanelAvatar({ user, imageUrl, size, backgroundColor }: FriendsPanelAvatarProps) {
   const { className, pixels } = AVATAR_SIZES[size];
   return (
     <div

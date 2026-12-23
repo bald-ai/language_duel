@@ -1,8 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
 import type { CSSProperties, ReactNode } from "react";
-import { createPortal } from "react-dom";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { DuelDifficultyPreset } from "@/lib/difficultyUtils";
 import type { DuelMode } from "@/lib/duelMode";
@@ -13,6 +11,7 @@ import { OpponentSelector } from "./OpponentSelector";
 import { DifficultySelector } from "./DifficultySelector";
 import { CheckmarkIcon } from "@/app/components/icons";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
+import { fadeColor } from "@/app/components/themeCssVars";
 import { formatVisibleUser } from "@/lib/userDisplay";
 import { DUEL_DIFFICULTY_OPTIONS, DUEL_MODE_OPTIONS } from "./challengeOptions";
 import type { ThemeColors } from "@/lib/appearance";
@@ -22,12 +21,8 @@ import type {
   LobbyUser,
   PendingChallenge,
 } from "@/hooks/challengeLobby/types";
-
+import { ModalPortal } from "./ModalPortal";
 import { useChallengeWizard, type WizardStep } from "./useChallengeWizard";
-
-const emptySubscribe = () => () => undefined;
-const getClientSnapshot = () => true;
-const getServerSnapshot = () => false;
 
 interface ChallengeModalProps {
   users: LobbyUser[] | undefined;
@@ -63,10 +58,6 @@ const STEP_LABEL: Record<WizardStep, string> = {
 const stepPromptClassName =
   "mb-5 text-center text-xs font-bold uppercase tracking-widest";
 
-function translucent(color: string, percentage: number) {
-  return `color-mix(in srgb, ${color} ${percentage}%, transparent)`;
-}
-
 export function ChallengeModal({
   users,
   viewer,
@@ -90,7 +81,6 @@ export function ChallengeModal({
     isTransitioning, handleBack, handleSelectOpponent, handleThemeIdsChange, handleSelectMode,
     handleSelectDifficulty, handleCreateChallenge, handleNext, flowClassName, primaryDisabled, primaryLabel,
   } = wizard;
-  const isMounted = useSyncExternalStore(emptySubscribe, getClientSnapshot, getServerSnapshot);
 
   const ctaButtonStyle: CSSProperties = {
     backgroundImage: `linear-gradient(to bottom, ${colors.cta.light}, ${colors.cta.dark})`,
@@ -99,140 +89,137 @@ export function ChallengeModal({
     boxShadow: `0 8px 20px ${colors.cta.glow}`,
   };
 
-  if (!isMounted) {
-    return null;
-  }
-
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[70] overflow-y-auto bg-black/50"
-      data-modal-shell="true"
-      data-testid="duel-modal"
-    >
-      <div className="flex min-h-full items-center justify-center p-4">
-        <div
-          className="flex min-h-0 flex-col overflow-hidden rounded-[24px]"
-          style={{
-            width: "calc(100vw - 32px)",
-            maxWidth: 448,
-            height: "min(600px, calc(100dvh - 32px))",
-            maxHeight: "min(90dvh, calc(100dvh - 32px))",
-            backgroundColor: colors.background.elevated,
-            boxShadow: `0 24px 70px ${colors.primary.glow}`,
-          }}
-        >
+  return (
+    <ModalPortal>
+      <div
+        className="fixed inset-0 z-[70] overflow-y-auto bg-black/50"
+        data-modal-shell="true"
+        data-testid="duel-modal"
+      >
+        <div className="flex min-h-full items-center justify-center p-4">
           <div
-            className="flex flex-shrink-0 items-center justify-between gap-2 border-b px-4 py-4"
-            style={{ borderColor: translucent(colors.text.muted, 12) }}
-          >
-            {!isFirst ? (
-              <button
-                type="button"
-                onClick={handleBack}
-                disabled={isTransitioning}
-                className="grid h-10 w-10 place-items-center rounded-full transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-45"
-                style={{ color: colors.text.muted }}
-                aria-label="Back"
-                data-testid="duel-modal-back"
-              >
-                <BackIcon />
-              </button>
-            ) : (
-              <span className="h-10 w-10" aria-hidden="true" />
-            )}
-
-            <h2
-              className="title-font text-center text-[22px] font-bold leading-tight"
-              style={{ color: colors.text.DEFAULT }}
-            >
-              {isSelfSelected ? "Solo Practice" : "Create Challenge"}
-            </h2>
-
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isJoiningDuel || isCreatingChallenge}
-              className="grid h-10 w-10 place-items-center rounded-full transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-45"
-              style={{ color: colors.text.muted }}
-              aria-label="Cancel"
-              data-testid="duel-modal-cancel"
-            >
-              <CloseIcon />
-            </button>
-          </div>
-
-          <div
-            className="flex min-h-0 flex-1 flex-col overflow-hidden"
-            style={{ backgroundColor: translucent(colors.text.muted, 4) }}
-          >
-            <div
-              className="flex-shrink-0 px-7 py-5"
-              style={{ backgroundColor: translucent(colors.text.muted, 4) }}
-            >
-              <WizardProgress steps={steps} activeStep={activeStep} colors={colors} />
-            </div>
-
-            <div
-              className={`flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-6 ${flowClassName}`}
-            >
-              <p className={stepPromptClassName} style={{ color: colors.text.muted }}>
-                {STEP_PROMPT[activeStep]}
-              </p>
-
-              <section
-                className="flex min-h-0 flex-1 flex-col"
-                data-testid={`duel-modal-step-${activeStep}`}
-              >
-                <StepBody
-                  activeStep={activeStep}
-                  colors={colors}
-                  users={users}
-                  viewer={viewer}
-                  themes={themes}
-                  selectedOpponentId={selectedOpponentId}
-                  selectedOpponent={selectedOpponent}
-                  selectedThemeIds={selectedThemeIds}
-                  selectedDifficulty={selectedDifficulty}
-                  selectedMode={selectedMode}
-                  isSelfSelected={isSelfSelected}
-                  isRelaySelected={isRelaySelected}
-                  disabledModes={disabledModes}
-                  pendingChallenges={pendingChallenges}
-                  isJoiningDuel={isJoiningDuel}
-                  onSelectOpponent={handleSelectOpponent}
-                  onThemeIdsChange={handleThemeIdsChange}
-                  onSelectMode={handleSelectMode}
-                  onSelectDifficulty={handleSelectDifficulty}
-                  onAcceptChallenge={onAcceptChallenge}
-                  onDeclineChallenge={onDeclineChallenge}
-                  onNavigateToThemes={onNavigateToThemes}
-                />
-              </section>
-            </div>
-          </div>
-
-          <div
-            className={`flex-shrink-0 border-t p-4 ${flowClassName}`}
+            className="flex min-h-0 flex-col overflow-hidden rounded-[24px]"
             style={{
+              width: "calc(100vw - 32px)",
+              maxWidth: 448,
+              height: "min(600px, calc(100dvh - 32px))",
+              maxHeight: "min(90dvh, calc(100dvh - 32px))",
               backgroundColor: colors.background.elevated,
-              borderColor: translucent(colors.text.muted, 12),
+              boxShadow: `0 24px 70px ${colors.primary.glow}`,
             }}
           >
-            <button
-              type="button"
-              onClick={isConfirm ? handleCreateChallenge : handleNext}
-              disabled={primaryDisabled}
-              className="w-full rounded-2xl px-4 py-4 text-sm font-bold uppercase tracking-widest transition hover:brightness-110 active:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50 sm:text-base"
-              style={ctaButtonStyle}
-              data-testid={isConfirm ? "duel-modal-create" : "duel-modal-next"}
+            <div
+              className="flex flex-shrink-0 items-center justify-between gap-2 border-b px-4 py-4"
+              style={{ borderColor: fadeColor(colors.text.muted, 12) }}
             >
-              {primaryLabel}
-            </button>
+              {!isFirst ? (
+                <button
+                  type="button"
+                  onClick={handleBack}
+                  disabled={isTransitioning}
+                  className="grid h-10 w-10 place-items-center rounded-full transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-45"
+                  style={{ color: colors.text.muted }}
+                  aria-label="Back"
+                  data-testid="duel-modal-back"
+                >
+                  <BackIcon />
+                </button>
+              ) : (
+                <span className="h-10 w-10" aria-hidden="true" />
+              )}
+
+              <h2
+                className="title-font text-center text-[22px] font-bold leading-tight"
+                style={{ color: colors.text.DEFAULT }}
+              >
+                {isSelfSelected ? "Solo Practice" : "Create Challenge"}
+              </h2>
+
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={isJoiningDuel || isCreatingChallenge}
+                className="grid h-10 w-10 place-items-center rounded-full transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-45"
+                style={{ color: colors.text.muted }}
+                aria-label="Cancel"
+                data-testid="duel-modal-cancel"
+              >
+                <CloseIcon />
+              </button>
+            </div>
+
+            <div
+              className="flex min-h-0 flex-1 flex-col overflow-hidden"
+              style={{ backgroundColor: fadeColor(colors.text.muted, 4) }}
+            >
+              <div
+                className="flex-shrink-0 px-7 py-5"
+                style={{ backgroundColor: fadeColor(colors.text.muted, 4) }}
+              >
+                <WizardProgress steps={steps} activeStep={activeStep} colors={colors} />
+              </div>
+
+              <div
+                className={`flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-6 ${flowClassName}`}
+              >
+                <p className={stepPromptClassName} style={{ color: colors.text.muted }}>
+                  {STEP_PROMPT[activeStep]}
+                </p>
+
+                <section
+                  className="flex min-h-0 flex-1 flex-col"
+                  data-testid={`duel-modal-step-${activeStep}`}
+                >
+                  <StepBody
+                    activeStep={activeStep}
+                    colors={colors}
+                    users={users}
+                    viewer={viewer}
+                    themes={themes}
+                    selectedOpponentId={selectedOpponentId}
+                    selectedOpponent={selectedOpponent}
+                    selectedThemeIds={selectedThemeIds}
+                    selectedDifficulty={selectedDifficulty}
+                    selectedMode={selectedMode}
+                    isSelfSelected={isSelfSelected}
+                    isRelaySelected={isRelaySelected}
+                    disabledModes={disabledModes}
+                    pendingChallenges={pendingChallenges}
+                    isJoiningDuel={isJoiningDuel}
+                    onSelectOpponent={handleSelectOpponent}
+                    onThemeIdsChange={handleThemeIdsChange}
+                    onSelectMode={handleSelectMode}
+                    onSelectDifficulty={handleSelectDifficulty}
+                    onAcceptChallenge={onAcceptChallenge}
+                    onDeclineChallenge={onDeclineChallenge}
+                    onNavigateToThemes={onNavigateToThemes}
+                  />
+                </section>
+              </div>
+            </div>
+
+            <div
+              className={`flex-shrink-0 border-t p-4 ${flowClassName}`}
+              style={{
+                backgroundColor: colors.background.elevated,
+                borderColor: fadeColor(colors.text.muted, 12),
+              }}
+            >
+              <button
+                type="button"
+                onClick={isConfirm ? handleCreateChallenge : handleNext}
+                disabled={primaryDisabled}
+                className="w-full rounded-2xl px-4 py-4 text-sm font-bold uppercase tracking-widest transition hover:brightness-110 active:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50 sm:text-base"
+                style={ctaButtonStyle}
+                data-testid={isConfirm ? "duel-modal-create" : "duel-modal-next"}
+              >
+                {primaryLabel}
+              </button>
+            </div>
           </div>
         </div>
       </div>
-    </div>,
-    document.body
+    </ModalPortal>
   );
 }
 
@@ -285,9 +272,9 @@ function WizardProgress({
         const isDone = index < activeIndex;
         const isActive = index === activeIndex;
         const lineBeforeColor =
-          index <= activeIndex ? colors.primary.DEFAULT : translucent(colors.primary.DEFAULT, 24);
+          index <= activeIndex ? colors.primary.DEFAULT : fadeColor(colors.primary.DEFAULT, 24);
         const lineAfterColor =
-          index < activeIndex ? colors.primary.DEFAULT : translucent(colors.primary.DEFAULT, 24);
+          index < activeIndex ? colors.primary.DEFAULT : fadeColor(colors.primary.DEFAULT, 24);
         const dotStyle = progressDotStyle(colors, isDone, isActive);
 
         return (
@@ -400,14 +387,10 @@ function StepBody(args: StepBodyArgs): ReactNode {
       return (
         <ThemeSelector
           compact
-          fillHeight
           themes={themes}
           selectedThemeIds={selectedThemeIds}
-          draftThemeIds={selectedThemeIds}
-          onDraftThemeIdsChange={onThemeIdsChange}
-          onConfirmSelection={() => {}}
+          onThemeIdsChange={onThemeIdsChange}
           onCreateTheme={onNavigateToThemes}
-          hideConfirmButton
           itemTestIdPrefix="duel-modal-theme"
         />
       );
@@ -418,7 +401,6 @@ function StepBody(args: StepBodyArgs): ReactNode {
           onSelectMode={onSelectMode}
           dataTestIdPrefix="duel-modal-mode"
           disabledModes={disabledModes}
-          layout="rows"
         />
       );
     case "difficulty":
@@ -472,7 +454,7 @@ function ReviewSummary({ args }: { args: StepBodyArgs }) {
           style={{
             borderBottom:
               index < rows.length - 1
-                ? `1px solid ${translucent(colors.primary.DEFAULT, 13)}`
+                ? `1px solid ${fadeColor(colors.primary.DEFAULT, 13)}`
                 : "none",
           }}
         >
@@ -496,39 +478,36 @@ function ReviewSummary({ args }: { args: StepBodyArgs }) {
 }
 
 function progressDotStyle(colors: ThemeColors, isDone: boolean, isActive: boolean): CSSProperties {
-  return isDone
-          ? {
-              backgroundColor: colors.primary.DEFAULT,
-              borderColor: colors.primary.DEFAULT,
-              color: "#ffffff",
-            }
-          : isActive
-          ? {
-              backgroundColor: colors.cta.DEFAULT,
-              borderColor: colors.cta.DEFAULT,
-              color: "#ffffff",
-              boxShadow: `0 0 0 4px ${translucent(colors.cta.DEFAULT, 16)}`,
-            }
-          : {
-              backgroundColor: colors.background.elevated,
-              borderColor: translucent(colors.primary.DEFAULT, 35),
-              color: colors.text.muted,
-              boxShadow: "0 0 0 4px rgba(255, 255, 255, 0.9)",
-            };
+  if (isDone) {
+    return {
+      backgroundColor: colors.primary.DEFAULT,
+      borderColor: colors.primary.DEFAULT,
+      color: "#ffffff",
+    };
+  }
+  if (isActive) {
+    return {
+      backgroundColor: colors.cta.DEFAULT,
+      borderColor: colors.cta.DEFAULT,
+      color: "#ffffff",
+      boxShadow: `0 0 0 4px ${fadeColor(colors.cta.DEFAULT, 16)}`,
+    };
+  }
+  return {
+    backgroundColor: colors.background.elevated,
+    borderColor: fadeColor(colors.primary.DEFAULT, 35),
+    color: colors.text.muted,
+    boxShadow: "0 0 0 4px rgba(255, 255, 255, 0.9)",
+  };
 }
 
 function reviewOpponentLabel(isSelfSelected: boolean, selectedOpponent: LobbyUser | null): string {
-  return isSelfSelected
-    ? "Solo practice"
-    : selectedOpponent
-    ? formatVisibleUser(selectedOpponent, "Unknown")
-    : "—";
-
+  if (isSelfSelected) return "Solo practice";
+  return selectedOpponent ? formatVisibleUser(selectedOpponent, "Unknown") : "—";
 }
 
 function reviewThemeLabel(themes: ModalTheme[] | undefined, selectedThemeIds: Id<"themes">[]): string {
   return selectedThemeIds.length === 1
-      ? themes?.find((theme) => theme._id === selectedThemeIds[0])?.name ?? "1 theme"
-      : `${selectedThemeIds.length} themes`;
-
+    ? themes?.find((theme) => theme._id === selectedThemeIds[0])?.name ?? "1 theme"
+    : `${selectedThemeIds.length} themes`;
 }

@@ -32,7 +32,6 @@ interface DuelModeOption {
   label: string;
   description: string;
   icon: string;
-  selectedTone: "primary" | "secondary";
 }
 
 export const DUEL_MODE_OPTIONS: DuelModeOption[] = [
@@ -41,27 +40,23 @@ export const DUEL_MODE_OPTIONS: DuelModeOption[] = [
     label: DUEL_MODE_LABELS.pvp,
     description: "Sabotages · compete",
     icon: "⚔️",
-    selectedTone: "primary",
   },
   {
     mode: "pve",
     label: DUEL_MODE_LABELS.pve,
     description: "Hints · cooperate",
     icon: "🤝",
-    selectedTone: "secondary",
   },
   {
     mode: "relay",
     label: DUEL_MODE_LABELS.relay,
     description: "Take turns · hand off rounds",
     icon: "🏃",
-    selectedTone: "primary",
   },
   {
     mode: "tbt",
     label: DUEL_MODE_LABELS.tbt,
     description: "Take turns · build sentences together",
     icon: "👥",
-    selectedTone: "secondary",
   },
 ];

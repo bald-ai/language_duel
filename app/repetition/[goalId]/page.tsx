@@ -240,7 +240,6 @@ function RepetitionLaunchActions({
           onSelectMode={setSelectedMode}
           dataTestIdPrefix="repetition-mode"
           allowedModes={LIMITED_LIVES_DUEL_MODES}
-          layout="rows"
         />
       )}
       <div

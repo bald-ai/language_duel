@@ -4,7 +4,8 @@ import { formatDuration } from "@/lib/displayFormat";
 import { calculateAccuracy } from "@/lib/scoring";
 import { ACCURACY_THRESHOLDS } from "../constants";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
-import { actionButtonClassName, getPrimaryActionStyle } from "@/app/components/modals/modalButtonStyles";
+import { getGradientButtonStyle } from "@/app/components/gradientButtonStyle";
+import { actionButtonClassName } from "@/app/components/modals/modalButtonStyles";
 
 interface CompletionScreenProps {
   questionsAnswered: number;
@@ -27,7 +28,7 @@ export function CompletionScreen({
   exitLabel = "Back to Home",
 }: CompletionScreenProps) {
   const colors = useAppearanceColors();
-  const primaryActionStyle = getPrimaryActionStyle(colors);
+  const primaryActionStyle = getGradientButtonStyle(colors, "primary");
   const accuracy = calculateAccuracy(correctAnswers, questionsAnswered);
 
   const getAccuracyStyle = () => {

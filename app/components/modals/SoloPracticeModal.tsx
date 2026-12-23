@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import type { Id } from "@/convex/_generated/dataModel";
 import { ModalShell } from "./ModalShell";
 import { ThemeSelector } from "./ThemeSelector";
 import { ModeSelectionButton } from "./ModeSelectionButton";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
+import { getGradientButtonStyle } from "@/app/components/gradientButtonStyle";
 import { cssVarColors as colors } from "@/app/components/themeCssVars";
 import {
   DEFAULT_SOLO_STUDY_DURATION,
@@ -15,7 +16,6 @@ import {
 } from "@/lib/soloLearnTimer";
 import {
   actionButtonClassName,
-  getCtaActionStyle,
   outlineButtonClassName,
   getOutlineButtonStyle,
 } from "./modalButtonStyles";
@@ -83,27 +83,18 @@ export function SoloPracticeModal({
   );
 }
 
+function keepExistingThemeIds(themeIds: Id<"themes">[] = [], themes: ModalTheme[] = []) {
+  const existingThemeIds = new Set(themes.map((theme) => theme._id));
+  return themeIds.filter((themeId) => existingThemeIds.has(themeId));
+}
+
 function useSoloPracticeSetup({
   themes, initialThemeIds, initialDraftThemeIds, initialMode, forceThemeSelectorFirst, onContinue,
 }: Pick<SoloPracticeModalProps, "themes" | "initialThemeIds" | "initialDraftThemeIds" | "initialMode" | "onContinue"> & {
   forceThemeSelectorFirst: boolean;
 }) {
-  const resolvedInitialThemeIds = useMemo(() => {
-    if (!initialThemeIds || initialThemeIds.length === 0 || !themes || themes.length === 0) {
-      return [] as Id<"themes">[];
-    }
-    const availableThemeIds = new Set(themes.map((theme) => theme._id));
-    return initialThemeIds.filter((themeId) => availableThemeIds.has(themeId));
-  }, [initialThemeIds, themes]);
-  const resolvedInitialDraftThemeIds = useMemo(() => {
-    const requestedThemeIds = initialDraftThemeIds ?? [];
-    if (requestedThemeIds.length === 0 || !themes || themes.length === 0) {
-      return [] as Id<"themes">[];
-    }
-    const availableThemeIds = new Set(themes.map((theme) => theme._id));
-    return requestedThemeIds.filter((themeId) => availableThemeIds.has(themeId));
-  }, [initialDraftThemeIds, themes]);
-  const [draftThemeIds, setDraftThemeIds] = useState<Id<"themes">[]>(resolvedInitialDraftThemeIds);
+  const resolvedInitialThemeIds = keepExistingThemeIds(initialThemeIds, themes);
+  const [draftThemeIds, setDraftThemeIds] = useState(() => keepExistingThemeIds(initialDraftThemeIds, themes));
   const [selectedThemeIds, setSelectedThemeIds] = useState<Id<"themes">[]>([]);
   const [ignoreInitialThemes, setIgnoreInitialThemes] = useState(forceThemeSelectorFirst);
   const [selectedMode, setSelectedMode] = useState<SoloMode | null>(initialMode ?? "learn_practice");
@@ -135,7 +126,7 @@ function useSoloPracticeSetup({
   };
 
   return {
-    draftThemeIds, setDraftThemeIds, selectedThemeIds, effectiveThemeIds, isThemeSelectorStep,
+    draftThemeIds, setDraftThemeIds, effectiveThemeIds, isThemeSelectorStep,
     selectedMode, setSelectedMode, selectedDuration, setSelectedDuration,
     handleConfirmThemeSelection, handleContinue, handleBack,
   };
@@ -146,7 +137,7 @@ type SoloPracticeSetup = ReturnType<typeof useSoloPracticeSetup>;
 function SoloThemeSelection({ themes, themeSelectorNotice, hideCreateThemeButton, onClose, onNavigateToThemes, setup }:
   Pick<SoloPracticeModalProps, "themes" | "themeSelectorNotice" | "hideCreateThemeButton" | "onClose" | "onNavigateToThemes"> & { setup: SoloPracticeSetup }) {
   const colors = useAppearanceColors();
-  const { selectedThemeIds, draftThemeIds, setDraftThemeIds, handleConfirmThemeSelection } = setup;
+  const { draftThemeIds, setDraftThemeIds, handleConfirmThemeSelection } = setup;
   return (
     <>
       <p className="text-sm text-center mb-4" style={{ color: colors.text.muted }}>
@@ -167,12 +158,9 @@ function SoloThemeSelection({ themes, themeSelectorNotice, hideCreateThemeButton
       <div className="max-h-80 overflow-y-auto pr-3">
         <ThemeSelector
           themes={themes}
-          selectedThemeIds={selectedThemeIds}
-          onConfirmSelection={handleConfirmThemeSelection}
+          selectedThemeIds={draftThemeIds}
+          onThemeIdsChange={setDraftThemeIds}
           onCreateTheme={onNavigateToThemes}
-          draftThemeIds={draftThemeIds}
-          onDraftThemeIdsChange={setDraftThemeIds}
-          hideConfirmButton
           hideCreateThemeButton={hideCreateThemeButton}
         />
       </div>
@@ -182,7 +170,7 @@ function SoloThemeSelection({ themes, themeSelectorNotice, hideCreateThemeButton
           onClick={() => handleConfirmThemeSelection(draftThemeIds)}
           disabled={draftThemeIds.length === 0}
           className={actionButtonClassName}
-          style={getCtaActionStyle(colors)}
+          style={getGradientButtonStyle(colors, "cta")}
           data-testid="theme-selector-confirm"
         >
           Continue to Mode
@@ -264,7 +252,7 @@ function SoloModeSelection({ themes, onClose, setup }:
         onClick={handleContinue}
         disabled={!selectedMode}
         className={`${actionButtonClassName} mt-6`}
-        style={getCtaActionStyle(colors)}
+        style={getGradientButtonStyle(colors, "cta")}
         data-testid="solo-modal-continue"
       >
         {selectedMode === "practice_only" ? "Start Practice" : "Start Learning"}

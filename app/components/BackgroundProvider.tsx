@@ -56,6 +56,3 @@ export function useBackground() {
 
   return context;
 }
-
-// Export default background constant
-export { DEFAULT_BACKGROUND };

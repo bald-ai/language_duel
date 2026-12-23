@@ -33,7 +33,7 @@ describe("ThemeSelector grouped sections", () => {
           sentenceTheme("theme_sentence", "Shopping Sentences"),
         ]}
         selectedThemeIds={[]}
-        onConfirmSelection={vi.fn()}
+        onThemeIdsChange={vi.fn()}
         onCreateTheme={vi.fn()}
       />
     );
@@ -49,7 +49,7 @@ describe("ThemeSelector grouped sections", () => {
       <ThemeSelector
         themes={[wordTheme("theme_word", "Commonly Used")]}
         selectedThemeIds={[]}
-        onConfirmSelection={vi.fn()}
+        onThemeIdsChange={vi.fn()}
         onCreateTheme={vi.fn()}
       />
     );
@@ -92,51 +92,45 @@ describe("ThemeSelector grouped sections", () => {
   });
   it.each([false, true])("renders loading and empty states in compact=%s", compact => {
     const create = vi.fn();
-    const props = { compact, selectedThemeIds: [], onConfirmSelection: vi.fn(), onCreateTheme: create };
+    const props = { compact, selectedThemeIds: [], onThemeIdsChange: vi.fn(), onCreateTheme: create };
     const view = render(<ThemeSelector {...props} themes={undefined} />);
     expect(screen.getByText("Loading themes...")).toBeInTheDocument();
-    view.rerender(<ThemeSelector {...props} themes={[]} emptyMessage="Build a library" />);
-    expect(screen.getByText("Build a library")).toBeInTheDocument();
+    expect(screen.queryByTestId("theme-selector-create")).toBeNull();
+    view.rerender(<ThemeSelector {...props} themes={[]} />);
+    expect(screen.getByText("No themes available yet.")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("theme-selector-create"));
     expect(create).toHaveBeenCalledOnce();
     view.rerender(<ThemeSelector {...props} themes={[]} hideCreateThemeButton />);
     expect(screen.queryByTestId("theme-selector-create")).toBeNull();
   });
-  it("toggles local selections and confirms only the retained theme IDs", () => {
-    const confirm = vi.fn();
-    const themes = [wordTheme("theme_word", "Words"), sentenceTheme("theme_sentence", "Sentences")];
-    themes[0].itemCount = 1; themes[1].itemCount = 1;
-    useWeeklyGoalThemeIdsMock.mockReturnValue(new Set(["theme_sentence"]));
-    render(<ThemeSelector themes={themes} selectedThemeIds={[]} onConfirmSelection={confirm} onCreateTheme={vi.fn()} confirmLabel="Start these themes" />);
-    const button = screen.getByTestId("theme-selector-confirm") as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
-    expect(screen.getByText("1 word")).toBeInTheDocument(); expect(screen.getByText("1 round")).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("theme-selector-item-theme_word"));
-    fireEvent.click(screen.getByTestId("theme-selector-item-theme_sentence"));
-    fireEvent.click(screen.getByTestId("theme-selector-item-theme_word"));
-    expect(button.disabled).toBe(false);
-    fireEvent.click(button);
-    expect(confirm).toHaveBeenCalledExactlyOnceWith(["theme_sentence"]);
+  it("counts words and rounds, in singular for one", () => {
+    const themes = [
+      wordTheme("one_word", "A"), wordTheme("words", "B"), sentenceTheme("one_round", "C"), sentenceTheme("rounds", "D"),
+    ];
+    themes[0].itemCount = 1; themes[2].itemCount = 1;
+    render(<ThemeSelector themes={themes} selectedThemeIds={[]} onThemeIdsChange={vi.fn()} onCreateTheme={vi.fn()} />);
+    for (const count of ["1 word", "5 words", "1 round", "7 rounds"]) expect(screen.getByText(count)).toBeInTheDocument();
   });
-  it("reports controlled changes without replacing the parent's selected IDs", () => {
+  it.each([false, true])("adds and removes themes from the parent's selection in compact=%s", compact => {
     const change = vi.fn();
     const themes = [wordTheme("theme_word", "Travel"), sentenceTheme("theme_sentence", "Trips")];
-    const props = { themes, selectedThemeIds: [], draftThemeIds: [themes[0]._id], onDraftThemeIdsChange: change, onConfirmSelection: vi.fn(), onCreateTheme: vi.fn(), compact: true, fillHeight: true };
-    const view = render(<ThemeSelector {...props} />);
-    expect(screen.getByText("Selected:")).toHaveTextContent("Selected: Travel");
+    const props = { themes, compact, onThemeIdsChange: change, onCreateTheme: vi.fn() };
+    const view = render(<ThemeSelector {...props} selectedThemeIds={[themes[0]._id]} />);
+    expect(screen.getByTestId("theme-selector-item-theme_word")).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByTestId("theme-selector-item-theme_sentence"));
     expect(change).toHaveBeenCalledExactlyOnceWith(["theme_word", "theme_sentence"]);
-    expect(screen.getByText("Selected:")).toHaveTextContent("Selected: Travel");
-    view.rerender(<ThemeSelector {...props} draftThemeIds={themes.map(t => t._id)} />);
-    expect(screen.getByText("2 themes")).toBeInTheDocument();
+    view.rerender(<ThemeSelector {...props} selectedThemeIds={themes.map(t => t._id)} />);
     fireEvent.click(screen.getByTestId("theme-selector-item-theme_word"));
     expect(change).toHaveBeenLastCalledWith(["theme_sentence"]);
-    view.rerender(<ThemeSelector {...props} draftThemeIds={[]} />);
+  });
+  it("sums up the selection below the compact list", () => {
+    const themes = [wordTheme("theme_word", "Travel"), sentenceTheme("theme_sentence", "Trips")];
+    const props = { themes, compact: true, onThemeIdsChange: vi.fn(), onCreateTheme: vi.fn() };
+    const view = render(<ThemeSelector {...props} selectedThemeIds={[themes[0]._id]} />);
+    expect(screen.getByText("Selected:")).toHaveTextContent("Selected: Travel");
+    view.rerender(<ThemeSelector {...props} selectedThemeIds={themes.map(t => t._id)} />);
+    expect(screen.getByText("Selected:")).toHaveTextContent("Selected: 2 themes");
+    view.rerender(<ThemeSelector {...props} selectedThemeIds={[]} />);
     expect(screen.queryByText("Selected:")).toBeNull();
   });
-  it("can hide the standalone confirm action", () => {
-    render(<ThemeSelector themes={[wordTheme("theme_word", "Travel")]} selectedThemeIds={[]} onConfirmSelection={vi.fn()} onCreateTheme={vi.fn()} hideConfirmButton />);
-    expect(screen.queryByTestId("theme-selector-confirm")).toBeNull();
-  });
-
 });

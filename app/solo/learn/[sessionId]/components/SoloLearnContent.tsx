@@ -5,7 +5,8 @@ import { getSoloLearnTimerLabel, shouldShowSoloLearnTimer } from "@/lib/soloLear
 import type { ThemeColors } from "@/lib/appearance";
 import type { SessionItem } from "@/lib/sessionItems";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
-import { actionButtonClassName, getCtaActionStyle } from "@/app/components/modals/modalButtonStyles";
+import { getGradientButtonStyle } from "@/app/components/gradientButtonStyle";
+import { actionButtonClassName } from "@/app/components/modals/modalButtonStyles";
 import { SoloPageShell } from "@/app/solo/components/SoloPageShell";
 import { SoloExitButton } from "@/app/solo/components/SoloExitButton";
 import { SoloHeader } from "@/app/solo/components/SoloHeader";
@@ -152,7 +153,7 @@ export function SoloLearnContent({
           <button
             onClick={onSkip}
             className={actionButtonClassName}
-            style={getCtaActionStyle(colors)}
+            style={getGradientButtonStyle(colors, "cta")}
             data-testid="solo-learn-skip"
           >
             Skip to Practice {"->"}

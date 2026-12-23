@@ -9,7 +9,7 @@ import { formatVisibleUser } from "@/lib/userDisplay";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/errors";
 import { Spinner } from "@/app/components/Spinner";
-import { UserAvatar } from "./UserAvatar";
+import { FriendsPanelAvatar } from "./FriendsPanelAvatar";
 
 /**
  * AddFriendSection - Search and add friends
@@ -90,7 +90,7 @@ export function AddFriendSection() {
                                     className="flex items-center gap-3 p-2 rounded-lg"
                                     style={{ backgroundColor: `${colors.background.DEFAULT}60` }}
                                 >
-                                    <UserAvatar
+                                    <FriendsPanelAvatar
                                         user={user}
                                         imageUrl={user.imageUrl}
                                         size="small"

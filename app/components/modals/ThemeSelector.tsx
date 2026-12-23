@@ -1,13 +1,13 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { Id } from "@/convex/_generated/dataModel";
 import { WeeklyGoalThemeMarker } from "@/app/components/WeeklyGoalThemeMarker";
 import { useWeeklyGoalThemeIds } from "@/hooks/useWeeklyGoalThemeIds";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { CheckmarkIcon } from "@/app/components/icons";
-import type { ThemeColors } from "@/lib/appearance";
 import type { ModalTheme } from "./types";
+import { ChoiceRow } from "./ChoiceRow";
 
 type ThemeContentType = ModalTheme["contentType"];
 
@@ -37,51 +37,27 @@ function groupThemesByContentType(themes: ModalTheme[]): ThemeGroup[] {
   return groups.filter((group) => group.themes.length > 0);
 }
 
-function formatThemeItemCount(
-  count: number,
-  contentType: ThemeContentType,
-): string {
-  const unit =
-    contentType === "sentence"
-      ? count === 1
-        ? "round"
-        : "rounds"
-      : count === 1
-        ? "word"
-        : "words";
-  return `${count} ${unit}`;
+function formatThemeItemCount({ itemCount, contentType }: ModalTheme): string {
+  const unit = contentType === "sentence" ? "round" : "word";
+  return `${itemCount} ${unit}${itemCount === 1 ? "" : "s"}`;
 }
 
-function ThemeGroupHeader({
-  label,
-  contentType,
-  colors,
-  dataTestId,
-}: {
-  label: string;
-  contentType: ThemeContentType;
-  colors: ThemeColors;
-  dataTestId: string;
-}) {
+function ThemeGroupHeader({ group, dataTestId }: { group: ThemeGroup; dataTestId: string }) {
+  const colors = useAppearanceColors();
   // Sentence themes carry the secondary accent (mirrors the theme-list badges);
   // word themes stay neutral so the two groups read as clearly different.
-  const isSentence = contentType === "sentence";
-  const dotColor = isSentence ? colors.secondary.DEFAULT : colors.text.muted;
-  const labelColor = isSentence ? colors.secondary.dark : colors.text.muted;
+  const isSentence = group.contentType === "sentence";
   return (
-    <div
-      className="flex items-center gap-2 px-1 pt-1 pb-1.5"
-      data-testid={dataTestId}
-    >
+    <div className="flex items-center gap-2 px-1 pt-1 pb-1.5" data-testid={dataTestId}>
       <span
         className="w-2 h-2 rounded-full flex-shrink-0"
-        style={{ backgroundColor: dotColor }}
+        style={{ backgroundColor: isSentence ? colors.secondary.DEFAULT : colors.text.muted }}
       />
       <span
         className="text-[11px] font-bold uppercase tracking-wider"
-        style={{ color: labelColor }}
+        style={{ color: isSentence ? colors.secondary.dark : colors.text.muted }}
       >
-        {label}
+        {group.label}
       </span>
     </div>
   );
@@ -90,259 +66,94 @@ function ThemeGroupHeader({
 interface ThemeSelectorProps {
   themes: ModalTheme[] | undefined;
   selectedThemeIds: Id<"themes">[];
-  onConfirmSelection: (themeIds: Id<"themes">[]) => void;
+  onThemeIdsChange: (themeIds: Id<"themes">[]) => void;
   onCreateTheme: () => void;
-  emptyMessage?: string;
-  confirmLabel?: string;
-  draftThemeIds?: Id<"themes">[];
-  onDraftThemeIdsChange?: (themeIds: Id<"themes">[]) => void;
-  hideConfirmButton?: boolean;
   hideCreateThemeButton?: boolean;
-  /** Dense layout for embedding (e.g. the challenge modal): scroll cap + "Selected" summary footer. */
+  /** Dense rows that fill the challenge dialog, with a "Selected" summary below. */
   compact?: boolean;
-  /** Lets compact usage fill a fixed wizard body instead of using its default max-height cap. */
-  fillHeight?: boolean;
   /** Per-row testid prefix; each row is `${itemTestIdPrefix}-${themeId}`. */
   itemTestIdPrefix?: string;
 }
 
+/** Multi-select list of themes, split into words and sentences. */
 export function ThemeSelector({
   themes,
   selectedThemeIds,
-  onConfirmSelection,
+  onThemeIdsChange,
   onCreateTheme,
-  emptyMessage,
-  confirmLabel,
-  draftThemeIds: controlledDraftThemeIds,
-  onDraftThemeIdsChange,
-  hideConfirmButton,
-  hideCreateThemeButton,
+  hideCreateThemeButton = false,
   compact = false,
-  fillHeight,
   itemTestIdPrefix = "theme-selector-item",
 }: ThemeSelectorProps) {
   const colors = useAppearanceColors();
-  const [internalDraftThemeIds, setInternalDraftThemeIds] =
-    useState<Id<"themes">[]>(selectedThemeIds);
-  const draftThemeIds = controlledDraftThemeIds ?? internalDraftThemeIds;
-  const setDraftThemeIds = onDraftThemeIdsChange ?? setInternalDraftThemeIds;
   const goalThemeIds = useWeeklyGoalThemeIds();
-  const themeGroups = useMemo(
-    () => (themes ? groupThemesByContentType(themes) : []),
-    [themes],
-  );
+  const themeGroups = useMemo(() => groupThemesByContentType(themes ?? []), [themes]);
 
-  const handleToggleTheme = (themeId: Id<"themes">) => {
-    const nextThemeIds = draftThemeIds.includes(themeId)
-      ? draftThemeIds.filter((currentThemeId) => currentThemeId !== themeId)
-      : [...draftThemeIds, themeId];
-    setDraftThemeIds(nextThemeIds);
+  const toggleTheme = (themeId: Id<"themes">) => {
+    onThemeIdsChange(
+      selectedThemeIds.includes(themeId)
+        ? selectedThemeIds.filter((currentThemeId) => currentThemeId !== themeId)
+        : [...selectedThemeIds, themeId]
+    );
   };
 
-  if (!themes)
-    return <ThemeSelectorLoading colors={colors} compact={compact} />;
-  if (themes.length === 0) {
+  if (!themes?.length) {
     return (
-      <ThemeSelectorEmpty
-        colors={colors}
-        compact={compact}
-        emptyMessage={emptyMessage}
-        hideCreateThemeButton={hideCreateThemeButton}
-        onCreateTheme={onCreateTheme}
-      />
+      <div
+        className={`text-center border-2 rounded-2xl ${compact ? "p-4" : "p-6"}`}
+        style={{ backgroundColor: colors.background.DEFAULT, borderColor: colors.primary.dark }}
+      >
+        <p className="text-sm" style={{ color: colors.text.muted }}>
+          {themes ? "No themes available yet." : "Loading themes..."}
+        </p>
+        {themes && !hideCreateThemeButton && (
+          <button
+            onClick={onCreateTheme}
+            className={`border-2 rounded-xl py-2 text-sm font-bold uppercase tracking-widest transition hover:brightness-110 ${
+              compact ? "mt-3 px-4" : "mt-4 w-full"
+            }`}
+            style={{
+              backgroundColor: colors.background.elevated,
+              borderColor: colors.primary.dark,
+              color: colors.text.DEFAULT,
+            }}
+            data-testid="theme-selector-create"
+          >
+            {compact ? "Create Theme" : "Create your first theme"}
+          </button>
+        )}
+      </div>
     );
   }
-  const listProps = {
-    colors,
-    themeGroups,
-    draftThemeIds,
-    goalThemeIds,
-    handleToggleTheme,
-    itemTestIdPrefix,
-  };
-  if (compact)
-    return (
-      <CompactThemeList
-        {...listProps}
-        themes={themes}
-        fillHeight={fillHeight}
-      />
-    );
-  return (
-    <SpaciousThemeList
-      {...listProps}
-      hideConfirmButton={hideConfirmButton}
-      onConfirmSelection={onConfirmSelection}
-      confirmLabel={confirmLabel}
-    />
-  );
-}
 
-type EmptyProps = Pick<ThemeSelectorProps, "onCreateTheme"> & {
-  colors: ThemeColors;
-  compact: boolean;
-  emptyMessage?: string;
-  hideCreateThemeButton?: boolean;
-};
-function ThemeSelectorLoading({
-  colors,
-  compact,
-}: Pick<EmptyProps, "colors" | "compact">) {
-  return (
-    <div
-      className={`text-center border-2 rounded-2xl ${compact ? "p-4" : "p-6"}`}
-      style={{
-        backgroundColor: colors.background.DEFAULT,
-        borderColor: colors.primary.dark,
-      }}
-    >
-      <p className="text-sm" style={{ color: colors.text.muted }}>
-        Loading themes...
-      </p>
+  const Row = compact ? CompactThemeRow : SpaciousThemeRow;
+  const groups = themeGroups.map((group) => (
+    <div key={group.contentType} className={compact ? "space-y-2" : "space-y-3"}>
+      <ThemeGroupHeader group={group} dataTestId={`${itemTestIdPrefix}-group-${group.contentType}`} />
+      {group.themes.map((theme) => (
+        <Row
+          key={theme._id}
+          theme={theme}
+          isSelected={selectedThemeIds.includes(theme._id)}
+          isInWeeklyGoal={goalThemeIds.has(theme._id)}
+          onToggle={() => toggleTheme(theme._id)}
+          dataTestId={`${itemTestIdPrefix}-${theme._id}`}
+        />
+      ))}
     </div>
-  );
-}
+  ));
 
-function ThemeSelectorEmpty({
-  colors,
-  compact,
-  emptyMessage = "No themes available yet.",
-  hideCreateThemeButton = false,
-  onCreateTheme,
-}: EmptyProps) {
-  return (
-    <div
-      className={`text-center border-2 rounded-2xl ${compact ? "p-4" : "p-6"}`}
-      style={{
-        backgroundColor: colors.background.DEFAULT,
-        borderColor: colors.primary.dark,
-      }}
-    >
-      <p
-        className={`text-sm ${compact ? "mb-3" : "mb-4"}`}
-        style={{ color: colors.text.muted }}
-      >
-        {emptyMessage}
-      </p>
-      {!hideCreateThemeButton && (
-        <button
-          onClick={onCreateTheme}
-          className={`border-2 rounded-xl py-2 text-sm font-bold uppercase tracking-widest transition hover:brightness-110 ${
-            compact ? "px-4" : "w-full"
-          }`}
-          style={{
-            backgroundColor: colors.background.elevated,
-            borderColor: colors.primary.dark,
-            color: colors.text.DEFAULT,
-          }}
-          data-testid="theme-selector-create"
-        >
-          {compact ? "Create Theme" : "Create your first theme"}
-        </button>
-      )}
-    </div>
-  );
-}
+  if (!compact) return <div className="space-y-3 pb-2">{groups}</div>;
 
-type ThemeListProps = {
-  colors: ThemeColors;
-  themeGroups: ThemeGroup[];
-  draftThemeIds: Id<"themes">[];
-  goalThemeIds: Set<string>;
-  handleToggleTheme: (id: Id<"themes">) => void;
-  itemTestIdPrefix: string;
-};
-function CompactThemeList({
-  colors,
-  themeGroups,
-  draftThemeIds,
-  goalThemeIds,
-  handleToggleTheme,
-  itemTestIdPrefix,
-  themes,
-  fillHeight = false,
-}: ThemeListProps & { themes: ModalTheme[]; fillHeight?: boolean }) {
-  const selectedThemes = themes.filter((theme) =>
-    draftThemeIds.includes(theme._id),
-  );
+  const selectedThemes = themes.filter((theme) => selectedThemeIds.includes(theme._id));
   return (
-    <div className={fillHeight ? "flex h-full min-h-0 flex-col" : ""}>
-      <div
-        className={`overflow-y-auto space-y-2 pr-0.5 ${
-          fillHeight ? "min-h-0 flex-1" : "max-h-52"
-        }`}
-      >
-        {themeGroups.map((group) => (
-          <Fragment key={group.contentType}>
-            <ThemeGroupHeader
-              label={group.label}
-              contentType={group.contentType}
-              colors={colors}
-              dataTestId={`${itemTestIdPrefix}-group-${group.contentType}`}
-            />
-            {group.themes.map((theme) => {
-              const isSelected = draftThemeIds.includes(theme._id);
-              return (
-                <button
-                  key={theme._id}
-                  onClick={() => handleToggleTheme(theme._id)}
-                  className="w-full text-left px-4 py-3 rounded-xl border-2 transition hover:brightness-[0.97] flex items-center justify-between"
-                  style={{
-                    backgroundColor: isSelected
-                      ? `${colors.cta.DEFAULT}1A`
-                      : colors.background.DEFAULT,
-                    borderColor: isSelected
-                      ? colors.cta.DEFAULT
-                      : `${colors.text.muted}1A`,
-                  }}
-                  data-testid={`${itemTestIdPrefix}-${theme._id}`}
-                >
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <div
-                        className="font-semibold text-sm truncate flex-1 min-w-0"
-                        style={{
-                          color: isSelected
-                            ? colors.cta.dark
-                            : colors.text.DEFAULT,
-                        }}
-                        title={theme.name}
-                      >
-                        {theme.name}
-                      </div>
-                      {goalThemeIds.has(theme._id) && <WeeklyGoalThemeMarker />}
-                    </div>
-                    <div
-                      className="text-xs"
-                      style={{ color: colors.text.muted }}
-                    >
-                      {formatThemeItemCount(theme.itemCount, theme.contentType)}
-                    </div>
-                  </div>
-                  {isSelected && (
-                    <div
-                      className="w-4 h-4 rounded-full flex items-center justify-center"
-                      style={{ backgroundColor: colors.cta.DEFAULT }}
-                    >
-                      <CheckmarkIcon />
-                    </div>
-                  )}
-                </button>
-              );
-            })}
-          </Fragment>
-        ))}
-      </div>
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="overflow-y-auto space-y-2 pr-0.5 min-h-0 flex-1">{groups}</div>
       {selectedThemes.length > 0 && (
-        <div
-          className="pt-2.5 text-center text-xs"
-          style={{ color: colors.text.muted }}
-        >
+        <div className="pt-2.5 text-center text-xs" style={{ color: colors.text.muted }}>
           Selected:{" "}
           <span style={{ color: colors.cta.dark }}>
-            {selectedThemes.length === 1
-              ? selectedThemes[0].name
-              : `${selectedThemes.length} themes`}
+            {selectedThemes.length === 1 ? selectedThemes[0].name : `${selectedThemes.length} themes`}
           </span>
         </div>
       )}
@@ -350,95 +161,63 @@ function CompactThemeList({
   );
 }
 
-function SpaciousThemeList({
-  colors,
-  themeGroups,
-  draftThemeIds,
-  goalThemeIds,
-  handleToggleTheme,
-  itemTestIdPrefix,
-  hideConfirmButton = false,
-  onConfirmSelection,
-  confirmLabel = "Confirm Themes",
-}: ThemeListProps & {
-  hideConfirmButton?: boolean;
-  onConfirmSelection: ThemeSelectorProps["onConfirmSelection"];
-  confirmLabel?: string;
-}) {
-  // Spacious card list with an optional confirm button (standalone usage).
-  return (
-    <div className="space-y-3 pb-2">
-      {themeGroups.map((group) => (
-        <Fragment key={group.contentType}>
-          <ThemeGroupHeader
-            label={group.label}
-            contentType={group.contentType}
-            colors={colors}
-            dataTestId={`${itemTestIdPrefix}-group-${group.contentType}`}
-          />
-          {group.themes.map((theme) => (
-            <button
-              key={theme._id}
-              onClick={() => handleToggleTheme(theme._id)}
-              className="w-full text-left p-4 border-2 rounded-2xl transition hover:brightness-[0.97] flex items-center justify-between gap-3"
-              style={{
-                backgroundColor: colors.background.DEFAULT,
-                borderColor: draftThemeIds.includes(theme._id)
-                  ? colors.cta.DEFAULT
-                  : colors.primary.dark,
-              }}
-              data-testid={`${itemTestIdPrefix}-${theme._id}`}
-            >
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <div
-                    className="font-semibold text-base truncate flex-1 min-w-0"
-                    style={{ color: colors.text.DEFAULT }}
-                    title={theme.name}
-                  >
-                    {theme.name}
-                  </div>
-                  {goalThemeIds.has(theme._id) && <WeeklyGoalThemeMarker />}
-                </div>
-                <div className="text-sm" style={{ color: colors.text.muted }}>
-                  {formatThemeItemCount(theme.itemCount, theme.contentType)}
-                </div>
-              </div>
-              <div
-                className="w-6 h-6 rounded-full border-2 flex items-center justify-center flex-shrink-0"
-                style={{
-                  borderColor: draftThemeIds.includes(theme._id)
-                    ? colors.cta.DEFAULT
-                    : colors.primary.dark,
-                  backgroundColor: draftThemeIds.includes(theme._id)
-                    ? colors.cta.DEFAULT
-                    : "transparent",
-                }}
-              >
-                {draftThemeIds.includes(theme._id) && (
-                  <CheckmarkIcon className="w-3.5 h-3.5" />
-                )}
-              </div>
-            </button>
-          ))}
-        </Fragment>
-      ))}
+interface ThemeRowProps {
+  theme: ModalTheme;
+  isSelected: boolean;
+  isInWeeklyGoal: boolean;
+  onToggle: () => void;
+  dataTestId: string;
+}
 
-      {!hideConfirmButton && (
-        <button
-          type="button"
-          onClick={() => onConfirmSelection(draftThemeIds)}
-          disabled={draftThemeIds.length === 0}
-          className="w-full rounded-xl py-3 text-sm font-bold uppercase tracking-widest transition disabled:opacity-50 disabled:cursor-not-allowed"
-          style={{
-            backgroundColor: colors.cta.DEFAULT,
-            color: colors.text.DEFAULT,
-          }}
-          data-testid="theme-selector-confirm"
-        >
-          {confirmLabel}
-        </button>
-      )}
-    </div>
+function CompactThemeRow({ theme, isSelected, isInWeeklyGoal, onToggle, dataTestId }: ThemeRowProps) {
+  return (
+    <ChoiceRow
+      label={theme.name}
+      description={formatThemeItemCount(theme)}
+      marker={isInWeeklyGoal && <WeeklyGoalThemeMarker />}
+      isSelected={isSelected}
+      onSelect={onToggle}
+      dataTestId={dataTestId}
+    />
+  );
+}
+
+function SpaciousThemeRow({ theme, isSelected, isInWeeklyGoal, onToggle, dataTestId }: ThemeRowProps) {
+  const colors = useAppearanceColors();
+  const outlineColor = isSelected ? colors.cta.DEFAULT : colors.primary.dark;
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-pressed={isSelected}
+      className="w-full text-left p-4 border-2 rounded-2xl transition hover:brightness-[0.97] flex items-center justify-between gap-3"
+      style={{ backgroundColor: colors.background.DEFAULT, borderColor: outlineColor }}
+      data-testid={dataTestId}
+    >
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <div
+            className="font-semibold text-base truncate flex-1 min-w-0"
+            style={{ color: colors.text.DEFAULT }}
+            title={theme.name}
+          >
+            {theme.name}
+          </div>
+          {isInWeeklyGoal && <WeeklyGoalThemeMarker />}
+        </div>
+        <div className="text-sm" style={{ color: colors.text.muted }}>
+          {formatThemeItemCount(theme)}
+        </div>
+      </div>
+      <div
+        className="w-6 h-6 rounded-full border-2 flex items-center justify-center flex-shrink-0"
+        style={{
+          borderColor: outlineColor,
+          backgroundColor: isSelected ? colors.cta.DEFAULT : "transparent",
+        }}
+      >
+        {isSelected && <CheckmarkIcon className="w-3.5 h-3.5" />}
+      </div>
+    </button>
   );
 }
