@@ -109,14 +109,17 @@ describe("theme controller orchestration with real feature hooks", () => {
     expect(mocks.mutation).not.toHaveBeenCalled();
   });
 
-  it.each([false, true])("closes a theme deletion confirmation after a result (failure=%s)", async failure => {
-    if (failure) mocks.mutation.mockRejectedValue(new Error("Delete denied"));
+  it.each([false, true])("keeps a theme deletion confirmation open and busy until the result (failure=%s)", async failure => {
+    let finish = () => {};
+    mocks.mutation.mockReturnValue(new Promise<void>((resolve, reject) => { finish = () => failure ? reject(new Error("Delete denied")) : resolve(); }));
     const { result } = renderHook(useThemesController);
     act(() => result.current.listProps.onDeleteTheme(wordTheme._id, wordTheme.name));
     expect(result.current.deleteConfirmProps).toMatchObject({ itemType: "theme", itemName: "ANIMALS", isOpen: true });
-    await act(async () => { await result.current.deleteConfirmProps.onConfirm(); });
+    act(() => { void result.current.deleteConfirmProps.onConfirm(); });
+    expect(result.current.deleteConfirmProps).toMatchObject({ isOpen: true, isDeleting: true });
+    await act(async () => finish());
     expect(mocks.mutation).toHaveBeenCalledWith({ themeId: wordTheme._id });
-    expect(result.current.deleteConfirmProps.isOpen).toBe(false);
+    expect(result.current.deleteConfirmProps).toMatchObject({ isOpen: false, isDeleting: false });
     if (failure) expect(mocks.error).toHaveBeenCalledWith("Delete denied"); else expect(mocks.error).not.toHaveBeenCalled();
   });
 

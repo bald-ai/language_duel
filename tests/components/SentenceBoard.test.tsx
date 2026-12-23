@@ -56,6 +56,15 @@ describe("sentence board server actions", () => {
     await act(async () => fireEvent.click(screen.getByTestId("sentence-reset")));
     expect(mutation("gameplay:clearSentenceBoard")).toHaveBeenCalledExactlyOnceWith({ duelId: "duel_1", questionIndex: 0 });
   });
+  it("ignores a check result that arrives after the tiles were changed", async () => {
+    let answer = (_result: { correctnessMask: boolean[] }) => {};
+    mutation("gameplay:confirmSentenceRound").mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    render(board(duel({ sentenceProgress: progress([0, 1]) })));
+    await act(async () => fireEvent.click(screen.getByTestId("sentence-confirm")));
+    await act(async () => fireEvent.click(screen.getByTestId("sentence-tile-1")));
+    await act(async () => answer({ correctnessMask: [true, false] }));
+    expect((screen.getByTestId("sentence-confirm") as HTMLButtonElement).disabled).toBe(false);
+  });
   it.each([
     ["gameplay:removeLastSentenceTile", "sentence-tile-0"],
     ["gameplay:clearSentenceBoard", "sentence-reset"],
