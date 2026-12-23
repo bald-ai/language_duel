@@ -5,7 +5,7 @@ import HomePageClient from "@/app/HomePageClient";
 const routerPushMock = vi.fn();
 const openSoloPracticeModalMock = vi.fn();
 const openChallengeModalMock = vi.fn();
-const closeSoloPracticeModalMock = vi.fn();
+const closeModalMock = vi.fn();
 const handleContinueSoloPracticeMock = vi.fn();
 const navigateToThemesMock = vi.fn();
 
@@ -37,7 +37,7 @@ vi.mock("@/hooks/useChallengeLobby", () => ({
   useChallengeLobby: () => ({
     openSoloPracticeModal: openSoloPracticeModalMock,
     openChallengeModal: openChallengeModalMock,
-    closeSoloPracticeModal: closeSoloPracticeModalMock,
+    closeModal: closeModalMock,
     handleContinueSoloPractice: handleContinueSoloPracticeMock,
     navigateToThemes: navigateToThemesMock,
     themes: [],
@@ -53,7 +53,7 @@ vi.mock("@/app/components/BackgroundProvider", () => ({
   }),
 }));
 
-vi.mock("@/hooks/ChallengeLobbyModals", () => ({
+vi.mock("@/app/components/modals/ChallengeLobbyModals", () => ({
   ChallengeLobbyModals: () => null,
 }));
 
@@ -83,7 +83,7 @@ beforeEach(() => {
     routerPushMock.mockReset();
     openSoloPracticeModalMock.mockReset();
     openChallengeModalMock.mockReset();
-    closeSoloPracticeModalMock.mockReset();
+    closeModalMock.mockReset();
     handleContinueSoloPracticeMock.mockReset();
     navigateToThemesMock.mockReset();
     queryMock = "";
@@ -160,7 +160,7 @@ it("handles each solo deep link once, permits reopening after clearing the URL, 
   view.rerender(<HomePageClient />);
   expect(openSoloPracticeModalMock).toHaveBeenCalledOnce();
   fireEvent.click(await screen.findByRole("button", { name: "Close practice" }));
-  expect(closeSoloPracticeModalMock).toHaveBeenCalledOnce();
+  expect(closeModalMock).toHaveBeenCalledOnce();
   queryMock = "";
   view.rerender(<HomePageClient />);
   queryMock = "openSolo=true&themeId=theme_1&soloMode=practice_only";

@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import type { Id } from "@/convex/_generated/dataModel";
-import { ChallengeLobbyModals } from "@/hooks/ChallengeLobbyModals";
+import { ChallengeLobbyModals } from "@/app/components/modals/ChallengeLobbyModals";
 import { useChallengeLobby } from "@/hooks/useChallengeLobby";
 
 interface FriendDuelLauncherProps {

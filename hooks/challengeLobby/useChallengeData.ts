@@ -24,7 +24,6 @@ export function useChallengeData(shouldLoad: boolean) {
     users: friends?.map((friend) => ({
       _id: friend.friendId,
       name: friend.name,
-      imageUrl: friend.imageUrl,
       nickname: friend.nickname,
       discriminator: friend.discriminator,
     })),
@@ -34,8 +33,8 @@ export function useChallengeData(shouldLoad: boolean) {
       contentType: theme.contentType,
       itemCount:
         theme.contentType === "sentence"
-          ? (theme.sentenceRounds.length)
-          : (theme.words.length),
+          ? theme.sentenceRounds.length
+          : theme.words.length,
     })),
     pendingChallenges,
     viewer,

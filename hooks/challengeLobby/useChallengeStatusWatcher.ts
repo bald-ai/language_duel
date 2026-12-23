@@ -5,35 +5,26 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { toast } from "sonner";
 
-interface UseChallengeStatusWatcherOptions {
-  waitingChallengeId: Id<"challenges"> | null;
-  onAccepted: () => void;
-  onDeclined: () => void;
-}
-
-export function useChallengeStatusWatcher({
-  waitingChallengeId,
-  onAccepted,
-  onDeclined,
-}: UseChallengeStatusWatcherOptions) {
+/** Opens the duel once the opponent accepts, and stops waiting on any final answer. */
+export function useChallengeStatusWatcher(
+  waitingChallengeId: Id<"challenges"> | null,
+  stopWaiting: () => void
+) {
   const router = useRouter();
-  const waitingChallenge = useQuery(
+  const challenge = useQuery(
     api.challenges.getChallenge,
     waitingChallengeId ? { challengeId: waitingChallengeId } : "skip"
-  );
+  )?.challenge;
 
   useEffect(() => {
-    const challenge = waitingChallenge?.challenge;
     if (!challenge) return;
 
     if (challenge.status === "accepted" && challenge.duelId) {
       router.push(`/duel/${challenge.duelId}`);
-      onAccepted();
+      stopWaiting();
     } else if (challenge.status === "declined" || challenge.status === "cancelled") {
-      onDeclined();
-      if (challenge.status === "declined") {
-        toast.error("Your challenge was declined");
-      }
+      if (challenge.status === "declined") toast.error("Your challenge was declined");
+      stopWaiting();
     }
-  }, [waitingChallenge, router, onAccepted, onDeclined]);
+  }, [challenge, router, stopWaiting]);
 }

@@ -18,7 +18,6 @@ export function useChallengeModals() {
   }, []);
 
   return {
-    modalState,
     showSoloPracticeModal: modalState === "soloPractice",
     showChallengeModal: modalState === "challenge",
     showWaitingModal: modalState === "waiting",

@@ -2,46 +2,35 @@ import { useCallback, useState } from "react";
 import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import type { DuelDifficultyPreset } from "@/lib/difficultyUtils";
 import { toast } from "sonner";
 import type { CreateChallengeOptions } from "./types";
 
-export interface CreateSelfDuelOptions {
-  themeIds: Id<"themes">[];
-  duelDifficultyPreset?: DuelDifficultyPreset;
-}
-
 interface UseChallengeActionsOptions {
-  onChallengeCreated: (challengeId: Id<"challenges">) => void;
-  onWaitingCancelled: () => void;
+  onChallengeCreated: () => void;
+  onWaitingEnded: () => void;
 }
 
+/** Sends, declines and cancels challenges, and tracks the one waiting for an answer. */
 export function useChallengeActions({
   onChallengeCreated,
-  onWaitingCancelled,
+  onWaitingEnded,
 }: UseChallengeActionsOptions) {
-  const createChallengeMutation = useMutation(api.challenges.createChallenge);
-  const createSelfDuelMutation = useMutation(api.challenges.createSelfDuel);
-  const acceptChallengeMutation = useMutation(api.challenges.acceptChallenge);
-  const declineChallengeMutation = useMutation(api.challenges.declineChallenge);
-  const cancelChallengeMutation = useMutation(api.challenges.cancelChallenge);
+  const createChallenge = useMutation(api.challenges.createChallenge);
+  const declineChallenge = useMutation(api.challenges.declineChallenge);
+  const cancelChallenge = useMutation(api.challenges.cancelChallenge);
 
   const [isCreatingChallenge, setIsCreatingChallenge] = useState(false);
   const [isCancellingChallenge, setIsCancellingChallenge] = useState(false);
   const [waitingChallengeId, setWaitingChallengeId] = useState<Id<"challenges"> | null>(null);
 
   const handleCreateChallenge = useCallback(
-    async (options: CreateChallengeOptions) => {
+    async ({ opponentId, themeIds, duelDifficultyPreset, duelMode }: CreateChallengeOptions) => {
       setIsCreatingChallenge(true);
       try {
-        const challengeId = await createChallengeMutation({
-          opponentId: options.opponentId,
-          themeIds: options.themeIds,
-          duelDifficultyPreset: options.duelDifficultyPreset,
-          duelMode: options.duelMode,
-        });
-        setWaitingChallengeId(challengeId);
-        onChallengeCreated(challengeId);
+        setWaitingChallengeId(
+          await createChallenge({ opponentId, themeIds, duelDifficultyPreset, duelMode })
+        );
+        onChallengeCreated();
         toast.success("Challenge sent!");
       } catch (error) {
         console.error("Failed to create challenge:", error);
@@ -50,65 +39,50 @@ export function useChallengeActions({
         setIsCreatingChallenge(false);
       }
     },
-    [createChallengeMutation, onChallengeCreated]
-  );
-
-  const handleCreateSelfDuel = useCallback(
-    async (options: CreateSelfDuelOptions) => {
-      return await createSelfDuelMutation({
-        themeIds: options.themeIds,
-        duelDifficultyPreset: options.duelDifficultyPreset,
-      });
-    },
-    [createSelfDuelMutation]
-  );
-
-  const handleAcceptChallenge = useCallback(
-    async (challengeId: Id<"challenges">) => acceptChallengeMutation({ challengeId }),
-    [acceptChallengeMutation]
+    [createChallenge, onChallengeCreated]
   );
 
   const handleDeclineChallenge = useCallback(
     async (challengeId: Id<"challenges">) => {
       try {
-        await declineChallengeMutation({ challengeId });
+        await declineChallenge({ challengeId });
         toast.success("Challenge declined");
       } catch (error) {
         console.error("Failed to decline challenge:", error);
         toast.error("Failed to decline challenge. Please try again.");
       }
     },
-    [declineChallengeMutation]
+    [declineChallenge]
   );
 
-  const handleCancelWaiting = useCallback(async () => {
-    if (!waitingChallengeId) {
-      onWaitingCancelled();
-      return;
-    }
+  const stopWaiting = useCallback(() => {
+    setWaitingChallengeId(null);
+    onWaitingEnded();
+  }, [onWaitingEnded]);
 
-    setIsCancellingChallenge(true);
-    try {
-      await cancelChallengeMutation({ challengeId: waitingChallengeId });
-      toast.success("Challenge cancelled");
-    } catch (error) {
-      console.error("Failed to cancel challenge:", error);
-      toast.error("Failed to cancel challenge");
-    } finally {
-      setIsCancellingChallenge(false);
-      setWaitingChallengeId(null);
-      onWaitingCancelled();
+  const handleCancelWaiting = useCallback(async () => {
+    if (waitingChallengeId) {
+      setIsCancellingChallenge(true);
+      try {
+        await cancelChallenge({ challengeId: waitingChallengeId });
+        toast.success("Challenge cancelled");
+      } catch (error) {
+        console.error("Failed to cancel challenge:", error);
+        toast.error("Failed to cancel challenge");
+      } finally {
+        setIsCancellingChallenge(false);
+      }
     }
-  }, [waitingChallengeId, cancelChallengeMutation, onWaitingCancelled]);
+    stopWaiting();
+  }, [waitingChallengeId, cancelChallenge, stopWaiting]);
 
   return {
     waitingChallengeId,
     isCreatingChallenge,
     isCancellingChallenge,
     handleCreateChallenge,
-    handleCreateSelfDuel,
-    handleAcceptChallenge,
     handleDeclineChallenge,
     handleCancelWaiting,
+    stopWaiting,
   };
 }

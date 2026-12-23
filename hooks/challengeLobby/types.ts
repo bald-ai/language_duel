@@ -11,10 +11,7 @@ export interface CreateChallengeOptions {
   duelMode: DuelMode;
 }
 
-// Boundary shape the lobby modals consume for both the friends list (`users[]`)
-// and the current viewer. The hook's richer query results (e.g. friends carry an
-// `imageUrl`) are structurally assignable to this; the modal only needs what
-// `formatVisibleUser` reads.
+/** What the lobby dialogs show of a friend or the viewer. */
 export interface LobbyUser {
   _id: Id<"users">;
   name?: string;

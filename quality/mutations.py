@@ -40,7 +40,7 @@ CASES = [
     ('cloze-reject-wrong-placement', 'lib/soloSentenceRuntime.ts', 'if (!expectedToken || !isSoloSentenceTokenMatch(chip.text, expectedToken)) {', 'if (false) {', 'tests/components/SentenceClozeQuestion.test.tsx'),
     ('cloze-keyboard-left-direction', 'app/solo/[sessionId]/hooks/useSentenceClozeKeyboard.ts', 'ArrowLeft: -1,', 'ArrowLeft: undefined,', 'tests/components/SentenceClozeQuestion.test.tsx'),
     ('cloze-recognition-once', 'app/solo/[sessionId]/components/SentenceClozeQuestion.tsx', 'const handleRecognitionGotIt = () => {\n    if (recognitionLocked) return;', 'const handleRecognitionGotIt = () => {\n    if (false) return;', 'tests/components/SentenceClozeQuestion.test.tsx'),
-    ('lobby-opponent-remount', 'hooks/ChallengeLobbyModals.tsx', 'key={lobby.initialChallengeOpponentId ?? "challenge-modal"}', 'key="challenge-modal"', 'tests/components/ChallengeLobbyModals.test.tsx'),
+    ('lobby-opponent-remount', 'app/components/modals/ChallengeLobbyModals.tsx', 'key={lobby.initialChallengeOpponentId ?? "challenge-modal"}', 'key="challenge-modal"', 'tests/components/ChallengeLobbyModals.test.tsx'),
     ('home-signed-out-guard', 'app/HomePageClient.tsx', 'if (!isSignedIn) {', 'if (false) {', 'tests/components/HomePageClient.test.tsx'),
 
     ('goal-theme-deselect', 'app/goals/components/GoalThemeSelector.tsx', 'next.delete(themeId);', 'next.add(themeId);', 'tests/components/GoalThemeSelector.test.tsx'),

@@ -34,7 +34,7 @@ function HomeChrome({ flash }: { flash?: boolean }) {
 }
 
 const ChallengeLobbyModals = dynamic(
-  () => import("@/hooks/ChallengeLobbyModals").then((mod) => mod.ChallengeLobbyModals),
+  () => import("@/app/components/modals/ChallengeLobbyModals").then((mod) => mod.ChallengeLobbyModals),
   { loading: () => null }
 );
 const SoloPracticeModal = dynamic(
@@ -88,10 +88,6 @@ export default function Home() {
     handledSoloDeepLinkRef.current = soloDeepLinkKey;
     openSoloPracticeModal();
   }, [soloThemeIds, soloDeepLinkKey, openSoloPracticeModal]);
-
-  const handleCloseSoloPracticeModal = () => {
-    lobby.closeSoloPracticeModal();
-  };
 
   return (
     <ThemedPage className="justify-between">
@@ -220,7 +216,7 @@ export default function Home() {
         <SoloPracticeModal
           themes={lobby.themes}
           onContinue={lobby.handleContinueSoloPractice}
-          onClose={handleCloseSoloPracticeModal}
+          onClose={lobby.closeModal}
           onNavigateToThemes={lobby.navigateToThemes}
           initialThemeIds={soloThemeIds}
           initialMode={soloInitialMode}

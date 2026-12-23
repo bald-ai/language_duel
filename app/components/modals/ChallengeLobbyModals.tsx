@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import type { useChallengeLobby } from "./useChallengeLobby";
+import type { useChallengeLobby } from "@/hooks/useChallengeLobby";
 
 const ChallengeModal = dynamic(
   () => import("@/app/components/modals/ChallengeModal").then((mod) => mod.ChallengeModal),
@@ -20,12 +20,7 @@ interface ChallengeLobbyModalsProps {
   lobby: ReturnType<typeof useChallengeLobby>;
 }
 
-/**
- * Renders the challenge-lobby modal trio (create / waiting / joining) from a
- * single `useChallengeLobby()` instance. Both lobby consumers (the home page and
- * the friends list) share this, so the ~13-prop threading and the
- * `key`-remount-reset contract live in exactly one place.
- */
+/** The create, waiting and joining dialogs, shared by the home page and the friends list. */
 export function ChallengeLobbyModals({ lobby }: ChallengeLobbyModalsProps) {
   return (
     <>
@@ -41,7 +36,7 @@ export function ChallengeLobbyModals({ lobby }: ChallengeLobbyModalsProps) {
           onAcceptChallenge={lobby.handleAcceptChallenge}
           onDeclineChallenge={lobby.handleDeclineChallenge}
           onCreateChallenge={lobby.handleCreateChallenge}
-          onClose={lobby.closeChallengeModal}
+          onClose={lobby.closeModal}
           onNavigateToThemes={lobby.navigateToThemes}
           initialOpponentId={lobby.initialChallengeOpponentId}
         />
