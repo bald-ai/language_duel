@@ -87,6 +87,31 @@ describe("reminder crons", () => {
     expect(sends.map((send) => send.toUserId)).toEqual(["user_1", "user_2"]);
   });
 
+  it("reminds both participants of a goal in its grace period with the grace period email", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(Date.UTC(2026, 3, 29, 10, 5, 0));
+    const goalsByQuery = [[buildGoal()], [buildGoal({ _id: "goal_grace" as Id<"weeklyGoals">, status: "grace_period" })]];
+    const sends: unknown[] = [];
+
+    await sendDailyWeeklyGoalReminderEmailsHandler(
+      {
+        runQuery: async () => goalsByQuery.shift(),
+        runAction: async (_fn: unknown, args: unknown) => {
+          sends.push(args);
+          return { sent: true };
+        },
+      } as never,
+      {}
+    );
+
+    expect(sends).toEqual([
+      { trigger: "weekly_goal_daily_reminder", toUserId: "user_1", weeklyGoalId: "goal_1", dedupeKey: "2026-04-29" },
+      { trigger: "weekly_goal_daily_reminder", toUserId: "user_2", weeklyGoalId: "goal_1", dedupeKey: "2026-04-29" },
+      { trigger: "weekly_goal_grace_period_reminder", toUserId: "user_1", weeklyGoalId: "goal_grace", dedupeKey: "2026-04-29" },
+      { trigger: "weekly_goal_grace_period_reminder", toUserId: "user_2", weeklyGoalId: "goal_grace", dedupeKey: "2026-04-29" },
+    ]);
+  });
+
   it("selects draft expiry reminders from a 2 hour created-at window", async () => {
     vi.useFakeTimers();
     const now = Date.UTC(2026, 3, 29, 10, 0, 0);
