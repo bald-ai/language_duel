@@ -85,12 +85,14 @@ export type NormalizedSentenceRoundInput = SentenceRoundInput & {
  * One spelling for stored sentences: plain apostrophes, single spaces, and
  * sentence marks attached to their word. French typography puts a (non-breaking)
  * space before "?", "!" and ":" and inside "« »", which would otherwise make each
- * of these marks a tile of its own.
+ * of these marks a tile of its own. German quotes the other way round, »so«, so
+ * "«" only opens a quote where a word can start.
  */
 export function normalizeTargetSentence(targetSentence: string): string {
   return normalizeApostrophes(targetSentence)
     .replace(/\s+([.!?…:»]+)(?=\s|$)/g, "$1")
-    .replace(/([¿¡«])\s+/g, "$1")
+    .replace(/([¿¡])\s+/g, "$1")
+    .replace(/(^|[\s'])«\s+/g, "$1«")
     .trim()
     .replace(/\s+/g, " ");
 }

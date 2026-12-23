@@ -7,7 +7,12 @@ import { describe, expect, it } from "vitest";
 import type { Id } from "@/convex/_generated/dataModel";
 import { updateTheme } from "@/convex/themes";
 import type { LearningLanguage } from "@/lib/languages";
-import { projectSentenceRounds, projectThemeWords, toEditedRows } from "@/lib/themes/languageVersions";
+import {
+  getRemovedPrompts,
+  projectSentenceRounds,
+  projectThemeWords,
+  toEditedRows,
+} from "@/lib/themes/languageVersions";
 import { MULTILINGUAL_SENTENCES, MULTILINGUAL_WORDS } from "@/tests/testUtils/multilingualThemes";
 import { DuelTable } from "./testUtils/duelTable";
 
@@ -15,6 +20,7 @@ const openWords = (language: LearningLanguage) =>
   toEditedRows(projectThemeWords(MULTILINGUAL_WORDS, language));
 const openSentences = (language: LearningLanguage) =>
   toEditedRows(projectSentenceRounds(MULTILINGUAL_SENTENCES, language));
+type SentenceRows = ReturnType<typeof openSentences>;
 
 const [, STREET, KEY] = MULTILINGUAL_WORDS;
 
@@ -101,5 +107,44 @@ describe("saving German after the partner saved the same theme", () => {
     expect(renamed?.versions.es?.targetSentence).toBe("Tomo café todas las mañanas");
     expect(renamed?.versions.fr?.targetSentence).toBe("Je bois du café tous les matins");
     expect(renamed?.versions.de?.targetSentence).toBe("Ich trinke jeden Morgen Kaffee");
+  });
+});
+
+describe("two sentences with the same English, one per language", () => {
+  // The French one was renamed to the English text the Spanish one already had.
+  const [COFFEE, OTHER] = MULTILINGUAL_SENTENCES;
+  const FRENCH_ONLY = { ...COFFEE, versions: { fr: COFFEE.versions.fr } };
+  const SPANISH_ONLY = { ...COFFEE, versions: { es: COFFEE.versions.es } };
+
+  async function saveSpanish(edit: (rows: SentenceRows) => SentenceRows) {
+    const table = new DuelTable();
+    const themeId = table.addSentenceTheme([FRENCH_ONLY, SPANISH_ONLY, OTHER]);
+    const opened = toEditedRows(projectSentenceRounds([FRENCH_ONLY, SPANISH_ONLY, OTHER], "es"));
+    const rows = edit(opened);
+    await shareTheme(table, themeId).bobSaves({
+      language: "es",
+      sentenceRounds: rows,
+      removedPrompts: getRemovedPrompts(opened, rows),
+    });
+    const theme = table.backend.get(themeId);
+    if (theme.contentType !== "sentence") throw new Error("Expected a sentence theme");
+    return theme.sentenceRounds;
+  }
+
+  it("deletes the one the player saw, not the partner's", async () => {
+    const saved = await saveSpanish((rows) => rows.slice(1));
+    expect(saved).toEqual([OTHER, FRENCH_ONLY]);
+  });
+
+  it("stores neither of them twice when another sentence is edited", async () => {
+    const saved = await saveSpanish(([coffee, other]) => [
+      coffee,
+      { ...other, distractors: [...other.distractors].reverse() },
+    ]);
+    expect(saved.map(({ versions }) => Object.keys(versions).sort())).toEqual([
+      ["es"],
+      ["de", "es", "fr"],
+      ["fr"],
+    ]);
   });
 });

@@ -175,11 +175,18 @@ function mergeEditedRows<TItem extends VersionedItem, TRow>({
   buildItem,
 }: MergeInput<TItem, TRow>): TItem[] {
   const unmatched = [...items];
-  const takeItem = (prompt: string): TItem | undefined => {
+  const takeWhere = (prompt: string, canTake: (item: TItem) => boolean): TItem | undefined => {
     const key = normalizeEnglishPrompt(prompt);
-    const index = unmatched.findIndex((item) => normalizeEnglishPrompt(promptOfItem(item)) === key);
+    const index = unmatched.findIndex(
+      (item) => canTake(item) && normalizeEnglishPrompt(promptOfItem(item)) === key
+    );
     return index === -1 ? undefined : unmatched.splice(index, 1)[0];
   };
+  // Sentences can share an English text. The one written in this language is the
+  // one the editor showed; another may be a partner's, in their language only.
+  const takeWritten = (prompt: string) =>
+    takeWhere(prompt, (item) => item.versions[language] !== undefined);
+  const takeItem = (prompt: string) => takeWritten(prompt) ?? takeWhere(prompt, () => true);
 
   // Rows that name their source claim it first, so a new row can't take an item
   // that a later row is still editing.
@@ -199,7 +206,7 @@ function mergeEditedRows<TItem extends VersionedItem, TRow>({
     return buildItem(row, otherVersions);
   });
 
-  removedPrompts.forEach(takeItem);
+  removedPrompts.forEach(takeWritten);
   return [...mergedItems, ...unmatched];
 }
 

@@ -37,6 +37,17 @@ describe("tokenizeTargetSentence", () => {
       "dit:",
       "«Bonjour!»",
     ]);
+    expect(tokenizeTargetSentence("Je lis l'« Avare »")).toEqual(["Je", "lis", "l'«Avare»"]);
+  });
+
+  it("leaves the word after a German quote on its own tile", () => {
+    expect(tokenizeTargetSentence("Er sagt »Hallo« und geht.")).toEqual([
+      "Er",
+      "sagt",
+      "»Hallo«",
+      "und",
+      "geht.",
+    ]);
   });
 
   it("gives a German separable prefix its own tile", () => {
