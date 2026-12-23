@@ -12,11 +12,15 @@ import {
   type BoardItem,
 } from "./boardItemDisplay";
 
+const launchButtonClassName =
+  "rounded-xl border-2 px-3 py-2 text-sm font-bold uppercase tracking-wide transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60";
+
 export function RepetitionReadyCard({ item }: { item: BoardItem }) {
   const colors = useAppearanceColors();
   const router = useRouter();
   const currentStep = currentStepOf(item);
   const intervalDays = getSpacedRepetitionIntervalDaysForStep(currentStep);
+  const openLaunchPage = () => router.push(`/repetition/${item.weeklyGoalId}`);
 
   return (
     <article
@@ -73,13 +77,13 @@ export function RepetitionReadyCard({ item }: { item: BoardItem }) {
           )}
         </div>
       </div>
-      {item.duelAvailable ? (
-        <div className="grid grid-cols-2 gap-2">
+      <div className={`grid gap-2 ${item.duelAvailable ? "grid-cols-2" : "grid-cols-1"}`}>
+        {item.duelAvailable && (
           <button
             type="button"
-            onClick={() => router.push(`/repetition/${item.weeklyGoalId}`)}
+            onClick={openLaunchPage}
             disabled={!item.canStart}
-            className="rounded-xl border-2 px-3 py-2 text-sm font-bold uppercase tracking-wide transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+            className={launchButtonClassName}
             style={{
               backgroundColor: colors.cta.DEFAULT,
               borderColor: colors.cta.dark,
@@ -89,27 +93,12 @@ export function RepetitionReadyCard({ item }: { item: BoardItem }) {
           >
             Start Duel
           </button>
-          <button
-            type="button"
-            onClick={() => router.push(`/repetition/${item.weeklyGoalId}`)}
-            disabled={!item.canStart}
-            className="rounded-xl border-2 px-3 py-2 text-sm font-bold uppercase tracking-wide transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
-            style={{
-              backgroundColor: colors.background.DEFAULT,
-              borderColor: colors.primary.dark,
-              color: colors.text.DEFAULT,
-            }}
-            data-testid="sr-ready-solo"
-          >
-            Solo
-          </button>
-        </div>
-      ) : (
+        )}
         <button
           type="button"
-          onClick={() => router.push(`/repetition/${item.weeklyGoalId}`)}
+          onClick={openLaunchPage}
           disabled={!item.canStart}
-          className="w-full rounded-xl border-2 px-3 py-2 text-sm font-bold uppercase tracking-wide transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+          className={launchButtonClassName}
           style={{
             backgroundColor: colors.background.DEFAULT,
             borderColor: colors.primary.dark,
@@ -119,7 +108,7 @@ export function RepetitionReadyCard({ item }: { item: BoardItem }) {
         >
           Solo
         </button>
-      )}
+      </div>
     </article>
   );
 }

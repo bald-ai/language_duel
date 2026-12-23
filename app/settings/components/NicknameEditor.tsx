@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import { NICKNAME_MAX_LENGTH } from "../constants";
+import { NICKNAME_MAX_LENGTH } from "@/lib/users/constants";
 import { FormError } from "@/app/components/FormError";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 

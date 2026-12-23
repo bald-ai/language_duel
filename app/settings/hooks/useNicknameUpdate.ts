@@ -10,7 +10,7 @@ import {
   NICKNAME_MAX_LENGTH,
   NICKNAME_REGEX,
   NICKNAME_ERRORS,
-} from "../constants";
+} from "@/lib/users/constants";
 import { getErrorMessage } from "@/lib/errors";
 
 export function useNicknameUpdate() {

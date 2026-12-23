@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
+import { BackIconButton } from "@/app/components/BackIconButton";
 import { useNotificationSettings } from "./hooks/useNotificationSettings";
 import { CategoryToggle } from "./components/CategoryToggle";
 import { NotificationToggle } from "./components/NotificationToggle";
@@ -44,29 +45,7 @@ export default function NotificationSettingsPage() {
     >
       <div className="max-w-md mx-auto">
         <header className="flex items-center gap-4 mb-8">
-          <button
-            onClick={() => router.push("/settings")}
-            className="p-2 rounded-lg border-2 transition-colors hover:opacity-80"
-            style={{
-              backgroundColor: colors.background.elevated,
-              borderColor: colors.primary.dark,
-            }}
-            data-testid="notifications-back"
-          >
-            <svg
-              className="w-6 h-6"
-              fill="none"
-              stroke={colors.text.muted}
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M15 19l-7-7 7-7"
-              />
-            </svg>
-          </button>
+          <BackIconButton onClick={() => router.push("/settings")} dataTestId="notifications-back" />
           <h1
             className="text-2xl font-bold uppercase tracking-wide"
             style={{ color: colors.text.DEFAULT }}

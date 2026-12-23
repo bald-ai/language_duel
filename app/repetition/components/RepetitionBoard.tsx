@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
@@ -30,20 +30,11 @@ export function RepetitionBoard() {
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-3 gap-2" data-testid="sr-stats">
-        <div className="rounded-2xl border-2 p-3" style={{ backgroundColor: colors.background.elevated, borderColor: colors.cta.DEFAULT }}>
-          <p className="text-[10px] font-bold uppercase tracking-wide" style={{ color: colors.text.muted }}>Ready now</p>
-          <p className="mt-1 text-2xl font-black" style={{ color: colors.text.DEFAULT }}>
-            {board.stats.ready}<span className="ml-1 text-[10px] font-semibold">of {board.stats.total}</span>
-          </p>
-        </div>
-        <div className="rounded-2xl border-2 p-3" style={{ backgroundColor: colors.background.elevated, borderColor: colors.primary.dark }}>
-          <p className="text-[10px] font-bold uppercase tracking-wide" style={{ color: colors.text.muted }}>Coming up</p>
-          <p className="mt-1 text-2xl font-black" style={{ color: colors.text.DEFAULT }}>{board.stats.comingUp}</p>
-        </div>
-        <div className="rounded-2xl border-2 p-3" style={{ backgroundColor: colors.background.elevated, borderColor: colors.cta.dark }}>
-          <p className="text-[10px] font-bold uppercase tracking-wide" style={{ color: colors.text.muted }}>Done</p>
-          <p className="mt-1 text-2xl font-black" style={{ color: colors.text.DEFAULT }}>{board.stats.done}</p>
-        </div>
+        <BoardStat label="Ready now" borderColor={colors.cta.DEFAULT}>
+          {board.stats.ready}<span className="ml-1 text-[10px] font-semibold">of {board.stats.total}</span>
+        </BoardStat>
+        <BoardStat label="Coming up" borderColor={colors.primary.dark}>{board.stats.comingUp}</BoardStat>
+        <BoardStat label="Done" borderColor={colors.cta.dark}>{board.stats.done}</BoardStat>
       </div>
 
       <div className="flex flex-wrap justify-center gap-2 pb-1" data-testid="sr-tabs">
@@ -68,6 +59,16 @@ export function RepetitionBoard() {
       </div>
 
       <VisibleItems tab={tab} board={board} />
+    </div>
+  );
+}
+
+function BoardStat({ label, borderColor, children }: { label: string; borderColor: string; children: ReactNode }) {
+  const colors = useAppearanceColors();
+  return (
+    <div className="rounded-2xl border-2 p-3" style={{ backgroundColor: colors.background.elevated, borderColor }}>
+      <p className="text-[10px] font-bold uppercase tracking-wide" style={{ color: colors.text.muted }}>{label}</p>
+      <p className="mt-1 text-2xl font-black" style={{ color: colors.text.DEFAULT }}>{children}</p>
     </div>
   );
 }

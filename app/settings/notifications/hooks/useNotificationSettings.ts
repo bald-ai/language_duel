@@ -2,7 +2,7 @@
 
 import { useQuery, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import {
   normalizeNotificationPreferences,
   type NotificationPreferences,
@@ -13,7 +13,6 @@ import { getErrorMessage } from "@/lib/errors";
 export function useNotificationSettings() {
   const prefs = useQuery(api.notificationPreferences.getMyNotificationPreferences);
   const setPrefs = useMutation(api.notificationPreferences.updateNotificationPreferences);
-  const [isUpdating, setIsUpdating] = useState(false);
   const currentPrefs: NotificationPreferences = useMemo(
     () => normalizeNotificationPreferences(prefs),
     [prefs]
@@ -23,14 +22,10 @@ export function useNotificationSettings() {
     async (updates: Partial<NotificationPreferences>) => {
       if (!prefs) return;
 
-      setIsUpdating(true);
-
       try {
         await setPrefs(updates);
       } catch (err) {
         toast.error(getErrorMessage(err, "Failed to update preferences"));
-      } finally {
-        setIsUpdating(false);
       }
     },
     [prefs, setPrefs]
@@ -39,7 +34,6 @@ export function useNotificationSettings() {
   return {
     prefs: currentPrefs,
     isLoading: prefs === undefined,
-    isUpdating,
     updatePrefs,
   };
 }

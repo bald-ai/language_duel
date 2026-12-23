@@ -1,4 +1,6 @@
 "use client";
+
+import type { ReactNode } from "react";
 import { ThemedPage } from "@/app/components/ThemedPage";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { LIMITED_LIVES_DUEL_MODES } from "@/lib/duelMode";
@@ -76,6 +78,7 @@ export default function BossLaunchPage() {
 
   return <BossLaunchContent {...model} preview={preview} />;
 }
+
 function BossLaunchContent(model: BossLaunchContentProps) {
   const colors = useAppearanceColors();
   const {
@@ -131,90 +134,16 @@ function BossLaunchContent(model: BossLaunchContentProps) {
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <div
-              className="rounded-2xl border-2 p-4"
-              style={{
-                backgroundColor: colors.background.DEFAULT,
-                borderColor: colors.primary.dark,
-              }}
-            >
-              <p
-                className="text-xs uppercase tracking-wide"
-                style={{ color: colors.text.muted }}
-              >
-                Themes
-              </p>
-              <p
-                className="text-xl font-semibold"
-                style={{ color: colors.text.DEFAULT }}
-              >
-                {preview.themeCount}
-              </p>
-            </div>
-            <div
-              className="rounded-2xl border-2 p-4"
-              style={{
-                backgroundColor: colors.background.DEFAULT,
-                borderColor: colors.primary.dark,
-              }}
-            >
-              <p
-                className="text-xs uppercase tracking-wide"
-                style={{ color: colors.text.muted }}
-              >
-                Items
-              </p>
-              <p
-                className="text-xl font-semibold"
-                style={{ color: colors.text.DEFAULT }}
-              >
-                {preview.itemCount}
-              </p>
-            </div>
-            <div
-              className="rounded-2xl border-2 p-4"
-              style={{
-                backgroundColor: colors.background.DEFAULT,
-                borderColor: colors.primary.dark,
-              }}
-            >
-              <p
-                className="text-xs uppercase tracking-wide"
-                style={{ color: colors.text.muted }}
-              >
-                Lives
-              </p>
-              <p
-                className="text-xl font-semibold"
-                style={{ color: colors.text.DEFAULT }}
-              >
-                {preview.livesTotal}
-              </p>
-            </div>
-            <div
-              className="rounded-2xl border-2 p-4"
-              style={{
-                backgroundColor: colors.background.DEFAULT,
-                borderColor: colors.primary.dark,
-              }}
-            >
-              <p
-                className="text-xs uppercase tracking-wide"
-                style={{ color: colors.text.muted }}
-              >
-                Status
-              </p>
-              <p
-                className="text-lg font-semibold"
-                style={{ color: colors.text.DEFAULT }}
-              >
-                {selectedBossStatus === "ready"
-                  ? "Ready to start"
-                  : selectedBossStatus === "defeated"
-                    ? "Already defeated"
-                    : "Still unavailable"}
-              </p>
-            </div>
+            <BossStat label="Themes">{preview.themeCount}</BossStat>
+            <BossStat label="Items">{preview.itemCount}</BossStat>
+            <BossStat label="Lives">{preview.livesTotal}</BossStat>
+            <BossStat label="Status" valueClassName="text-lg">
+              {selectedBossStatus === "ready"
+                ? "Ready to start"
+                : selectedBossStatus === "defeated"
+                  ? "Already defeated"
+                  : "Still unavailable"}
+            </BossStat>
           </div>
 
           <BossLaunchActions {...model} />
@@ -223,6 +152,24 @@ function BossLaunchContent(model: BossLaunchContentProps) {
     </ThemedPage>
   );
 }
+
+function BossStat({ label, valueClassName = "text-xl", children }: { label: string; valueClassName?: string; children: ReactNode }) {
+  const colors = useAppearanceColors();
+  return (
+    <div
+      className="rounded-2xl border-2 p-4"
+      style={{ backgroundColor: colors.background.DEFAULT, borderColor: colors.primary.dark }}
+    >
+      <p className="text-xs uppercase tracking-wide" style={{ color: colors.text.muted }}>
+        {label}
+      </p>
+      <p className={`${valueClassName} font-semibold`} style={{ color: colors.text.DEFAULT }}>
+        {children}
+      </p>
+    </div>
+  );
+}
+
 function BossLaunchActions({
   isSoloGoal,
   selectedMode,

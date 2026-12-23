@@ -10,8 +10,6 @@ import {
   type TtsProvider,
 } from "@/lib/tts/providers";
 
-export type { TtsProvider };
-
 export function useTTSProvider() {
   const { userPreferences, updateTtsProvider } = useUserPreferences();
   const [isUpdating, setIsUpdating] = useState(false);

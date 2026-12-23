@@ -1,4 +1,6 @@
 "use client";
+
+import type { ReactNode } from "react";
 import { ThemedPage } from "@/app/components/ThemedPage";
 import { BackButton } from "@/app/components/BackButton";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
@@ -12,6 +14,7 @@ import { boardItemTitle, currentStepOf } from "../components/boardItemDisplay";
 import { LIMITED_LIVES_DUEL_MODES } from "@/lib/duelMode";
 import { DuelModePicker } from "@/app/components/modals/DuelModePicker";
 import { useRepetitionLaunch } from "../hooks/useRepetitionLaunch";
+
 type RepetitionLaunchModel = ReturnType<typeof useRepetitionLaunch>;
 type RepetitionLaunchContentProps = RepetitionLaunchModel & {
   preview: NonNullable<RepetitionLaunchModel["preview"]>;
@@ -53,13 +56,13 @@ export default function RepetitionLaunchPage() {
 
   return <RepetitionLaunchContent {...model} preview={preview} />;
 }
+
 function RepetitionLaunchContent(model: RepetitionLaunchContentProps) {
   const colors = useAppearanceColors();
   const { preview, goBack } = model;
   const currentStep = currentStepOf(preview);
   const intervalDays = getSpacedRepetitionIntervalDaysForStep(currentStep);
   const canStart = preview.canStart;
-  const itemCountLabel = canStart ? preview.itemCount : "-";
   const title = boardItemTitle(preview);
 
   return (
@@ -101,66 +104,9 @@ function RepetitionLaunchContent(model: RepetitionLaunchContentProps) {
           </div>
 
           <div className="grid grid-cols-3 gap-2">
-            <div
-              className="rounded-xl border p-3"
-              style={{
-                backgroundColor: colors.background.DEFAULT,
-                borderColor: colors.primary.dark,
-              }}
-            >
-              <p
-                className="text-[10px] uppercase tracking-wide"
-                style={{ color: colors.text.muted }}
-              >
-                Themes
-              </p>
-              <p
-                className="text-xl font-black"
-                style={{ color: colors.text.DEFAULT }}
-              >
-                {preview.themeCount}
-              </p>
-            </div>
-            <div
-              className="rounded-xl border p-3"
-              style={{
-                backgroundColor: colors.background.DEFAULT,
-                borderColor: colors.primary.dark,
-              }}
-            >
-              <p
-                className="text-[10px] uppercase tracking-wide"
-                style={{ color: colors.text.muted }}
-              >
-                Items
-              </p>
-              <p
-                className="text-xl font-black"
-                style={{ color: colors.text.DEFAULT }}
-              >
-                {itemCountLabel}
-              </p>
-            </div>
-            <div
-              className="rounded-xl border p-3"
-              style={{
-                backgroundColor: colors.background.DEFAULT,
-                borderColor: colors.primary.dark,
-              }}
-            >
-              <p
-                className="text-[10px] uppercase tracking-wide"
-                style={{ color: colors.text.muted }}
-              >
-                Lives
-              </p>
-              <p
-                className="text-xl font-black"
-                style={{ color: colors.text.DEFAULT }}
-              >
-                {preview.livesTotal}
-              </p>
-            </div>
+            <LaunchStat label="Themes" value={preview.themeCount} />
+            <LaunchStat label="Items" value={canStart ? preview.itemCount : "-"} />
+            <LaunchStat label="Lives" value={preview.livesTotal} />
           </div>
 
           <RepetitionProgress
@@ -177,50 +123,55 @@ function RepetitionLaunchContent(model: RepetitionLaunchContentProps) {
     </ThemedPage>
   );
 }
-function RepetitionAvailability({
-  preview,
-}: Pick<RepetitionLaunchContentProps, "preview">) {
+
+function LaunchStat({ label, value }: { label: string; value: number | string }) {
+  const colors = useAppearanceColors();
+  return (
+    <div
+      className="rounded-xl border p-3"
+      style={{ backgroundColor: colors.background.DEFAULT, borderColor: colors.primary.dark }}
+    >
+      <p className="text-[10px] uppercase tracking-wide" style={{ color: colors.text.muted }}>
+        {label}
+      </p>
+      <p className="text-xl font-black" style={{ color: colors.text.DEFAULT }}>
+        {value}
+      </p>
+    </div>
+  );
+}
+
+function RepetitionAvailability({ preview }: Pick<RepetitionLaunchContentProps, "preview">) {
   const colors = useAppearanceColors();
   return (
     <>
       {!preview.contentAvailable && (
-        <p
-          className="rounded-xl border p-3 text-sm"
-          style={{
-            borderColor: colors.status.warning.DEFAULT,
-            color: colors.text.DEFAULT,
-          }}
-        >
-          {preview.unavailableReason}
-        </p>
+        <LaunchNote borderColor={colors.status.warning.DEFAULT}>{preview.unavailableReason}</LaunchNote>
       )}
       {preview.bucket === "coming_up" && (
-        <p
-          className="rounded-xl border p-3 text-sm"
-          style={{
-            borderColor: colors.primary.dark,
-            color: colors.text.DEFAULT,
-          }}
-        >
+        <LaunchNote borderColor={colors.primary.dark}>
           This repetition unlocks in {preview.daysRemaining} day
           {preview.daysRemaining === 1 ? "" : "s"}.
-        </p>
+        </LaunchNote>
       )}
       {preview.bucket === "done" && (
-        <p
-          className="rounded-xl border p-3 text-sm"
-          style={{
-            borderColor: colors.cta.DEFAULT,
-            color: colors.text.DEFAULT,
-          }}
-        >
-          This goal is {SPACED_REPETITION_TOTAL_STEPS}/
-          {SPACED_REPETITION_TOTAL_STEPS} complete.
-        </p>
+        <LaunchNote borderColor={colors.cta.DEFAULT}>
+          This goal is {SPACED_REPETITION_TOTAL_STEPS}/{SPACED_REPETITION_TOTAL_STEPS} complete.
+        </LaunchNote>
       )}
     </>
   );
 }
+
+function LaunchNote({ borderColor, children }: { borderColor: string; children: ReactNode }) {
+  const colors = useAppearanceColors();
+  return (
+    <p className="rounded-xl border p-3 text-sm" style={{ borderColor, color: colors.text.DEFAULT }}>
+      {children}
+    </p>
+  );
+}
+
 function RepetitionLaunchActions({
   preview,
   selectedMode,

@@ -1,6 +1,5 @@
 "use client";
 
-
 import { useRouter } from "next/navigation";
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
@@ -13,7 +12,7 @@ import { ExperimentalFeaturesToggle } from "./components/ExperimentalFeaturesTog
 import { useNicknameUpdate } from "./hooks/useNicknameUpdate";
 import { useBackground } from "@/app/components/BackgroundProvider";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
-
+import { BackIconButton } from "@/app/components/BackIconButton";
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -23,8 +22,6 @@ export default function SettingsPage() {
 
   // User preferences for background - use the context hook for live updates
   const { background, setBackground, isLoading: isBackgroundLoading } = useBackground();
-
-
 
   if (currentUser === undefined) {
     return (
@@ -64,29 +61,7 @@ export default function SettingsPage() {
       <div className="max-w-md mx-auto space-y-6">
         {/* Header */}
         <header className="flex items-center gap-4 mb-8">
-          <button
-            onClick={() => router.push("/")}
-            className="p-2 rounded-lg border-2 transition-colors hover:opacity-80"
-            style={{
-              backgroundColor: colors.background.elevated,
-              borderColor: colors.primary.dark,
-            }}
-            data-testid="settings-back"
-          >
-            <svg
-              className="w-6 h-6"
-              fill="none"
-              stroke={colors.text.muted}
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M15 19l-7-7 7-7"
-              />
-            </svg>
-          </button>
+          <BackIconButton onClick={() => router.push("/")} dataTestId="settings-back" />
           <h1
             className="text-2xl font-bold uppercase tracking-wide"
             style={{ color: colors.text.DEFAULT }}
