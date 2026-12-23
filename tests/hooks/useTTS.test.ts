@@ -94,6 +94,29 @@ describe("TTS transport, cache and resource ownership with fake audio", () => {
     expect(revoke).toHaveBeenCalledTimes(26);
     expect(new Set(revoke.mock.calls.map(([url]) => url)).size).toBe(26);
   });
+  it("releases a clip that finishes loading after the page was left, without playing it", async () => {
+    let respond!: (response: Response) => void;
+    fetchMock.mockImplementationOnce(() => new Promise<Response>(resolve => { respond = resolve; }));
+    const { result, unmount } = renderHook(useTTS);
+    let pending!: Promise<void>;
+    await act(async () => { pending = result.current.playTTS("word", "gato"); });
+    unmount();
+    await act(async () => { respond(new Response(new Blob(["fake audio"]))); await pending; });
+    expect(audioInstances).toHaveLength(0);
+    expect(revoke).toHaveBeenCalledExactlyOnceWith("blob:clip-1");
+  });
+  it("plays only the latest of two overlapping requests", async () => {
+    let respondSlow!: (response: Response) => void;
+    fetchMock.mockImplementationOnce(() => new Promise<Response>(resolve => { respondSlow = resolve; }));
+    const { result } = renderHook(useTTS);
+    let slow!: Promise<void>;
+    await act(async () => { slow = result.current.playTTS("slow", "perro"); });
+    await act(async () => result.current.playTTS("fast", "gato"));
+    expect(audioInstances).toHaveLength(1);
+    await act(async () => { respondSlow(new Response(new Blob(["fake audio"]))); await slow; });
+    expect(audioInstances).toHaveLength(1);
+    expect(result.current.playingWordKey).toBe("fast");
+  });
   it("reports backend credit errors without constructing an audio element", async () => {
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ error: "TTS credits exhausted" }), { status: 402 }));
     const { result } = renderHook(useTTS);
