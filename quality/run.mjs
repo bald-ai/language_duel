@@ -28,8 +28,7 @@ const args = ["run", "test:run", "--", "--coverage", "--coverage.provider=istanb
 fs.rmSync(coverageDir, { recursive: true, force: true });
 const log = fs.openSync(`${reportDir}/current-tests.log`, "w");
 const startedAt = new Date().toISOString();
-const tests = spawnSync("npm", args, { stdio: ["ignore", log, log],
-  env: { ...process.env, NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --no-experimental-webstorage`.trim() } });
+const tests = spawnSync("npm", args, { stdio: ["ignore", log, log] });
 fs.closeSync(log);
 fs.writeFileSync(`${reportDir}/current-tests.exit`, `${tests.status}\n`);
 fs.mkdirSync(coverageDir, { recursive: true });

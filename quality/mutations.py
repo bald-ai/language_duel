@@ -322,8 +322,7 @@ def main():
             source.write_text(text.replace(before, after))
             command = ["npm", "run", "test:run", "--", test, "--reporter=json", f"--outputFile={report}"]
             with (destination / f"{name}.log").open("w") as log:
-                run = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT,
-                    env={**os.environ, "NODE_OPTIONS": "--no-experimental-webstorage"}, timeout=60)
+                run = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, timeout=60)
             evidence = json.loads(report.read_text()) if report.exists() else {}
             failed = [a for suite in evidence.get("testResults", []) for a in suite.get("assertionResults", []) if a["status"] == "failed"]
             # Only ordinary assertion failures count as detected, never import/setup crashes.
