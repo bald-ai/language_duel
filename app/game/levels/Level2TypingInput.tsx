@@ -47,7 +47,7 @@ export function Level2TypingInput({
   // Render dashes grouped by words
   const renderDashes = () => {
     return words.map((word, wordIdx) => (
-      <span key={wordIdx} className="inline-flex gap-1">
+      <span key={wordIdx} className="flex flex-wrap justify-center gap-1">
         {word.split("").map((char, charIdx) => (
           <span key={charIdx} style={dashStyle}>{isAnswerLetter(char) ? "_" : char}</span>
         ))}

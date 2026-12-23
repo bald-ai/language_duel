@@ -209,6 +209,9 @@ export function useDuelSessionViewModel({
     }
   };
 
+  // Giving a hint in a mixed-language duel means looking at the partner's board.
+  const showsPartnerOptions = !frozenData && duel.hintRequesterQuestion !== null;
+
   const handlePlayAudio = () => {
     const activeWord = items[itemOrder[displayedIndex]];
     actions.playWordAudio(activeWord);
@@ -247,10 +250,10 @@ export function useDuelSessionViewModel({
       hasNoneOption: displayed.hasNoneOption,
       eliminatedOptions,
       opponentLastAnswer: displayed.opponentAnswer,
-      boardCaption:
-        !frozenData && duel.hintRequesterQuestion
-          ? `${theirName}'s options in ${getLanguageName(duel.partnerLanguage)}`
-          : null,
+      language: showsPartnerOptions ? duel.partnerLanguage : duel.viewerLanguage,
+      boardCaption: showsPartnerOptions
+        ? `${theirName}'s options in ${getLanguageName(duel.partnerLanguage)}`
+        : null,
       isRevealing,
       typedText,
       revealComplete,

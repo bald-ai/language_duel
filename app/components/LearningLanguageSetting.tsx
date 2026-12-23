@@ -7,9 +7,16 @@ import { api } from "@/convex/_generated/api";
 import { getErrorMessage } from "@/lib/errors";
 import type { LearningLanguage } from "@/lib/languages";
 import { LanguagePicker } from "./LanguagePicker";
+import { cssVarColors as colors } from "./themeCssVars";
 
 /** The signed-in player's own learning language, used as the default everywhere. */
-export function LearningLanguageSetting({ testIdPrefix }: { testIdPrefix: string }) {
+export function LearningLanguageSetting({
+  testIdPrefix,
+  note,
+}: {
+  testIdPrefix: string;
+  note?: string;
+}) {
   const currentUser = useQuery(api.users.getCurrentUser);
   const updateLearningLanguage = useMutation(api.userPreferences.updateLearningLanguage);
   const [isSaving, setIsSaving] = useState(false);
@@ -28,12 +35,22 @@ export function LearningLanguageSetting({ testIdPrefix }: { testIdPrefix: string
   };
 
   return (
-    <LanguagePicker
-      label="I'm learning"
-      value={currentUser.learningLanguage}
-      onChange={(language) => void handleChange(language)}
-      disabled={isSaving}
-      testIdPrefix={testIdPrefix}
-    />
+    <section
+      className="rounded-2xl border-2 px-4 py-3"
+      style={{ backgroundColor: colors.background.elevated, borderColor: colors.primary.dark }}
+    >
+      <LanguagePicker
+        label="I'm learning"
+        value={currentUser.learningLanguage}
+        onChange={(language) => void handleChange(language)}
+        disabled={isSaving}
+        testIdPrefix={testIdPrefix}
+      />
+      {note && (
+        <p className="mt-3 text-xs" style={{ color: colors.text.muted }}>
+          {note}
+        </p>
+      )}
+    </section>
   );
 }

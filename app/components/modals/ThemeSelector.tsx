@@ -103,8 +103,8 @@ interface ThemeSelectorProps {
   hideCreateThemeButton?: boolean;
   /** Dense layout for embedding (e.g. the challenge modal): scroll cap + "Selected" summary footer. */
   compact?: boolean;
-  /** Lets compact usage fill a fixed wizard body instead of using its default max-height cap. */
-  fillHeight?: boolean;
+  /** Lets the compact list grow inside a wizard body that scrolls, instead of scrolling itself. */
+  scrollsWithParent?: boolean;
   /** Per-row testid prefix; each row is `${itemTestIdPrefix}-${themeId}`. */
   itemTestIdPrefix?: string;
 }
@@ -134,7 +134,7 @@ export function ThemeSelector({
   hideConfirmButton,
   hideCreateThemeButton,
   compact = false,
-  fillHeight,
+  scrollsWithParent,
   itemTestIdPrefix = "theme-selector-item",
 }: ThemeSelectorProps) {
   const colors = useAppearanceColors();
@@ -182,7 +182,7 @@ export function ThemeSelector({
       <CompactThemeList
         {...listProps}
         themes={themes}
-        fillHeight={fillHeight}
+        scrollsWithParent={scrollsWithParent}
       />
     );
   return (
@@ -279,18 +279,14 @@ function CompactThemeList({
   handleToggleTheme,
   itemTestIdPrefix,
   themes,
-  fillHeight = false,
-}: ThemeListProps & { themes: ModalTheme[]; fillHeight?: boolean }) {
+  scrollsWithParent = false,
+}: ThemeListProps & { themes: ModalTheme[]; scrollsWithParent?: boolean }) {
   const selectedThemes = themes.filter((theme) =>
     draftThemeIds.includes(theme._id),
   );
   return (
-    <div className={fillHeight ? "flex h-full min-h-0 flex-col" : ""}>
-      <div
-        className={`overflow-y-auto space-y-2 pr-0.5 ${
-          fillHeight ? "min-h-0 flex-1" : "max-h-52"
-        }`}
-      >
+    <div>
+      <div className={`space-y-2 ${scrollsWithParent ? "" : "max-h-52 overflow-y-auto pr-0.5"}`}>
         {themeGroups.map((group) => (
           <Fragment key={group.contentType}>
             <ThemeGroupHeader

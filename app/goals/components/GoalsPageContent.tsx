@@ -135,7 +135,10 @@ function GoalLockRequirements({ model }: { model: GoalsPageModel }) {
   return (
 <>
                 {(!hasEnoughThemesToLock || !hasEndDate || languageGaps.length > 0) && (
-                  <p className="text-center text-sm" style={{ color: colors.text.muted }}>
+                  <p
+                    className="rounded-xl px-3 py-2 text-center text-sm"
+                    style={{ backgroundColor: colors.background.elevated, color: colors.text.muted }}
+                  >
                     {!hasEnoughThemesToLock
                       ? `Add at least ${MIN_THEMES_TO_LOCK_GOAL} themes before locking.`
                       : languageGaps.length > 0

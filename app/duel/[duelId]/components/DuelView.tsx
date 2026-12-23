@@ -28,6 +28,7 @@ import { buildDuelViewStyles } from "./duelViewStyles";
 import { getListenButtonStyle } from "@/lib/sentenceGameplay/listenButton";
 import type { SabotagePhase } from "../hooks/useSabotageEffect";
 import type { BossType } from "@/lib/limitedLives";
+import type { LearningLanguage } from "@/lib/languages";
 import type { DuelMode } from "@/lib/duelMode";
 import type { HintReveal, HintType } from "@/lib/hintPool/types";
 
@@ -83,6 +84,8 @@ export interface DuelViewProps {
     hasNoneOption: boolean | null;
     eliminatedOptions: string[];
     opponentLastAnswer: string | null;
+    /** The language the options are in. */
+    language: LearningLanguage;
     /** Whose options these are, while they are the partner's (giving a hint). */
     boardCaption: string | null;
     isRevealing: boolean;
@@ -342,6 +345,7 @@ function WordDuelAnswerArea({
       {/* Answer Options */}
       <DuelAnswerGrid
         answers={answers.shuffledAnswers}
+        language={answers.language}
         optionContext={optionContext}
         activeSabotage={sabotage.activeSabotage}
         onOptionClick={actions.onOptionClick}

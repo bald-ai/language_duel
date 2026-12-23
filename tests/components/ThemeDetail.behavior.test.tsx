@@ -304,3 +304,9 @@ it("shows the playing indicator and routes playback for the selected saved word"
   fireEvent.click(button);
   expect(onPlayWordTTS).toHaveBeenCalledExactlyOnceWith(0, "gato", storageId);
 });
+
+it("leaves out the word list and its audio while a language has no words yet", () => {
+  makeProps({ localWords: [] });
+  expect(screen.queryByTestId("theme-word-card-0")).toBeNull();
+  expect(screen.queryByTestId("theme-generate-tts")).toBeNull();
+});

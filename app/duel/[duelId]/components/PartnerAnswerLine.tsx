@@ -21,7 +21,7 @@ export function PartnerAnswerLine({ partnerAnswer }: { partnerAnswer: PartnerAns
     >
       <span style={{ color: colors.text.muted }}>{name}</span>
       <LanguageBadge language={language} />
-      <span className="font-bold" lang={language}>
+      <span className="min-w-0 font-bold hyphens-auto" lang={language}>
         {formatRevealedAnswer(text)}
       </span>
       {isCorrect !== null && (

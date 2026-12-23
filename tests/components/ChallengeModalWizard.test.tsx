@@ -106,3 +106,14 @@ it("shows selected names and Relay review without a difficulty step", () => {
   fireEvent.click(screen.getByTestId("duel-modal-create"));
   expect(onCreateChallenge).toHaveBeenCalledWith({ opponentId: "user_2", themeIds: ["theme_word"], languages: { challenger: "es", opponent: "es" }, duelMode: "relay", duelDifficultyPreset: undefined });
 });
+
+it("reviews who answers in which language on separate lines", () => {
+  renderModal({ initialOpponentId: "user_2" as Id<"users"> });
+  fireEvent.click(screen.getByTestId("duel-modal-my-language-es"));
+  fireEvent.click(screen.getByTestId("duel-modal-theme-theme_word"));
+  fireEvent.click(screen.getByTestId("duel-modal-next"));
+  fireEvent.click(screen.getByTestId("duel-modal-mode-relay"));
+  expect(screen.getByTestId("duel-modal-review")).toHaveTextContent(
+    "You answer inSpanishThey answer inSpanish"
+  );
+});

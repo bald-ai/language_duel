@@ -156,7 +156,7 @@ interface UseSentenceThemeControllerReturn {
   hasUnsavedSentenceChanges: boolean;
   handleSelectLanguage: (language: LearningLanguage) => void;
   /** Items of the saved theme still to be written in the open language. */
-  missingLanguageCount: number;
+  missingPrompts: string[];
   addLanguage: { isAdding: boolean; error: string | null; addNextBatch: () => Promise<void> };
   /** Languages whose versions of a reworded sentence need a decision before saving. */
   renamedLanguages: LearningLanguage[];
@@ -1002,7 +1002,7 @@ export function useSentenceThemeController(params: {
     languageProgress,
     hasUnsavedSentenceChanges,
     handleSelectLanguage,
-    missingLanguageCount: missingTranslations.length,
+    missingPrompts: missingTranslations.map(({ english }) => english),
     addLanguage,
     renamedLanguages,
     cancelRename: () => setRenamedLanguages([]),

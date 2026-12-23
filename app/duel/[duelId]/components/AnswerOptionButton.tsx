@@ -3,6 +3,8 @@
 import { NONE_OF_ABOVE } from "@/lib/answerShuffle";
 
 import { cssVarColors as colors } from "@/app/components/themeCssVars";
+import type { LearningLanguage } from "@/lib/languages";
+
 /**
  * Context needed to compute option state for an answer button.
  */
@@ -162,6 +164,8 @@ export interface AnswerOptionButtonProps {
   answer: string;
   /** Displayed text (may be reversed for sabotage) */
   displayText: string;
+  /** The language the option is in, so long words break where it hyphenates them. */
+  language: LearningLanguage;
   /** Computed option state */
   state: OptionState;
   /** Click handler */
@@ -189,6 +193,7 @@ export interface AnswerOptionButtonProps {
  */
 export function AnswerOptionButton({
   displayText,
+  language,
   state,
   onClick,
   showTypeReveal = false,
@@ -210,6 +215,7 @@ export function AnswerOptionButton({
       data-testid={dataTestId}
       style={combinedStyle}
       className={classes}
+      lang={state.isNoneOfAbove && !showTypeReveal ? undefined : language}
     >
       <AnswerOptionLabel
         displayText={displayText}
@@ -272,7 +278,7 @@ function getOptionTone({
 function getAnswerOptionClasses(state: OptionState, isFlying: boolean): string {
   const baseClasses = isFlying
     ? "p-4 rounded-lg border-2 text-base font-medium transition-colors relative shadow-lg"
-    : "p-4 rounded-lg border-2 text-lg font-medium transition-all relative active:scale-95";
+    : "p-4 rounded-lg border-2 text-lg font-medium hyphens-auto transition-all relative active:scale-95";
   const stateClasses = [
     state.isEliminated ? "line-through opacity-40 cursor-not-allowed" : "",
     state.canEliminateThis

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { InviteLanguageChoice } from "@/app/components/InviteLanguageChoice";
 import { PartnerAnswerLine } from "@/app/duel/[duelId]/components/PartnerAnswerLine";
 import { RelayOtherLanguageLine } from "@/app/duel/[duelId]/components/RelayOtherLanguageLine";
+import { getRelayPlayedAnswer } from "@/app/duel/[duelId]/hooks/relaySessionTypes";
 import { LanguageComparison } from "@/app/game/components/duel/LanguageComparison";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { LearningLanguage } from "@/lib/languages";
@@ -69,6 +70,14 @@ describe("RelayOtherLanguageLine", () => {
       <RelayOtherLanguageLine duel={{ ...duel, partnerAnswers: null }} amAnswerer theirName="Bob" />
     );
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe("getRelayPlayedAnswer", () => {
+  it("reads the word that was asked, whichever side of the table you are on", () => {
+    expect(getRelayPlayedAnswer(duel, true)).toBe("die Schule");
+    expect(getRelayPlayedAnswer(duel, false)).toBe("l'école (f)");
+    expect(getRelayPlayedAnswer({ ...duel, partnerAnswers: null }, false)).toBe("die Schule");
   });
 });
 

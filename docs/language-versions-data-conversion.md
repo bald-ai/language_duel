@@ -5,7 +5,9 @@ and challenge invites are stored (see `lib/themes/languageVersions.ts` and
 `lib/duel/decks.ts`). Convex refuses to deploy the new schema while rows in the
 earlier, Spanish-only shape exist. Either reset the deployment, as
 [`convex-reset-verification.md`](convex-reset-verification.md) did, or convert the
-data with the steps below. Nothing here has been run against a live deployment.
+data with the steps below. They were rehearsed once on a throwaway local Convex
+backend holding a small set of old-shape rows, and never run against a live
+deployment.
 
 `scripts/convert-export-to-language-versions.ts` reads an unzipped export and
 writes the converted tables to a new folder. It never contacts a deployment. All

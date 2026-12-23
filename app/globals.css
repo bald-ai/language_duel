@@ -69,6 +69,8 @@ body {
   background: var(--color-background);
   color: var(--color-text);
   font-family: var(--font-outfit), var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  /* German compounds can be wider than half a phone screen. */
+  overflow-wrap: break-word;
 }
 
 /* Title font */

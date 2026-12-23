@@ -274,7 +274,8 @@ export function Level1Input({
         );
       });
 
-      elements.push(<div key={`word-${wordIdx}`} className="flex gap-1">{tiles}</div>);
+      // A long word wraps inside its row, as many German nouns are wider than a phone.
+      elements.push(<div key={`word-${wordIdx}`} className="flex flex-wrap justify-center gap-1">{tiles}</div>);
     });
 
     return elements;

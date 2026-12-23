@@ -135,51 +135,53 @@ export function ThemeDetail({
         onFriendsCanEditChange={onFriendsCanEditChange}
         isGeneratingTTS={isGeneratingTTS}
         isTTSUpToDate={isTTSUpToDate}
-        onGenerateTTS={onGenerateTTS}
+        onGenerateTTS={localWords.length > 0 ? onGenerateTTS : undefined}
       />
 
       <ThemeLanguageBar {...languageBar} />
 
       {/* Words List - scrollable container */}
       <div className="flex-1 min-h-0 flex flex-col">
-        <div
-          className="flex-1 min-h-0 rounded-3xl border-2 p-4 overflow-y-auto backdrop-blur-sm animate-slide-up delay-100"
-          style={{
-            backgroundColor: colors.background.elevated,
-            borderColor: colors.primary.dark,
-            boxShadow: `0 20px 60px ${colors.primary.glow}`,
-          }}
-        >
-          {markerLegend && (
-            <div className="text-xs mb-4 px-1" style={{ color: colors.text.muted }}>
-              <span className="font-medium" style={{ color: colors.status.warning.light }}>
-                {markerLegend.marker}
-              </span>{" "}
-              = {markerLegend.meaning}
+        {localWords.length > 0 && (
+          <div
+            className="flex-1 min-h-0 rounded-3xl border-2 p-4 overflow-y-auto backdrop-blur-sm animate-slide-up delay-100"
+            style={{
+              backgroundColor: colors.background.elevated,
+              borderColor: colors.primary.dark,
+              boxShadow: `0 20px 60px ${colors.primary.glow}`,
+            }}
+          >
+            {markerLegend && (
+              <div className="text-xs mb-4 px-1" style={{ color: colors.text.muted }}>
+                <span className="font-medium" style={{ color: colors.status.warning.light }}>
+                  {markerLegend.marker}
+                </span>{" "}
+                = {markerLegend.meaning}
+              </div>
+            )}
+
+            <div className="flex flex-col gap-4">
+              {localWords.map((word, index) => {
+                const issues = perWord.get(index);
+                if (!issues) return null;
+
+                return (
+                  <ThemeWordCard
+                    key={index}
+                    word={word}
+                    index={index}
+                    issues={issues}
+                    canEdit={canEdit}
+                    playingWordKey={playingWordKey}
+                    onEditWord={onEditWord}
+                    onDeleteWord={onDeleteWord}
+                    onPlayWordTTS={onPlayWordTTS}
+                  />
+                );
+              })}
             </div>
-          )}
-
-          <div className="flex flex-col gap-4">
-            {localWords.map((word, index) => {
-              const issues = perWord.get(index);
-              if (!issues) return null;
-
-              return (
-                <ThemeWordCard
-                  key={index}
-                  word={word}
-                  index={index}
-                  issues={issues}
-                  canEdit={canEdit}
-                  playingWordKey={playingWordKey}
-                  onEditWord={onEditWord}
-                  onDeleteWord={onDeleteWord}
-                  onPlayWordTTS={onPlayWordTTS}
-                />
-              );
-            })}
           </div>
-        </div>
+        )}
       </div>
 
       <ThemeActionDock

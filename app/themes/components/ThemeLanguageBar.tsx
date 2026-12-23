@@ -14,8 +14,8 @@ export interface ThemeLanguageBarProps {
   canEdit: boolean;
   itemLabel: "words" | "sentences";
   onSelectLanguage: (language: LearningLanguage) => void;
-  /** Items still to be written in the open language. */
-  missingCount: number;
+  /** English prompts of the items still to be written in the open language. */
+  missingPrompts: string[];
   isAddingLanguage: boolean;
   addLanguageError: string | null;
   creditsPerBatch: number;
@@ -39,7 +39,7 @@ export function ThemeLanguageBar({
   canEdit,
   itemLabel,
   onSelectLanguage,
-  missingCount,
+  missingPrompts,
   isAddingLanguage,
   addLanguageError,
   creditsPerBatch,
@@ -48,8 +48,8 @@ export function ThemeLanguageBar({
   if (!progress) {
     return (
       <p
-        className="mb-3 text-center text-xs"
-        style={{ color: colors.text.muted }}
+        className="mb-3 rounded-xl px-3 py-2 text-center text-xs"
+        style={{ backgroundColor: colors.background.elevated, color: colors.text.muted }}
         data-testid="theme-language-draft-note"
       >
         This theme starts in {getLanguageName(language)}. Save it to add more languages.
@@ -57,6 +57,7 @@ export function ThemeLanguageBar({
     );
   }
 
+  const missingCount = missingPrompts.length;
   const batchSize = Math.min(missingCount, MAX_ADD_LANGUAGE_ITEM_COUNT);
   return (
     <div className="mb-3 space-y-2" data-testid="theme-language-bar">
@@ -88,7 +89,10 @@ export function ThemeLanguageBar({
       </div>
 
       {hasUnsavedChanges && (
-        <p className="text-center text-xs" style={{ color: colors.text.muted }}>
+        <p
+          className="rounded-xl px-3 py-2 text-center text-xs"
+          style={{ backgroundColor: colors.background.elevated, color: colors.text.muted }}
+        >
           Save to switch language.
         </p>
       )}
@@ -105,6 +109,13 @@ export function ThemeLanguageBar({
           <p className="text-sm" style={{ color: colors.text.DEFAULT }}>
             {missingCount} {itemLabel} still need {getLanguageName(language)} before anyone can play
             this theme in it.
+          </p>
+          <p
+            className="mt-1 line-clamp-3 text-xs"
+            style={{ color: colors.text.muted }}
+            data-testid="theme-language-missing"
+          >
+            {missingPrompts.join(" · ")}
           </p>
           {canEdit && (
             <>

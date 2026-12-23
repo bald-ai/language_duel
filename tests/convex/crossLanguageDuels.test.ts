@@ -5,6 +5,8 @@ import {
   TBT_QUESTION_TIMEOUT_SECONDS,
 } from "@/lib/duelConstants";
 import { answerDuel } from "@/convex/gameplay";
+import type { ViewerSafeDuelQuestion } from "@/convex/helpers/viewerSafeDuel";
+import type { DuelQuestionSnapshot } from "@/lib/answerShuffle";
 import type { LearningLanguage } from "@/lib/languages";
 import { expectNoOpenAnswers } from "./testUtils/duelSecrets";
 import { DuelTable, ROLES, type DuelGame } from "./testUtils/duelTable";
@@ -36,14 +38,21 @@ async function playRounds(game: DuelGame): Promise<void> {
   await expectNoOpenAnswers(game);
 }
 
+/** What a player picks from: the word choices, or the sentence tiles. */
+function getOptions(question: ViewerSafeDuelQuestion | DuelQuestionSnapshot | null): string[] {
+  if (!question) throw new Error("No question on the relay table");
+  return question.kind === "word" ? question.options : question.tilePool;
+}
+
 async function playRelay(game: DuelGame): Promise<void> {
   const rounds = game.stored.itemOrder.length;
   for (let round = 0; round < rounds; round++) {
     await expectNoOpenAnswers(game);
     const answerer = await game.relayPick();
     for (const role of ROLES) {
-      const view = await game.view(role);
-      expect(view.relayServedLanguage).toBe(game.stored.languages[answerer]);
+      const { relayServedQuestion } = await game.view(role);
+      const position = game.stored.relayAssignedIndex;
+      expect(getOptions(relayServedQuestion)).toEqual(getOptions(game.question(answerer, position)));
     }
     await expectNoOpenAnswers(game);
     await game.relayAnswerCorrectly(answerer);

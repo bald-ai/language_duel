@@ -49,6 +49,7 @@ function baseProps(overrides: DuelViewOverrides = {}): DuelViewProps {
       selectedAnswer: null,
       correctAnswer: "gato",
       hasNoneOption: false,
+      language: "es",
       boardCaption: null,
       eliminatedOptions: [],
       opponentLastAnswer: null,

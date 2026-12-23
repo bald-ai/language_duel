@@ -125,42 +125,44 @@ export function SentenceThemeDetail({
         onFriendsCanEditChange={onFriendsCanEditChange}
         isGeneratingTTS={isGeneratingTTS}
         isTTSUpToDate={isTTSUpToDate}
-        onGenerateTTS={onGenerateTTS}
+        onGenerateTTS={localRounds.length > 0 ? onGenerateTTS : undefined}
       />
 
       <ThemeLanguageBar {...languageBar} />
 
       <div className="flex-1 min-h-0 flex flex-col">
-        <div
-          className="flex-1 min-h-0 rounded-3xl border-2 p-4 overflow-y-auto backdrop-blur-sm animate-slide-up delay-100"
-          style={{
-            backgroundColor: colors.background.elevated,
-            borderColor: colors.primary.dark,
-            boxShadow: `0 20px 60px ${colors.primary.glow}`,
-          }}
-        >
-          <div className="flex flex-col gap-4">
-            {localRounds.map((round, index) => {
-              const issues = issuesByIndex.get(index);
-              if (!issues) return null;
-              return (
-                <SentenceRoundCard
-                  key={index}
-                  round={round}
-                  language={languageBar.language}
-                  index={index}
-                  issues={issues}
-                  canEdit={canEdit}
-                  playingRoundKey={playingRoundKey}
-                  onEditField={onEditField}
-                  onToggleFreeWord={onToggleFreeWord}
-                  onDeleteRound={onDeleteRound}
-                  onPlaySentenceTTS={onPlaySentenceTTS}
-                />
-              );
-            })}
+        {localRounds.length > 0 && (
+          <div
+            className="flex-1 min-h-0 rounded-3xl border-2 p-4 overflow-y-auto backdrop-blur-sm animate-slide-up delay-100"
+            style={{
+              backgroundColor: colors.background.elevated,
+              borderColor: colors.primary.dark,
+              boxShadow: `0 20px 60px ${colors.primary.glow}`,
+            }}
+          >
+            <div className="flex flex-col gap-4">
+              {localRounds.map((round, index) => {
+                const issues = issuesByIndex.get(index);
+                if (!issues) return null;
+                return (
+                  <SentenceRoundCard
+                    key={index}
+                    round={round}
+                    language={languageBar.language}
+                    index={index}
+                    issues={issues}
+                    canEdit={canEdit}
+                    playingRoundKey={playingRoundKey}
+                    onEditField={onEditField}
+                    onToggleFreeWord={onToggleFreeWord}
+                    onDeleteRound={onDeleteRound}
+                    onPlaySentenceTTS={onPlaySentenceTTS}
+                  />
+                );
+              })}
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       <ThemeActionDock

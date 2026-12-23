@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Id } from "@/convex/_generated/dataModel";
 import { RelayDuelView } from "@/app/duel/[duelId]/components/RelayDuelView";
 import type { ViewerSafeDuel } from "@/convex/helpers/viewerSafeDuel";
+import { NONE_OF_ABOVE } from "@/lib/answerShuffle";
 import { viewerSafeDuel } from "@/tests/testUtils/languageFixtures";
 
 const routerMocks = vi.hoisted(() => ({ push: vi.fn() }));
@@ -257,6 +258,26 @@ describe("RelayDuelView", () => {
     expect(screen.getByTestId("relay-feedback")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("relay-continue"));
     expect(mutationMocks.relayAdvance).toHaveBeenCalledWith({ duelId: "duel_1" });
+  });
+
+  it.each([
+    [true, "You got it — it's gato"],
+    [false, "You missed — answer: gato"],
+  ])("names the word behind a hidden \"None of the above\" answer (correct: %s)", (correct, text) => {
+    const duel = relayDuel({
+      relayPhase: "feedback",
+      relayPicker: "challenger",
+      relayAssignedIndex: 0,
+      relayServedQuestion: {
+        ...revealedQuestion(),
+        options: ["perro", "pez", "ave", "casa", "mesa", NONE_OF_ABOVE],
+        correctOption: NONE_OF_ABOVE,
+      } as ServedQuestion,
+      relayLastResult: { position: 0, chosen: "perro", correct, scorer: "opponent" },
+    });
+    duel.sessionItems = duel.sessionItems.map((item) => ({ ...item, answer: "gato" }));
+    render(<RelayDuelView duel={duel} viewerRole="opponent" challenger={challenger} opponent={opponent} />);
+    expect(screen.getByTestId("relay-feedback")).toHaveTextContent(text);
   });
 
   it("renders the final results panel once completed", () => {

@@ -18,7 +18,6 @@ import {
 import { getTbtBoardRole } from "../../lib/duel/tbtEngine";
 import type { DuelQuestionSnapshot } from "../../lib/answerShuffle";
 import { getSessionItemAnswer, type SessionItem } from "../../lib/sessionItems";
-import type { LearningLanguage } from "../../lib/languages";
 import { getOtherRole, hasPlayerAnswered, type PlayerRole } from "./auth";
 import { findSentenceProgress } from "../rules/sentenceGameplayRules";
 import { TIMEOUT_ANSWER } from "../constants";
@@ -297,8 +296,7 @@ type RelayView = Pick<
   | "relayAnswerStartedAt"
   | "relayLastResult"
 > & {
-  /** The answerer's language, which the served question is written in. */
-  relayServedLanguage: LearningLanguage | null;
+  /** In the answerer's language. */
   relayServedQuestion: ViewerSafeDuelQuestion | null;
   /** Recording of the served answer, once it is revealed. */
   relayServedTtsStorageId: Id<"_storage"> | null;
@@ -313,7 +311,6 @@ type RelayView = Pick<
 function buildRelayView(source: Doc<"duels">): RelayView {
   if (source.duelMode !== "relay") {
     return {
-      relayServedLanguage: null,
       relayServedQuestion: null,
       relayServedTtsStorageId: null,
       relayRemainingPositions: [],
@@ -336,7 +333,6 @@ function buildRelayView(source: Doc<"duels">): RelayView {
     relayHardBudget: duel.relayHardBudget,
     relayAnswerStartedAt: duel.relayAnswerStartedAt,
     relayLastResult: duel.relayLastResult,
-    relayServedLanguage: duel.languages[relayAnswerer(duel)],
     relayServedQuestion: served
       ? isRevealed
         ? revealQuestion(served)

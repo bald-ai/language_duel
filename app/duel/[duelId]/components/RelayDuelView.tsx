@@ -21,7 +21,7 @@ import type { DuelPlayerSummary } from "../hooks/useDuelSessionViewModel";
 import type { ViewerSafeDuel } from "@/convex/helpers/viewerSafeDuel";
 
 import { LanguageComparison } from "@/app/game/components/duel/LanguageComparison";
-import { getRelayHandOffLabel } from "../hooks/relaySessionTypes";
+import { getRelayHandOffLabel, getRelayPlayedAnswer } from "../hooks/relaySessionTypes";
 import { RelayOtherLanguageLine } from "./RelayOtherLanguageLine";
 import { RelaySentenceAnswer } from "./RelaySentenceAnswer";
 import { buildRelayStyles } from "./relayStyles";
@@ -219,12 +219,12 @@ function RelayPickList({
 
   return (
     <div className="w-full max-w-md">
-      <div className="flex items-center justify-between mb-3">
+      <div className="flex items-center justify-between gap-3 mb-3">
         <div className="text-sm" style={{ color: colors.text.muted }}>
           Hand the next round {handOffLabel} · {remaining.length} left
         </div>
         <span
-          className="rounded-full px-3 py-1 text-xs font-bold"
+          className="flex-shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold"
           style={{
             backgroundColor: `${colors.cta.DEFAULT}22`,
             color: colors.cta.dark,
@@ -430,12 +430,14 @@ function RelayAssignedRound({
       <RelayAnswerArea
         key={duel.relayAssignedIndex}
         served={served}
+        language={amAnswerer ? duel.viewerLanguage : duel.partnerLanguage}
         amAnswerer={amAnswerer}
         showFeedback={showFeedback}
         active={active}
         startedAt={duel.relayAnswerStartedAt}
         onTimeout={onTimeout}
         lastResult={duel.relayLastResult ?? null}
+        playedAnswer={showFeedback ? getRelayPlayedAnswer(duel, amAnswerer) : null}
         otherLanguage={
           <RelayOtherLanguageLine duel={duel} amAnswerer={amAnswerer} theirName={theirName} />
         }

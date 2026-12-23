@@ -47,7 +47,7 @@ export function Level0Input({ word, answer, onGotIt, onNotYet, dataTestIdBase }:
 
   return (
     <div className="flex flex-col items-center gap-6">
-      <div className="text-center">
+      <div className="w-full text-center">
         <div className="text-3xl font-bold mb-2" style={{ color: colors.text.DEFAULT }}>
           {word}
         </div>

@@ -58,7 +58,7 @@ export function LanguageComparison({ duel, theirName }: LanguageComparisonProps)
               <div className="text-xs" style={{ color: colors.text.muted }}>
                 {getSessionItemPrompt(item)}
               </div>
-              <div className="flex justify-between gap-3 font-semibold">
+              <div className="grid grid-cols-2 gap-3 font-semibold hyphens-auto">
                 <span lang={duel.viewerLanguage} style={{ color: colors.text.DEFAULT }}>
                   {formatRevealedAnswer(getSessionItemAnswer(item))}
                 </span>

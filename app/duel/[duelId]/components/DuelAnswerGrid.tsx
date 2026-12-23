@@ -2,6 +2,7 @@
 
 import type { CSSProperties } from "react";
 import { stripAnswerMarker } from "@/lib/stringUtils";
+import type { LearningLanguage } from "@/lib/languages";
 import type { SabotageEffect } from "@/lib/sabotage/types";
 import {
   BUTTON_WIDTH,
@@ -20,6 +21,7 @@ import { AnswerOptionButton, computeOptionState, type OptionContext } from "./An
 
 interface DuelAnswerGridProps {
   answers: string[];
+  language: LearningLanguage;
   /** Base option context; the per-option `answer` is filled in per button. */
   optionContext: OptionContext;
   activeSabotage: SabotageEffect | null;
@@ -38,6 +40,7 @@ interface DuelAnswerGridProps {
  */
 export function DuelAnswerGrid({
   answers,
+  language,
   optionContext,
   activeSabotage,
   onOptionClick,
@@ -74,6 +77,7 @@ export function DuelAnswerGrid({
         key={i}
         answer={ans}
         displayText={displayText}
+        language={language}
         state={state}
         onClick={() => onOptionClick(ans, state.canEliminateThis, state.isEliminated)}
         showTypeReveal={flyStyle ? false : showTypeReveal}

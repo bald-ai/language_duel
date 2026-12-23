@@ -8,6 +8,8 @@ import {
 import { MAX_ADD_LANGUAGE_ITEM_COUNT } from "@/lib/generate/constants";
 import { draftLanguageBar } from "@/tests/testUtils/languageFixtures";
 
+const prompts = (count: number) => Array.from({ length: count }, (_, index) => `word ${index}`);
+
 function renderBar(props: Partial<ThemeLanguageBarProps> = {}) {
   const onSelectLanguage = vi.fn();
   const onAddNextBatch = vi.fn();
@@ -44,7 +46,7 @@ describe("ThemeLanguageBar", () => {
   });
 
   it("lets a read-only viewer open only written languages, without the AI button", () => {
-    renderBar({ canEdit: false, language: "fr", missingCount: 12 });
+    renderBar({ canEdit: false, language: "fr", missingPrompts: prompts(12) });
     expect(screen.getByTestId("theme-language-es")).toBeEnabled();
     expect(screen.getByTestId("theme-language-de")).toBeDisabled();
     expect(screen.getByTestId("theme-language-gap")).toHaveTextContent("12 words still need French");
@@ -54,7 +56,7 @@ describe("ThemeLanguageBar", () => {
   it("offers one batch at a time and says what it costs", () => {
     const { onAddNextBatch } = renderBar({
       language: "de",
-      missingCount: MAX_ADD_LANGUAGE_ITEM_COUNT + 5,
+      missingPrompts: prompts(MAX_ADD_LANGUAGE_ITEM_COUNT + 5),
       creditsPerBatch: 7,
     });
     const button = screen.getByTestId("theme-language-add-batch");
@@ -65,8 +67,13 @@ describe("ThemeLanguageBar", () => {
     expect(onAddNextBatch).toHaveBeenCalledOnce();
   });
 
+  it("lists what is still to be written", () => {
+    renderBar({ language: "de", missingPrompts: ["dog", "cat", "horse"] });
+    expect(screen.getByTestId("theme-language-missing")).toHaveTextContent("dog · cat · horse");
+  });
+
   it("shows why a batch failed", () => {
-    renderBar({ language: "de", missingCount: 3, addLanguageError: "The AI is busy" });
+    renderBar({ language: "de", missingPrompts: ["dog"], addLanguageError: "The AI is busy" });
     expect(screen.getByRole("alert")).toHaveTextContent("The AI is busy");
   });
 

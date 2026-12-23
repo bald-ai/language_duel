@@ -409,23 +409,21 @@ function StepBody(args: StepBodyArgs): ReactNode {
       );
     case "theme":
       return (
-        <div className="flex h-full min-h-0 flex-col gap-4">
+        <div className="space-y-4">
           <PlayerLanguagePickers args={args} />
-          <div className="min-h-40 flex-1">
-            <ThemeSelector
-              compact
-              fillHeight
-              themes={themes}
-              requiredLanguages={requiredLanguages}
-              selectedThemeIds={selectedThemeIds}
-              draftThemeIds={selectedThemeIds}
-              onDraftThemeIdsChange={onThemeIdsChange}
-              onConfirmSelection={() => {}}
-              onCreateTheme={onNavigateToThemes}
-              hideConfirmButton
-              itemTestIdPrefix="duel-modal-theme"
-            />
-          </div>
+          <ThemeSelector
+            compact
+            scrollsWithParent
+            themes={themes}
+            requiredLanguages={requiredLanguages}
+            selectedThemeIds={selectedThemeIds}
+            draftThemeIds={selectedThemeIds}
+            onDraftThemeIdsChange={onThemeIdsChange}
+            onConfirmSelection={() => {}}
+            onCreateTheme={onNavigateToThemes}
+            hideConfirmButton
+            itemTestIdPrefix="duel-modal-theme"
+          />
         </div>
       );
     case "mode":
@@ -473,16 +471,13 @@ function PlayerLanguagePickers({ args }: { args: StepBodyArgs }) {
   );
 }
 
-function reviewLanguagesLabel(
+function reviewLanguageRows(
   languages: PlayerLanguages,
-  isSelfSelected: boolean,
-  selectedOpponent: LobbyUser | null
-): string {
-  const mine = getLanguageName(languages.challenger);
-  if (isSelfSelected) return mine;
-  const theirs = getLanguageName(languages.opponent);
-  if (mine === theirs) return `Both ${mine}`;
-  return `You ${mine} · ${formatVisibleUser(selectedOpponent, "Friend")} ${theirs}`;
+  isSelfSelected: boolean
+): Array<{ key: string; value: string }> {
+  const mine = { key: "You answer in", value: getLanguageName(languages.challenger) };
+  if (isSelfSelected) return [mine];
+  return [mine, { key: "They answer in", value: getLanguageName(languages.opponent) }];
 }
 
 function ReviewSummary({ args }: { args: StepBodyArgs }) {
@@ -512,10 +507,7 @@ function ReviewSummary({ args }: { args: StepBodyArgs }) {
   const rows: Array<{ key: string; value: string }> = [
     { key: "Opponent", value: opponentLabel },
     { key: "Theme", value: themeLabel },
-    {
-      key: "Languages",
-      value: reviewLanguagesLabel(languages, isSelfSelected, selectedOpponent),
-    },
+    ...reviewLanguageRows(languages, isSelfSelected),
     { key: "Mode", value: modeLabel },
     { key: "Difficulty", value: difficultyLabel },
   ];

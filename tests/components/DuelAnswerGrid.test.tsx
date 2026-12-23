@@ -22,6 +22,7 @@ function optionContext(overrides: Partial<OptionContext> = {}): OptionContext {
 function renderGrid() {
   return render(
     <DuelAnswerGrid
+      language="es"
       answers={["gato", "perro", "casa", "libro"]}
       optionContext={optionContext()}
       activeSabotage="bounce"
@@ -71,7 +72,7 @@ describe("DuelAnswerGrid sabotage bounds", () => {
     vi.spyOn(performance, "now").mockReturnValue(0);
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 360, height: 640 } as DOMRect);
     const onOptionClick = vi.fn();
-    render(<DuelAnswerGrid answers={["gato", "perro"]} optionContext={optionContext()} activeSabotage="trampoline"
+    render(<DuelAnswerGrid language="es" answers={["gato", "perro"]} optionContext={optionContext()} activeSabotage="trampoline"
       onOptionClick={onOptionClick} showTypeReveal={false} typedText="" revealComplete hasNoneOption={false} isShowingFeedback={false} />);
     act(() => frame(0));
     const flyer = screen.queryByTestId("duel-answer-1-fly");

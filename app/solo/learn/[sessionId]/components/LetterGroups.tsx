@@ -41,7 +41,7 @@ export const LetterGroups = memo(function LetterGroups({
   return (
     <div className="flex flex-wrap justify-center gap-x-3 gap-y-2 cursor-default">
       {wordGroups.map((group, groupIdx) => (
-        <div key={groupIdx} className="inline-flex gap-1 flex-nowrap items-end">
+        <div key={groupIdx} className="flex flex-wrap justify-center gap-1 items-end">
           {group.prefix && (
             <span className="text-base font-bold" style={{ color: colors.text.DEFAULT }}>
               {group.prefix}

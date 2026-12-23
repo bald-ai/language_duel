@@ -110,18 +110,10 @@ export default function SettingsPage() {
         />
 
         {/* Learning Language */}
-        <section
-          className="rounded-2xl border-2 p-4"
-          style={{
-            backgroundColor: colors.background.elevated,
-            borderColor: colors.primary.dark,
-          }}
-        >
-          <LearningLanguageSetting testIdPrefix="settings-language" />
-          <p className="mt-3 text-xs" style={{ color: colors.text.muted }}>
-            New duels and practice start in this language. Duels you already started keep theirs.
-          </p>
-        </section>
+        <LearningLanguageSetting
+          testIdPrefix="settings-language"
+          note="New duels and practice start in this language. Duels you already started keep theirs."
+        />
 
         {/* Color Set Selector */}
         <ColorSetSelector />

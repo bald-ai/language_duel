@@ -337,7 +337,7 @@ export function useThemeGenerationController(params: UseThemeGenerationControlle
     generateModalProps,
     addWordModalProps,
     generateMoreModalProps,
-    missingLanguageCount: missingTranslations.length,
+    missingPrompts: missingTranslations.map(({ english }) => english),
     addLanguage,
     pickAndPruneReviewProps,
     discardPickAndPruneProps,

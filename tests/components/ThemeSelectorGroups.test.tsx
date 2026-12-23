@@ -121,7 +121,7 @@ describe("ThemeSelector grouped sections", () => {
   it("reports controlled changes without replacing the parent's selected IDs", () => {
     const change = vi.fn();
     const themes = [wordTheme("theme_word", "Travel"), sentenceTheme("theme_sentence", "Trips")];
-    const props = { themes, selectedThemeIds: [], draftThemeIds: [themes[0]._id], onDraftThemeIdsChange: change, onConfirmSelection: vi.fn(), onCreateTheme: vi.fn(), compact: true, fillHeight: true };
+    const props = { themes, selectedThemeIds: [], draftThemeIds: [themes[0]._id], onDraftThemeIdsChange: change, onConfirmSelection: vi.fn(), onCreateTheme: vi.fn(), compact: true, scrollsWithParent: true };
     const view = render(<ThemeSelector requiredLanguages={["es"]} {...props} />);
     expect(screen.getByText("Selected:")).toHaveTextContent("Selected: Travel");
     fireEvent.click(screen.getByTestId("theme-selector-item-theme_sentence"));
