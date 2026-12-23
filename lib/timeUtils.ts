@@ -1,5 +1,3 @@
-
-
 /**
  * Get relative time string (e.g., "2m ago", "1h ago")
  */
@@ -65,6 +63,7 @@ export function formatCountdown(targetTimestamp: number): string {
 
 export function formatScheduledTimeForEmail(timestamp: number, timezone: string): string {
     const date = new Date(timestamp);
+    // h23 rather than hour12: false, which prints midnight as "24:00".
     const formatter = new Intl.DateTimeFormat("en-US", {
         timeZone: timezone,
         month: "short",
@@ -72,25 +71,13 @@ export function formatScheduledTimeForEmail(timestamp: number, timezone: string)
         year: "numeric",
         hour: "2-digit",
         minute: "2-digit",
-        hour12: false,
+        hourCycle: "h23",
     });
+    const parts = formatter.formatToParts(date);
+    const getPart = (type: Intl.DateTimeFormatPartTypes) =>
+        parts.find((part) => part.type === type)?.value;
 
-    if ("formatToParts" in formatter) {
-        const parts = formatter.formatToParts(date);
-        const getPart = (type: string) =>
-            parts.find((part) => part.type === type)?.value;
-        const month = getPart("month");
-        const day = getPart("day");
-        const year = getPart("year");
-        const hour = getPart("hour");
-        const minute = getPart("minute");
-
-        if (month && day && year && hour && minute) {
-            return `${month} ${day}, ${year} at ${hour}:${minute}`;
-        }
-    }
-
-    return formatter.format(date);
+    return `${getPart("month")} ${getPart("day")}, ${getPart("year")} at ${getPart("hour")}:${getPart("minute")}`;
 }
 
 type TimeZoneDateParts = {
@@ -112,7 +99,7 @@ export function getTimeZoneDateParts(
         day: "2-digit",
         hour: "2-digit",
         minute: "2-digit",
-        hour12: false,
+        hourCycle: "h23",
     });
     const parts = formatter.formatToParts(new Date(timestamp));
     const getNumber = (type: Intl.DateTimeFormatPartTypes) => {

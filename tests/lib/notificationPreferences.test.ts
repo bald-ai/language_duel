@@ -195,5 +195,10 @@ describe("notificationPreferences", () => {
       expect(result).toContain("Feb");
       expect(result).toContain("3");
     });
+
+    it("prints midnight as 00:00 of the new day", () => {
+      const midnightInPrague = Date.UTC(2026, 1, 3, 23, 0, 0);
+      expect(formatScheduledTimeForEmail(midnightInPrague, "Europe/Prague")).toBe("Feb 4, 2026 at 00:00");
+    });
   });
 });
