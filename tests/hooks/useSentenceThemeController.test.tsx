@@ -114,10 +114,10 @@ describe("useSentenceThemeController TTS generation guard", () => {
   it("does not request audio for a read-only theme", async () => {
     const { result } = renderHook(() => useSentenceThemeController({ onAfterCancel: vi.fn(), onAfterSave: vi.fn() }));
     act(() => result.current.openSavedTheme(makeSavedSentenceTheme({ isOwner: false, canEdit: false })));
-    await act(async () => result.current.handleGenerateSentenceTTS());
+    await act(async () => result.current.audio.generateTTS());
     expect(mocks.generateThemeTTS).not.toHaveBeenCalled();
     expect(mocks.convexQuery).not.toHaveBeenCalled();
-    expect(result.current.isGeneratingTTS).toBe(false);
+    expect(result.current.audio.isGeneratingTTS).toBe(false);
   });
 
   it("asks to save a reviewed sentence draft before generating its audio", async () => {
@@ -125,8 +125,8 @@ describe("useSentenceThemeController TTS generation guard", () => {
     const { result } = renderHook(() => useSentenceThemeController({ onAfterCancel: vi.fn(), onAfterSave: vi.fn() }));
     await act(async () => result.current.generateAndReview({ themeName: "Animals", themePrompt: "", targetRoundCount: 5 }));
     act(() => result.current.reviewProps.onContinue());
-    expect(result.current.selectedState?.kind).toBe("unsaved");
-    await act(async () => result.current.handleGenerateSentenceTTS());
+    expect(result.current.isDraft).toBe(true);
+    await act(async () => result.current.audio.generateTTS());
     expect(mocks.toastError).toHaveBeenCalledWith("Save the theme first before generating TTS");
     expect(mocks.generateThemeTTS).not.toHaveBeenCalled();
     expect(mocks.convexQuery).not.toHaveBeenCalled();
@@ -148,7 +148,7 @@ describe("useSentenceThemeController TTS generation guard", () => {
     });
 
     await act(async () => {
-      await result.current.handleGenerateSentenceTTS();
+      await result.current.audio.generateTTS();
     });
 
     expect(mocks.toastError).toHaveBeenCalledWith(
@@ -243,10 +243,10 @@ describe("useSentenceThemeController cancel", () => {
       result.current.openSavedTheme(makeSavedSentenceTheme());
     });
     act(() => {
-      result.current.handleAddManualRound();
+      result.current.openAddSentence();
     });
 
-    expect(result.current.isAddSentenceModalOpen).toBe(true);
+    expect(result.current.addSentenceModalProps.isOpen).toBe(true);
     expect(result.current.localRounds).toHaveLength(1);
     expect(result.current.editField).toBeNull();
 
@@ -254,7 +254,7 @@ describe("useSentenceThemeController cancel", () => {
       result.current.addSentenceModalProps.onClose();
     });
 
-    expect(result.current.isAddSentenceModalOpen).toBe(false);
+    expect(result.current.addSentenceModalProps.isOpen).toBe(false);
     expect(result.current.localRounds).toHaveLength(1);
   });
 });
@@ -290,7 +290,7 @@ describe("useSentenceThemeController add sentence", () => {
       result.current.openSavedTheme(makeSavedSentenceTheme());
     });
     act(() => {
-      result.current.handleAddManualRound();
+      result.current.openAddSentence();
     });
     act(() => {
       result.current.addSentenceModalProps.onPromptChange("The dog runs");
@@ -306,7 +306,7 @@ describe("useSentenceThemeController add sentence", () => {
       existingEnglishPrompts: ["The cat sleeps"],
       existingSpanishSentences: ["El gato duerme"],
     });
-    expect(result.current.isAddSentenceModalOpen).toBe(false);
+    expect(result.current.addSentenceModalProps.isOpen).toBe(false);
     expect(result.current.localRounds).toHaveLength(2);
     expect(result.current.localRounds[1]).toEqual(generatedSentenceRound);
   });
@@ -323,7 +323,7 @@ describe("useSentenceThemeController add sentence", () => {
       result.current.openSavedTheme(makeSavedSentenceTheme());
     });
     act(() => {
-      result.current.handleAddManualRound();
+      result.current.openAddSentence();
     });
     act(() => {
       result.current.addSentenceModalProps.onPromptChange(" the CAT sleeps ");
@@ -351,10 +351,10 @@ describe("useSentenceThemeController add sentence", () => {
       result.current.openSavedTheme(makeSavedSentenceTheme());
     });
     act(() => {
-      result.current.handleAddManualRound();
+      result.current.openAddSentence();
     });
 
-    expect(result.current.isAddSentenceModalOpen).toBe(false);
+    expect(result.current.addSentenceModalProps.isOpen).toBe(false);
     expect(mocks.toastError).toHaveBeenCalledWith("You are out of AI generation credits.");
   });
 });
@@ -410,14 +410,11 @@ describe("useSentenceThemeController generate-more Pick & Prune review", () => {
     });
     expect(result.current.isReviewActive).toBe(true);
     expect(result.current.reviewKind).toBe("existing-theme");
-    expect(result.current.reviewProps.activeRounds).toHaveLength(2);
+    expect(result.current.reviewProps.activeItems).toHaveLength(2);
     expect(result.current.localRounds).toHaveLength(1);
 
-    const removedId = result.current.reviewProps.activeRounds[0]?.id;
-    if (!removedId) throw new Error("Expected generated round to remove");
-
-    act(() => {
-      result.current.reviewProps.onRemove(removedId);
+        act(() => {
+      result.current.reviewProps.onRemove(0);
     });
 
     act(() => {
@@ -643,19 +640,19 @@ describe("sentence field editing and audio refresh", () => {
     const refreshedRounds = [{ ...sentenceRounds[0], ttsStorageId: "fresh" as Id<"_storage"> }];
     mocks.convexQuery.mockResolvedValue(makeSavedSentenceTheme({ sentenceRounds: refreshedRounds }));
     const { result } = setup();
-    await act(async () => result.current.handleGenerateSentenceTTS());
+    await act(async () => result.current.audio.generateTTS());
     expect(mocks.generateThemeTTS).toHaveBeenCalledExactlyOnceWith({ themeId: "theme_1" });
     expect(result.current.localRounds).toEqual(refreshedRounds);
-    expect(result.current.isTTSUpToDate).toBe(true); expect(result.current.isGeneratingTTS).toBe(false);
+    expect(result.current.isTTSUpToDate).toBe(true); expect(result.current.audio.isGeneratingTTS).toBe(false);
     expect(severity === "success" ? mocks.toastSuccess : mocks.toastWarning).toHaveBeenCalledWith(message);
-    act(() => result.current.handlePlaySentenceTTS(0, "El gato duerme", "fresh" as Id<"_storage">));
-    expect(mocks.playTTS).toHaveBeenCalledWith("sentence-round-tts-0", "El gato duerme", { storageId: "fresh", themeId: "theme_1" });
+    act(() => result.current.audio.playItem(0, "El gato duerme", "fresh" as Id<"_storage">));
+    expect(mocks.playTTS).toHaveBeenCalledWith("0", "El gato duerme", { storageId: "fresh", themeId: "theme_1" });
   });
   it("releases a failed generation and keeps the current rounds", async () => {
     mocks.generateThemeTTS.mockRejectedValue(new Error("Audio unavailable"));
     const { result } = setup();
-    await act(async () => result.current.handleGenerateSentenceTTS());
-    expect(result.current.isGeneratingTTS).toBe(false); expect(result.current.localRounds).toEqual(sentenceRounds);
+    await act(async () => result.current.audio.generateTTS());
+    expect(result.current.audio.isGeneratingTTS).toBe(false); expect(result.current.localRounds).toEqual(sentenceRounds);
     expect(mocks.toastError).toHaveBeenCalledWith("Audio unavailable"); expect(mocks.convexQuery).not.toHaveBeenCalled();
   });
   it("keeps the editor open after a failed save and closes only when retry succeeds", async () => {
@@ -667,7 +664,7 @@ describe("sentence field editing and audio refresh", () => {
     expect(onAfterSave).not.toHaveBeenCalled(); expect(mocks.toastError).toHaveBeenCalledWith("Save unavailable");
     await act(async () => result.current.handleSave());
     expect(mocks.mutation).toHaveBeenLastCalledWith({ themeId: "theme_1", name: "RENAMED", sentenceRounds });
-    expect(result.current.selectedState).toBeNull(); expect(onAfterSave).toHaveBeenCalledOnce();
+    expect(result.current.selectedTheme).toBeNull(); expect(onAfterSave).toHaveBeenCalledOnce();
   });
 });
 
@@ -683,14 +680,14 @@ describe("sentence audio responses after the editor changes", () => {
     const { result } = renderHook(() => useSentenceThemeController({ onAfterSave: vi.fn(), onAfterCancel: vi.fn() }));
     act(() => result.current.openSavedTheme(makeSavedSentenceTheme()));
     let work!: Promise<void>;
-    await act(async () => { work = result.current.handleGenerateSentenceTTS(); await Promise.resolve(); });
+    await act(async () => { work = result.current.audio.generateTTS(); await Promise.resolve(); });
     const other = makeSavedSentenceTheme({ _id: "other" as Id<"themes">, name: "OTHER" });
     act(() => { result.current.handleCancel(); result.current.openSavedTheme(other); });
     await act(async () => { finish(stage === "generation" ? response : makeSavedSentenceTheme()); await work; });
-    expect(result.current.selectedState).toEqual({ kind: "saved", theme: other });
+    expect(result.current.selectedTheme).toEqual(other);
     expect(result.current.localRounds).toEqual(sentenceRounds);
     expect(mocks.toastSuccess).not.toHaveBeenCalled();
-    expect(result.current.isGeneratingTTS).toBe(false);
+    expect(result.current.audio.isGeneratingTTS).toBe(false);
   });
 
   it("preserves edits made while audio is generating", async () => {
@@ -699,7 +696,7 @@ describe("sentence audio responses after the editor changes", () => {
     const { result } = renderHook(() => useSentenceThemeController({ onAfterSave: vi.fn(), onAfterCancel: vi.fn() }));
     act(() => result.current.openSavedTheme(makeSavedSentenceTheme()));
     let work!: Promise<void>;
-    act(() => { work = result.current.handleGenerateSentenceTTS(); });
+    act(() => { work = result.current.audio.generateTTS(); });
     act(() => result.current.handleThemeNameChange("EDITED"));
     await act(async () => { finish({ applied: 1 }); await work; });
     expect(result.current.selectedTheme?.name).toBe("EDITED");

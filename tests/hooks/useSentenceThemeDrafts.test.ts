@@ -41,9 +41,9 @@ it("reviews a generated draft, edits local permissions, and creates it only on s
   expect(state.generate).toHaveBeenCalledExactlyOnceWith({ themeName: "Animals", themePrompt: "home pets", roundCount: 14 });
   expect(h.result.current.isGenerateModalOpen).toBe(false);
   expect(h.result.current.reviewKind).toBe("new-theme");
-  expect(h.result.current.selectedState).toBeNull();
+  expect(h.result.current.selectedTheme).toBeNull();
   act(() => h.result.current.reviewProps.onContinue());
-  expect(h.result.current.selectedState?.kind).toBe("unsaved");
+  expect(h.result.current.isDraft).toBe(true);
   await act(async () => h.result.current.handleVisibilityChange("shared"));
   await act(async () => h.result.current.handleFriendsCanEditChange(true));
   act(() => h.result.current.handleThemeNameChange("PETS"));
@@ -51,7 +51,7 @@ it("reviews a generated draft, edits local permissions, and creates it only on s
   expect(state.mutations.get("themes:updateThemeFriendsCanEdit")).not.toHaveBeenCalled();
   await act(async () => h.result.current.handleSave());
   expect(state.mutations.get("themes:createTheme")).toHaveBeenCalledExactlyOnceWith({ name: "PETS", description: "Generated sentence theme for: Animals", contentType: "sentence", sentenceRounds: [round], visibility: "shared", friendsCanEdit: true, saveRequestId: expect.any(String) });
-  expect(h.result.current.isActive).toBe(false);
+  expect(h.result.current.selectedTheme).toBeNull();
   expect(h.onAfterSave).toHaveBeenCalledOnce();
 });
 
@@ -101,13 +101,12 @@ it("handles rejected generation and rechecks sign-in and credits before requesti
 it("can cancel review discard, restore the only removed round, and confirm discarding a new draft", async () => {
   const h = mount();
   await act(async () => h.result.current.generateAndReview(input));
-  const id = h.result.current.reviewProps.activeRounds[0].id;
-  act(() => h.result.current.reviewProps.onRemove(id));
+  act(() => h.result.current.reviewProps.onRemove(0));
   act(() => h.result.current.reviewProps.onContinue());
   expect(h.result.current.isReviewActive).toBe(true);
-  expect(h.result.current.selectedState).toBeNull();
-  act(() => h.result.current.reviewProps.onRestore(id));
-  expect(h.result.current.reviewProps.activeRounds).toHaveLength(1);
+  expect(h.result.current.selectedTheme).toBeNull();
+  act(() => h.result.current.reviewProps.onRestore(0));
+  expect(h.result.current.reviewProps.activeItems).toHaveLength(1);
   act(() => h.result.current.reviewProps.onCancel());
   expect(h.result.current.reviewDiscardConfirm).toBe(true);
   act(() => h.result.current.cancelDiscardReview());
@@ -149,7 +148,7 @@ it.each([false, true])("preserves existing rounds after failed generation of mor
 
 it.each([false, true])("keeps an add-sentence prompt available for retry after failure (throws=%s)", async throws => {
   const h = mount(); act(() => h.result.current.openSavedTheme(saved));
-  act(() => h.result.current.handleAddManualRound());
+  act(() => h.result.current.openAddSentence());
   act(() => h.result.current.addSentenceModalProps.onPromptChange("The dog runs"));
   if (throws) state.add.mockRejectedValueOnce(new Error("Add unavailable"));
   else state.add.mockResolvedValueOnce({ success: false, error: "Add unavailable" });
@@ -159,12 +158,12 @@ it.each([false, true])("keeps an add-sentence prompt available for retry after f
   act(() => h.result.current.addSentenceModalProps.onPromptChange("The dog walks"));
   expect(h.result.current.addSentenceModalProps.error).toBeNull();
   act(() => h.result.current.addSentenceModalProps.onClose());
-  expect(h.result.current.isAddSentenceModalOpen).toBe(false);
+  expect(h.result.current.addSentenceModalProps.isOpen).toBe(false);
 });
 
 it("rechecks credits after opening the add and generate-more dialogs", async () => {
   const h = mount(); act(() => h.result.current.openSavedTheme(saved));
-  act(() => h.result.current.handleAddManualRound());
+  act(() => h.result.current.openAddSentence());
   act(() => h.result.current.addSentenceModalProps.onPromptChange("The dog runs"));
   act(() => h.result.current.openGenerateMoreModal());
   state.user = { llmCreditsRemaining: 0 }; h.rerender();

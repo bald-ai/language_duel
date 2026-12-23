@@ -1,103 +1,41 @@
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { expect, it } from "vitest";
 import { usePickAndPrune } from "@/app/themes/hooks/usePickAndPrune";
-import type { WordEntry } from "@/lib/types";
 
-const words: WordEntry[] = [
-  { word: "dog", answer: "perro", wrongAnswers: ["gato", "casa", "mesa"] },
-  { word: "cat", answer: "gato", wrongAnswers: ["perro", "casa", "mesa"] },
-  { word: "bird", answer: "pajaro", wrongAnswers: ["perro", "gato", "casa"] },
-];
+function startReview() {
+  const hook = renderHook(() => usePickAndPrune<string, { kind: "new-theme" }>());
+  act(() => hook.result.current.start({ kind: "new-theme" }, ["dog", "cat", "bird"]));
+  return hook;
+}
+const contents = (items: { content: string }[]) => items.map((item) => item.content);
 
-describe("usePickAndPrune", () => {
-  it("initializes active words and moves remove/restore in original order", () => {
-    const { result } = renderHook(() => usePickAndPrune());
+it("moves items between the kept and removed lists in generation order", () => {
+  const { result } = startReview();
+  expect(result.current.draft).toEqual({ kind: "new-theme" });
+  expect(contents(result.current.activeItems)).toEqual(["dog", "cat", "bird"]);
+  expect(result.current.removedItems).toEqual([]);
 
-    act(() => {
-      result.current.initialize({
-        name: "ANIMALS",
-        description: "Generated theme for: Animals",
-        wordType: "nouns",
-        visibility: "private",
-        friendsCanEdit: false,
-        words,
-      });
-    });
+  act(() => { result.current.remove(2); result.current.remove(1); });
+  expect(contents(result.current.activeItems)).toEqual(["dog"]);
+  expect(contents(result.current.removedItems)).toEqual(["cat", "bird"]);
 
-    expect(result.current.activeWords).toHaveLength(3);
-    expect(result.current.removedWords).toHaveLength(0);
-    expect(result.current.removedOpen).toBe(false);
-    expect(result.current.draft?.kind).toBe("new-theme");
-    if (result.current.draft?.kind !== "new-theme") throw new Error("Expected new theme draft");
-    expect(result.current.draft.saveRequestId).toBeTruthy();
+  act(() => result.current.restore(1));
+  expect(contents(result.current.activeItems)).toEqual(["dog", "cat"]);
+  expect(contents(result.current.removedItems)).toEqual(["bird"]);
+});
 
-    const removedId = result.current.activeWords[1]?.id;
-    if (!removedId) throw new Error("Expected removable word");
+it("forgets removals, the open list and the discard question when it ends or restarts", () => {
+  const { result } = startReview();
+  act(() => { result.current.remove(0); result.current.setRemovedOpen(true); result.current.requestDiscard(); });
+  expect(result.current).toMatchObject({ removedOpen: true, showDiscardConfirm: true });
+  act(() => result.current.cancelDiscard());
+  expect(result.current.showDiscardConfirm).toBe(false);
 
-    act(() => {
-      result.current.removeWord(removedId);
-    });
-
-    expect(result.current.activeWords.map((item) => item.word.word)).toEqual(["dog", "bird"]);
-    expect(result.current.removedWords.map((item) => item.word.word)).toEqual(["cat"]);
-
-    act(() => {
-      result.current.restoreWord(removedId);
-    });
-
-    expect(result.current.activeWords.map((item) => item.word.word)).toEqual(["dog", "cat", "bird"]);
-    expect(result.current.removedWords).toHaveLength(0);
+  act(() => { result.current.requestDiscard(); result.current.clear(); });
+  expect(result.current).toMatchObject({
+    draft: null, activeItems: [], removedItems: [], removedOpen: false, showDiscardConfirm: false,
   });
 
-  it("returns active words for continue and clears all state", () => {
-    const { result } = renderHook(() => usePickAndPrune());
-
-    act(() => {
-      result.current.initialize({
-        name: "ANIMALS",
-        description: "Generated theme for: Animals",
-        wordType: "nouns",
-        visibility: "private",
-        friendsCanEdit: false,
-        words,
-      });
-    });
-
-    const removedId = result.current.activeWords[0]?.id;
-    if (!removedId) throw new Error("Expected removable word");
-
-    act(() => {
-      result.current.removeWord(removedId);
-    });
-
-    expect(result.current.getActiveWordEntries().map((word) => word.word)).toEqual(["cat", "bird"]);
-
-    act(() => {
-      result.current.requestDiscard();
-    });
-    expect(result.current.showDiscardConfirm).toBe(true);
-
-    act(() => {
-      result.current.clear();
-    });
-
-    expect(result.current.draft).toBeNull();
-    expect(result.current.activeWords).toHaveLength(0);
-    expect(result.current.removedWords).toHaveLength(0);
-    expect(result.current.showDiscardConfirm).toBe(false);
-  });
-
-  it("initializes existing-theme review without creating a save draft", () => {
-    const { result } = renderHook(() => usePickAndPrune());
-
-    act(() => {
-      result.current.initialize({
-        kind: "existing-theme",
-        words,
-      });
-    });
-
-    expect(result.current.draft).toEqual({ kind: "existing-theme" });
-    expect(result.current.activeWords).toHaveLength(3);
-  });
+  act(() => result.current.start({ kind: "new-theme" }, ["fish"]));
+  expect(contents(result.current.activeItems)).toEqual(["fish"]);
 });

@@ -11,16 +11,8 @@ import {
   themeOutlineButtonClassName,
 } from "@/app/themes/components/themeStyles";
 import {
-  getActiveActionButtonStyle,
-  getActiveBadgeStyle,
-  getActivePanelStyle,
-  getActiveRowStyle,
-  getCountPillStyle,
-  getRemovedActionButtonStyle,
-  getRemovedBadgeStyle,
-  getRemovedPanelStyle,
-  getRemovedPillStyle,
-  getRemovedRowStyle,
+  getActiveListStyles,
+  getRemovedListStyles,
 } from "@/app/themes/components/pickAndPruneReviewStyles";
 import { MOCK_THEMES, type MockTheme } from "./mockThemes";
 import type {
@@ -48,6 +40,8 @@ function sentenceText(sentence: GeneratedSentence): string {
 
 export default function ThemeSentencesMockPage() {
   const colors = useAppearanceColors();
+  const activeStyles = getActiveListStyles(colors);
+  const removedStyles = getRemovedListStyles(colors);
   const [stage, setStage] = useState<Stage>("setup");
   const [selectedIds, setSelectedIds] = useState<string[]>(["food", "travel"]);
   const [targetCount, setTargetCount] = useState(5);
@@ -277,11 +271,11 @@ export default function ThemeSentencesMockPage() {
       <article
         key={index}
         className="grid grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border px-1.5 py-[7px] transition hover:brightness-105"
-        style={removed ? getRemovedRowStyle(colors) : getActiveRowStyle(colors)}
+        style={removed ? removedStyles.row : activeStyles.row}
       >
         <span
           className="h-5 w-5 rounded-full flex items-center justify-center text-[10px] font-bold"
-          style={removed ? getRemovedBadgeStyle(colors) : getActiveBadgeStyle(colors)}
+          style={removed ? removedStyles.badge : activeStyles.badge}
         >
           {index + 1}
         </span>
@@ -297,7 +291,7 @@ export default function ThemeSentencesMockPage() {
           type="button"
           onClick={() => toggleRemoved(index)}
           className="rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider transition hover:brightness-110"
-          style={removed ? getRemovedActionButtonStyle(colors) : getActiveActionButtonStyle(colors)}
+          style={removed ? removedStyles.action : activeStyles.action}
         >
           {removed ? "Restore" : "Remove"}
         </button>
@@ -318,16 +312,16 @@ export default function ThemeSentencesMockPage() {
           "Pick & Prune",
           "Review Generated Sentences",
           <>
-            <span className="rounded-full border px-2.5 py-0.5 font-semibold" style={getCountPillStyle(colors)}>
+            <span className="rounded-full border px-2.5 py-0.5 font-semibold" style={activeStyles.pill}>
               Active: {activeIndexes.length}
             </span>
-            <span className="rounded-full border px-2.5 py-0.5 font-semibold" style={getRemovedPillStyle(colors)}>
+            <span className="rounded-full border px-2.5 py-0.5 font-semibold" style={removedStyles.pill}>
               Removed: {removedList.length}
             </span>
           </>
         )}
 
-        <section className="rounded-2xl border-2 p-2.5 flex flex-col" style={getActivePanelStyle(colors)}>
+        <section className="rounded-2xl border-2 p-2.5 flex flex-col" style={activeStyles.panel}>
           <h2
             className="text-[11px] font-bold uppercase tracking-[0.18em] px-1 pb-1.5 shrink-0"
             style={{ color: colors.primary.dark }}
@@ -344,7 +338,7 @@ export default function ThemeSentencesMockPage() {
           </div>
         </section>
 
-        <section className="rounded-2xl border-2 shrink-0" style={getRemovedPanelStyle(colors)}>
+        <section className="rounded-2xl border-2 shrink-0" style={removedStyles.panel}>
           <button
             type="button"
             className="w-full flex items-center justify-between text-left text-[11px] font-bold uppercase tracking-[0.18em] px-3 py-2"
@@ -440,7 +434,7 @@ export default function ThemeSentencesMockPage() {
             <div
               key={i}
               className="rounded-2xl border-2 p-3 flex flex-col gap-2"
-              style={getActivePanelStyle(colors)}
+              style={activeStyles.panel}
             >
               <p className="text-xs italic" style={{ color: colors.text.muted }}>
                 “{sentence.englishPrompt}”
@@ -471,7 +465,7 @@ export default function ThemeSentencesMockPage() {
           ))}
         </div>
 
-        <div className="rounded-2xl border-2 p-3 flex flex-col gap-2" style={getActivePanelStyle(colors)}>
+        <div className="rounded-2xl border-2 p-3 flex flex-col gap-2" style={activeStyles.panel}>
           <span
             className="text-[11px] font-bold uppercase tracking-[0.18em]"
             style={{ color: colors.primary.dark }}

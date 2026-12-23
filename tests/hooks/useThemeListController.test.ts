@@ -14,9 +14,9 @@ beforeEach(() => { vi.resetAllMocks(); state.themes = undefined; state.friends =
 describe("theme list filters", () => {
   it("provides empty loading collections then exposes the loaded themes", () => {
     const hook = renderHook(() => useThemeListController(params));
-    expect(hook.result.current.themes).toEqual([]); expect(hook.result.current.friendFilterModalProps.friends).toEqual([]);
+    expect(hook.result.current.listProps.themes).toEqual([]); expect(hook.result.current.friendFilterModalProps.friends).toEqual([]);
     const themes = [{ _id: "theme_1", name: "Travel" }]; state.themes = themes; hook.rerender();
-    expect(hook.result.current.themes).toBe(themes); expect(state.queryArgs.get("themes:getThemes")).toEqual({});
+    expect(hook.result.current.listProps.themes).toBe(themes); expect(state.queryArgs.get("themes:getThemes")).toEqual({});
   });
   it("switches mutually exclusive friend, own, archived and all filters", () => {
     const friend = { friendId: "friend_1" as Id<"users">, nickname: "Sam" };

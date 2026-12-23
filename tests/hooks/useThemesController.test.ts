@@ -33,7 +33,7 @@ describe("theme controller orchestration with real feature hooks", () => {
     expect(result.current.isSentenceFlowActive).toBe(false);
     act(() => result.current.listProps.onOpenTheme(wordTheme));
     expect(result.current.viewMode).toBe(VIEW_MODES.DETAIL);
-    expect(result.current.detailProps).toMatchObject({ theme: wordTheme, visibility: "shared", friendsCanEdit: true, localWords: wordTheme.words, isTTSUpToDate: false });
+    expect(result.current.detailProps).toMatchObject({ theme: wordTheme, localWords: wordTheme.words, isTTSUpToDate: false });
     act(() => result.current.detailProps.onEditWord(0, "answer"));
     expect(result.current.viewMode).toBe(VIEW_MODES.EDIT_WORD);
     act(() => result.current.wordEditorProps.onBack());
@@ -49,7 +49,7 @@ describe("theme controller orchestration with real feature hooks", () => {
     act(() => result.current.listProps.onOpenTheme(sentenceTheme));
     expect(result.current.isSentenceFlowActive).toBe(true);
     expect(result.current.selectedTheme).toBeNull();
-    expect(result.current.sentenceDetailProps).toMatchObject({ theme: expect.objectContaining({ name: "CAFE" }), localRounds: sentenceTheme.sentenceRounds, visibility: "private", friendsCanEdit: false });
+    expect(result.current.sentenceDetailProps).toMatchObject({ theme: expect.objectContaining({ name: "CAFE" }), localRounds: sentenceTheme.sentenceRounds });
     expect(result.current.sentenceDetailProps?.onGenerateTTS).toBeTypeOf("function");
     act(() => result.current.sentenceDetailProps!.onEditField(0, "english"));
     expect(result.current.sentenceEditorProps).toMatchObject({ themeName: "CAFE", roundIndex: 0, field: "english", initialValue: "I want coffee" });
@@ -146,14 +146,14 @@ it("requires confirmation before discarding word generation and creates a draft 
   act(() => result.current.generateModalProps.onThemeNameChange("new animals"));
   await act(async () => result.current.generateModalProps.onGenerate());
   expect(result.current.viewMode).toBe(VIEW_MODES.PICK_AND_PRUNE_REVIEW);
-  expect(result.current.pickAndPruneReviewProps.activeWords).toHaveLength(1);
+  expect(result.current.pickAndPruneReviewProps.activeItems).toHaveLength(1);
   act(() => result.current.listProps.onBack());
   expect(result.current.discardPickAndPruneProps.isOpen).toBe(true);
   act(() => result.current.discardPickAndPruneProps.onCancel());
   expect(result.current.viewMode).toBe(VIEW_MODES.PICK_AND_PRUNE_REVIEW);
   act(() => result.current.pickAndPruneReviewProps.onContinue());
   expect(result.current.viewMode).toBe(VIEW_MODES.DETAIL);
-  expect(result.current.detailProps).toMatchObject({ theme: expect.objectContaining({ name: "NEW ANIMALS" }), localWords: wordTheme.words, visibility: "private", friendsCanEdit: false });
+  expect(result.current.detailProps).toMatchObject({ theme: expect.objectContaining({ name: "NEW ANIMALS", visibility: "private", friendsCanEdit: false }), localWords: wordTheme.words });
 });
 
 it("confirms sentence review discard and then creates a draft without saved-TTS generation", async () => {
@@ -247,13 +247,12 @@ it("reviews additional words before appending and restores a removed candidate",
   expect(result.current.generateMoreModalProps.isOpen).toBe(false);
   expect(result.current.pickAndPruneReviewProps.reviewKind).toBe("existing-theme");
   expect(result.current.detailProps.localWords).toEqual(wordTheme.words);
-  const id = result.current.pickAndPruneReviewProps.activeWords[0].id;
-  act(() => result.current.pickAndPruneReviewProps.onRemove(id));
+  act(() => result.current.pickAndPruneReviewProps.onRemove(0));
   act(() => result.current.pickAndPruneReviewProps.onContinue());
   expect(result.current.viewMode).toBe(VIEW_MODES.PICK_AND_PRUNE_REVIEW);
   act(() => result.current.pickAndPruneReviewProps.onRemovedOpenChange(true));
   expect(result.current.pickAndPruneReviewProps.removedOpen).toBe(true);
-  act(() => result.current.pickAndPruneReviewProps.onRestore(id));
+  act(() => result.current.pickAndPruneReviewProps.onRestore(0));
   act(() => result.current.pickAndPruneReviewProps.onContinue());
   expect(result.current.viewMode).toBe(VIEW_MODES.DETAIL);
   expect(result.current.detailProps.localWords).toEqual([...wordTheme.words, extra]);

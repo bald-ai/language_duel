@@ -23,7 +23,7 @@ describe("generation response contracts", () => {
     ["wrong", { wrongAnswer: "casa" }],
   ] as const)("accepts a complete %s response", async (fieldType, data) => {
     respond({ success: true, data, prompt: "review this" });
-    expect(await generateField({ ...fieldRequest, fieldType, fieldIndex: 0 })).toEqual({ success: true, fieldType, data, prompt: "review this" });
+    expect(await generateField({ ...fieldRequest, fieldType, fieldIndex: 0 })).toEqual({ success: true, fieldType, data });
   });
   it.each(["answer", "wrong"] as const)("rejects missing or invalid %s content", async fieldType => {
     for (const data of [null, {}, { answer: 1, wrongAnswer: false }, { word: "dog" }]) {
@@ -42,10 +42,6 @@ describe("generation response contracts", () => {
   it.each(["Provider busy", 429, undefined])("preserves existing envelope error conversion for %s", async error => {
     respond({ success: false, error });
     expect(await generateField(fieldRequest)).toEqual({ success: false, error: error === undefined ? "Generation failed. Please try again." : String(error) });
-  });
-  it("preserves prompt conversion", async () => {
-    respond({ success: true, data: { answer: "gato" }, prompt: 12 });
-    expect(await generateField({ ...fieldRequest, fieldType: "answer" })).toEqual({ success: true, fieldType: "answer", data: { answer: "gato" }, prompt: "12" });
   });
   it.each([null, {}, { englishPrompt: 1 }, { spanishSentence: false }, { wordMeanings: null }, { wordMeanings: [1] }, { freeWordPositions: "0" }, { freeWordPositions: ["0"] }, { distractors: null }, { distractors: [false] }])("rejects malformed generated sentence %j", async patch => {
     respond({ success: true, data: [patch === null ? null : { ...sentence, ...patch, ...(Object.keys(patch).length === 0 ? { englishPrompt: undefined } : {}) }] });

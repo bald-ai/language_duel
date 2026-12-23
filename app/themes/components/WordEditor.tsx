@@ -19,7 +19,6 @@ interface WordEditorProps {
   oldValue: string;
   generatedValue: string;
   manualValue: string;
-  currentPrompt: string;
   userFeedback: string;
   promptSummary: string;
   customInstructions: string;
@@ -48,7 +47,6 @@ export function WordEditor({
   oldValue,
   generatedValue,
   manualValue,
-  currentPrompt: _currentPrompt,
   userFeedback,
   promptSummary,
   customInstructions,

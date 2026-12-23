@@ -47,8 +47,8 @@ describe("themes api response validation", () => {
       wordCount: 10,
     });
 
-    expect(result.success).toBe(true);
-    expect(result.data?.[0]?.word).toBe("dog");
+    if (!result.success) throw new Error(result.error);
+    expect(result.data[0].word).toBe("dog");
   });
 
   it("rejects malformed theme data even if success=true", async () => {
@@ -65,8 +65,7 @@ describe("themes api response validation", () => {
       wordCount: 10,
     });
 
-    expect(result.success).toBe(false);
-    expect(result.error).toBe("Generation failed. Please try again.");
+    expect(result).toEqual({ success: false, error: "Generation failed. Please try again." });
   });
 
   it("rejects malformed field data even if success=true", async () => {
@@ -87,9 +86,7 @@ describe("themes api response validation", () => {
       fieldIndex: 0,
     });
 
-    expect(result.success).toBe(false);
-    if (result.success) throw new Error("Expected a rejected response");
-    expect(result.error).toBe("Generation failed. Please try again.");
+    expect(result).toEqual({ success: false, error: "Generation failed. Please try again." });
   });
 
   it("rejects malformed regenerate-for-word data", async () => {
@@ -106,8 +103,7 @@ describe("themes api response validation", () => {
       newWord: "dog",
     });
 
-    expect(result.success).toBe(false);
-    expect(result.error).toBe("Regeneration failed. Please try again.");
+    expect(result).toEqual({ success: false, error: "Regeneration failed. Please try again." });
   });
 
   it("accepts a valid add-word payload", async () => {
@@ -129,8 +125,8 @@ describe("themes api response validation", () => {
       existingWords: ["dog"],
     });
 
-    expect(result.success).toBe(true);
-    expect(result.data?.answer).toBe("el gato");
+    if (!result.success) throw new Error(result.error);
+    expect(result.data.answer).toBe("el gato");
   });
 
   it("accepts a valid add-sentence-round payload", async () => {
@@ -154,8 +150,8 @@ describe("themes api response validation", () => {
       existingSpanishSentences: ["El perro corre"],
     });
 
-    expect(result.success).toBe(true);
-    expect(result.data?.spanishSentence).toBe("El gato duerme");
+    if (!result.success) throw new Error(result.error);
+    expect(result.data.spanishSentence).toBe("El gato duerme");
 
     const body = JSON.parse(fetchMock.mock.calls[0][1].body);
     expect(body).toMatchObject({
@@ -188,8 +184,8 @@ describe("themes api response validation", () => {
       existingWords: ["dog", "cat"],
     });
 
-    expect(result.success).toBe(true);
-    expect(result.data?.[0]?.word).toBe("bird");
+    if (!result.success) throw new Error(result.error);
+    expect(result.data[0].word).toBe("bird");
   });
 
   it("sends expected method, URL, and body fields for theme generation", async () => {
@@ -243,8 +239,7 @@ describe("themes api response validation", () => {
       existingWords: [],
     });
 
-    expect(result.success).toBe(false);
-    expect(result.error).toContain("Rate");
+    expect(result).toEqual({ success: false, error: expect.stringContaining("Rate") });
   });
 
   it("rejects invalid envelope format for generate-more-words", async () => {
@@ -261,8 +256,7 @@ describe("themes api response validation", () => {
       existingWords: [],
     });
 
-    expect(result.success).toBe(false);
-    expect(result.error).toBe("Failed to generate words. Please try again.");
+    expect(result).toEqual({ success: false, error: "Failed to generate words. Please try again." });
   });
 
   it("uses plain fallback error text when fetch fails", async () => {
@@ -275,8 +269,7 @@ describe("themes api response validation", () => {
       existingWords: [],
     });
 
-    expect(result.success).toBe(false);
-    expect(result.error).toBe("Failed to generate words. Please try again.");
+    expect(result).toEqual({ success: false, error: "Failed to generate words. Please try again." });
   });
 
   it("uses fallback error text when API returns success=false without message", async () => {
@@ -293,7 +286,6 @@ describe("themes api response validation", () => {
       existingWords: [],
     });
 
-    expect(result.success).toBe(false);
-    expect(result.error).toContain("Failed");
+    expect(result).toEqual({ success: false, error: expect.stringContaining("Failed") });
   });
 });

@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
+import type { FunctionArgs } from "convex/server";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { ThemeWithOwner } from "@/convex/themes";
@@ -27,67 +28,54 @@ export type ListFilter =
   | { kind: "friend"; friendId: Id<"users"> }
   | { kind: "archived" };
 
+function toQueryArgs(filter: ListFilter): FunctionArgs<typeof api.themes.getThemes> {
+  switch (filter.kind) {
+    case "archived":
+      return { archivedOnly: true };
+    case "mine":
+      return { myThemesOnly: true };
+    case "friend":
+      return { filterByFriendId: filter.friendId };
+    case "all":
+      return {};
+  }
+}
+
 export function useThemeListController(params: UseThemeListControllerParams) {
   const [filter, setFilter] = useState<ListFilter>({ kind: "all" });
   const [showFriendFilterModal, setShowFriendFilterModal] = useState(false);
   const [contentTypeTab, setContentTypeTab] = useState<ContentTypeTab>("all");
 
-  const queryArgs = useMemo(() => {
-    switch (filter.kind) {
-      case "archived":
-        return { archivedOnly: true };
-      case "mine":
-        return { myThemesOnly: true };
-      case "friend":
-        return { filterByFriendId: filter.friendId };
-      case "all":
-        return {};
-    }
-  }, [filter]);
-
-  const rawThemesQuery = useQuery(api.themes.getThemes, queryArgs);
+  const rawThemesQuery = useQuery(api.themes.getThemes, toQueryArgs(filter));
   const friends = useQuery(api.friends.getFriends);
   const toggleArchiveMutation = useMutation(api.themes.toggleThemeArchive);
 
+  // Kept stable while loading so the list does not refilter on every render.
   const themes = useMemo(() => rawThemesQuery ?? [], [rawThemesQuery]);
-  const selectedFriend = useMemo(() => {
-    if (filter.kind !== "friend" || !friends) return null;
-    return friends.find((friend) => friend.friendId === filter.friendId) ?? null;
-  }, [filter, friends]);
+  const selectedFriend =
+    filter.kind === "friend"
+      ? (friends?.find((friend) => friend.friendId === filter.friendId) ?? null)
+      : null;
 
-  const handleSetFriendFilter = useCallback((friendId: Id<"users">) => {
-    setFilter({ kind: "friend", friendId });
+  const applyFilter = (nextFilter: ListFilter) => {
+    setFilter(nextFilter);
     setShowFriendFilterModal(false);
-  }, []);
-
-  const handleClearFriendFilter = useCallback(() => {
-    setFilter({ kind: "all" });
-    setShowFriendFilterModal(false);
-  }, []);
-
-  const handleShowMyThemes = useCallback(() => {
-    setFilter({ kind: "mine" });
-    setShowFriendFilterModal(false);
-  }, []);
-
-  const handleToggleShowArchived = useCallback(() => {
-    setFilter((prev) => (prev.kind === "archived" ? { kind: "all" } : { kind: "archived" }));
-  }, []);
+  };
 
   const handleToggleArchive = useCallback(
     async (themeId: Id<"themes">) => {
       try {
         const isArchived = await toggleArchiveMutation({ themeId });
         toast.success(isArchived ? "Theme archived" : "Theme unarchived");
-      } catch (_err) {
+      } catch {
         toast.error("Failed to update archive status");
       }
     },
     [toggleArchiveMutation]
   );
 
-  const listProps = useMemo(
-    () => ({
+  return {
+    listProps: {
       themes,
       deletingThemeId: params.deletingThemeId,
       duplicatingThemeId: params.duplicatingThemeId,
@@ -99,45 +87,20 @@ export function useThemeListController(params: UseThemeListControllerParams) {
       filter,
       selectedFriend,
       onOpenFriendFilter: () => setShowFriendFilterModal(true),
-      onClearFriendFilter: handleClearFriendFilter,
-      onToggleShowArchived: handleToggleShowArchived,
+      onClearFriendFilter: () => applyFilter({ kind: "all" }),
+      onToggleShowArchived: () =>
+        setFilter((current) => (current.kind === "archived" ? { kind: "all" } : { kind: "archived" })),
       onToggleArchive: handleToggleArchive,
       contentTypeTab,
       onContentTypeTabChange: setContentTypeTab,
-    }),
-    [
-      themes,
-      params.deletingThemeId,
-      params.duplicatingThemeId,
-      params.onOpenTheme,
-      params.onDeleteTheme,
-      params.onDuplicateTheme,
-      params.onGenerateNew,
-      params.onBack,
-      filter,
-      selectedFriend,
-      handleClearFriendFilter,
-      handleToggleShowArchived,
-      handleToggleArchive,
-      contentTypeTab,
-    ]
-  );
-
-  const friendFilterModalProps = useMemo(
-    () => ({
+    },
+    friendFilterModalProps: {
       isOpen: showFriendFilterModal,
       friends: friends ?? [],
-      onSelectFriend: handleSetFriendFilter,
-      onShowAll: handleClearFriendFilter,
-      onShowMyThemes: handleShowMyThemes,
+      onSelectFriend: (friendId: Id<"users">) => applyFilter({ kind: "friend", friendId }),
+      onShowAll: () => applyFilter({ kind: "all" }),
+      onShowMyThemes: () => applyFilter({ kind: "mine" }),
       onClose: () => setShowFriendFilterModal(false),
-    }),
-    [friends, handleClearFriendFilter, handleSetFriendFilter, handleShowMyThemes, showFriendFilterModal]
-  );
-
-  return {
-    themes,
-    listProps,
-    friendFilterModalProps,
+    },
   };
 }

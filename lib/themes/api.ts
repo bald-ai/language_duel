@@ -9,7 +9,6 @@ type GenerateApiEnvelope = {
   success: boolean;
   data?: unknown;
   error?: string;
-  prompt?: string;
 };
 
 function isStringArray(value: unknown): value is string[] {
@@ -61,22 +60,23 @@ function parseGenerateApiEnvelope(payload: unknown): GenerateApiEnvelope | null 
   if (!isRecord(payload)) return null;
   if (typeof payload.success !== "boolean") return null;
 
-  const toText = (value: unknown) => (value === undefined ? undefined : String(value));
   return {
     success: payload.success,
     data: payload.data,
-    error: toText(payload.error),
-    prompt: toText(payload.prompt),
+    error: payload.error === undefined ? undefined : String(payload.error),
   };
 }
 
 type TypeGuard<T> = (value: unknown) => value is T;
 
-async function callGenerateApi<T>(
+export type GenerateResult<T> = { success: true; data: T } | { success: false; error: string };
+
+/** Failures, network ones included, come back as a message for the user. */
+async function requestGeneratedData<T>(
   body: GenerateRequest,
   validate: TypeGuard<T>,
   errorPrefix: string
-): Promise<{ success: true; data: T; prompt?: string } | { success: false; error: string }> {
+): Promise<GenerateResult<T>> {
   const userMessage = withRetry(errorPrefix);
   let response: Response;
   try {
@@ -114,25 +114,13 @@ async function callGenerateApi<T>(
     return { success: false, error: userMessage };
   }
 
-  return { success: true, data: payload.data, prompt: payload.prompt };
+  return { success: true, data: payload.data };
 }
 
 type RequestParams<Type extends GenerateRequest["type"]> = Omit<
   Extract<GenerateRequest, { type: Type }>,
   "type"
 >;
-
-type GenerateResult<T> = { success: boolean; data?: T; error?: string };
-
-/** Same request, without exposing the debug-only system prompt to the caller. */
-async function requestGeneratedData<T>(
-  body: GenerateRequest,
-  validate: TypeGuard<T>,
-  errorPrefix: string
-): Promise<GenerateResult<T>> {
-  const result = await callGenerateApi(body, validate, errorPrefix);
-  return result.success ? { success: true, data: result.data } : result;
-}
 
 export function generateTheme(params: RequestParams<"theme">) {
   return requestGeneratedData(
@@ -145,22 +133,22 @@ export function generateTheme(params: RequestParams<"theme">) {
 export type GenerateFieldParams = RequestParams<"field">;
 
 export type GenerateFieldResult =
-  | { success: true; fieldType: "word"; data: WordEntry; prompt?: string }
-  | { success: true; fieldType: "answer"; data: { answer: string }; prompt?: string }
-  | { success: true; fieldType: "wrong"; data: { wrongAnswer: string }; prompt?: string }
+  | { success: true; fieldType: "word"; data: WordEntry }
+  | { success: true; fieldType: "answer"; data: { answer: string } }
+  | { success: true; fieldType: "wrong"; data: { wrongAnswer: string } }
   | { success: false; error: string };
 
 export async function generateField(params: GenerateFieldParams): Promise<GenerateFieldResult> {
   const body: GenerateRequest = { type: "field", ...params };
   if (params.fieldType === "word") {
-    const result = await callGenerateApi(body, isWordEntry, "Generation failed");
+    const result = await requestGeneratedData(body, isWordEntry, "Generation failed");
     return result.success ? { ...result, fieldType: "word" } : result;
   }
   if (params.fieldType === "answer") {
-    const result = await callGenerateApi(body, isGeneratedAnswer, "Generation failed");
+    const result = await requestGeneratedData(body, isGeneratedAnswer, "Generation failed");
     return result.success ? { ...result, fieldType: "answer" } : result;
   }
-  const result = await callGenerateApi(body, isGeneratedWrongAnswer, "Generation failed");
+  const result = await requestGeneratedData(body, isGeneratedWrongAnswer, "Generation failed");
   return result.success ? { ...result, fieldType: "wrong" } : result;
 }
 
@@ -188,9 +176,7 @@ export function generateMoreWords(params: RequestParams<"generate-more-words">) 
   );
 }
 
-export type GenerateSentenceThemeParams = RequestParams<"sentence-theme">;
-
-export function generateSentenceTheme(params: GenerateSentenceThemeParams) {
+export function generateSentenceTheme(params: RequestParams<"sentence-theme">) {
   return requestGeneratedData(
     { type: "sentence-theme", ...params, themePrompt: params.themePrompt || undefined },
     isSentenceRoundInputArray,

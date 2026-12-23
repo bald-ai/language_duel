@@ -26,7 +26,6 @@ interface WordEditorState {
   generatedWordData: WordEntry | null;
   oldValue: string;
   conversationHistory: ConversationMessage[];
-  currentPrompt: string;
   userFeedback: string;
   customInstructions: string;
   rejectedWords: string[];
@@ -46,7 +45,6 @@ const initialState: WordEditorState = {
   generatedWordData: null,
   oldValue: "",
   conversationHistory: [],
-  currentPrompt: "Prompt will be generated...",
   userFeedback: "",
   customInstructions: "",
   rejectedWords: [],
@@ -93,11 +91,6 @@ function buildFieldGenerationRequest(
     history: overrides?.history ?? state.conversationHistory,
     customInstructions: state.customInstructions,
   };
-}
-
-function requireGeneratedField(result: GenerateFieldResult): Extract<GenerateFieldResult, { success: true }> {
-  if (!result.success) throw new Error(result.error);
-  return result;
 }
 
 export function useWordEditor() {
@@ -213,15 +206,14 @@ export function useWordEditor() {
         }));
 
         if (editSession !== editSessionRef.current) return false;
-        const generatedData = requireGeneratedField(result);
-        const { newValue, wordData } = projectGeneratedField(generatedData);
+        if (!result.success) throw new Error(result.error);
+        const { newValue, wordData } = projectGeneratedField(result);
 
         setState((prev) => ({
           ...prev,
           isGenerating: false,
           generatedValue: newValue,
           generatedWordData: wordData,
-          currentPrompt: generatedData.prompt || prev.currentPrompt,
           editMode: EDIT_MODES.GENERATE,
           conversationHistory: [
             ...prev.conversationHistory,
@@ -288,9 +280,7 @@ export function useWordEditor() {
         if (editSession !== editSessionRef.current) return null;
         setState((prev) => ({ ...prev, isRegenerating: false }));
 
-        if (!result.success || !result.data) {
-          throw new Error(result.error || "Regeneration failed");
-        }
+        if (!result.success) throw new Error(result.error);
 
         return result.data;
       } catch (error) {

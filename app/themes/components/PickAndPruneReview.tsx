@@ -3,41 +3,52 @@
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import {
   getThemeActionButtonStyle,
-  themeActionButtonClassName,
   getThemeModalPanelStyle,
-  themeOutlineButtonClassName,
   getThemeOutlineButtonStyle,
+  themeActionButtonClassName,
+  themeOutlineButtonClassName,
 } from "./themeStyles";
-import {
-  getActiveActionButtonStyle,
-  getActiveBadgeStyle,
-  getActivePanelStyle,
-  getActiveRowStyle,
-  getCountPillStyle,
-  getRemovedActionButtonStyle,
-  getRemovedBadgeStyle,
-  getRemovedPanelStyle,
-  getRemovedPillStyle,
-  getRemovedRowStyle,
-} from "./pickAndPruneReviewStyles";
-import type { PickAndPruneWord } from "../hooks/usePickAndPrune";
+import { getActiveListStyles, getRemovedListStyles } from "./pickAndPruneReviewStyles";
+
+export interface PickAndPruneReviewItem {
+  /** Position in the generated batch, which also identifies the item. */
+  index: number;
+  english: string;
+  spanish: string;
+}
 
 interface PickAndPruneReviewProps {
+  contentType: "word" | "sentence";
   reviewKind: "new-theme" | "existing-theme";
-  activeWords: PickAndPruneWord[];
-  removedWords: PickAndPruneWord[];
+  activeItems: PickAndPruneReviewItem[];
+  removedItems: PickAndPruneReviewItem[];
   removedOpen: boolean;
   onRemovedOpenChange: (open: boolean) => void;
-  onRemove: (id: string) => void;
-  onRestore: (id: string) => void;
+  onRemove: (index: number) => void;
+  onRestore: (index: number) => void;
   onContinue: () => void;
   onCancel: () => void;
 }
 
+const COPY = {
+  word: {
+    title: "Review Generated Words",
+    emptyMessage: "No words selected. Restore at least one word to continue.",
+    dataTestIdBase: "theme-pick-prune",
+  },
+  sentence: {
+    title: "Review Generated Sentences",
+    emptyMessage: "No sentences selected. Restore at least one to continue.",
+    dataTestIdBase: "theme-sentence-pick-prune",
+  },
+};
+
+/** Quick keep-or-drop pass over freshly generated items, before they reach the editor. */
 export function PickAndPruneReview({
+  contentType,
   reviewKind,
-  activeWords,
-  removedWords,
+  activeItems,
+  removedItems,
   removedOpen,
   onRemovedOpenChange,
   onRemove,
@@ -46,16 +57,15 @@ export function PickAndPruneReview({
   onCancel,
 }: PickAndPruneReviewProps) {
   const colors = useAppearanceColors();
-  const activeCount = activeWords.length;
-  const removedCount = removedWords.length;
-  const activeUnit = activeCount === 1 ? "word" : "words";
-  const continueLabel =
-    reviewKind === "existing-theme"
-      ? `Add ${activeCount} ${activeUnit}`
-      : `Continue with ${activeCount} ${activeUnit}`;
+  const activeStyles = getActiveListStyles(colors);
+  const removedStyles = getRemovedListStyles(colors);
+  const { title, emptyMessage, dataTestIdBase } = COPY[contentType];
+  const activeCount = activeItems.length;
+  const removedCount = removedItems.length;
+  const activeLabel = `${activeCount} ${contentType}${activeCount === 1 ? "" : "s"}`;
 
   return (
-    <div className="w-full flex-1 min-h-0 flex flex-col" data-testid="theme-pick-prune-review">
+    <div className="w-full flex-1 min-h-0 flex flex-col" data-testid={`${dataTestIdBase}-review`}>
       <div
         className="w-full max-w-md mx-auto flex-1 min-h-0 rounded-3xl border-2 p-4 flex flex-col gap-3"
         style={getThemeModalPanelStyle(colors)}
@@ -68,20 +78,20 @@ export function PickAndPruneReview({
             Pick & Prune
           </p>
           <h1 className="title-font text-lg font-bold mt-0.5" style={{ color: colors.text.DEFAULT }}>
-            Review Generated Words
+            {title}
           </h1>
           <div className="mt-1.5 flex justify-center gap-2 text-[11px]">
             <span
               className="rounded-full border px-2.5 py-0.5 font-semibold"
-              style={getCountPillStyle(colors)}
-              data-testid="theme-pick-prune-active-count"
+              style={activeStyles.pill}
+              data-testid={`${dataTestIdBase}-active-count`}
             >
               Active: {activeCount}
             </span>
             <span
               className="rounded-full border px-2.5 py-0.5 font-semibold"
-              style={getRemovedPillStyle(colors)}
-              data-testid="theme-pick-prune-removed-count"
+              style={removedStyles.pill}
+              data-testid={`${dataTestIdBase}-removed-count`}
             >
               Removed: {removedCount}
             </span>
@@ -90,7 +100,7 @@ export function PickAndPruneReview({
 
         <section
           className="flex-1 min-h-0 rounded-2xl border-2 p-2.5 flex flex-col"
-          style={getActivePanelStyle(colors)}
+          style={activeStyles.panel}
         >
           <h2
             className="text-[11px] font-bold uppercase tracking-[0.18em] px-1 pb-1.5 shrink-0"
@@ -99,38 +109,33 @@ export function PickAndPruneReview({
             Active ({activeCount})
           </h2>
           <div className="flex-1 min-h-0 space-y-1 overflow-y-auto pr-1">
-            {activeWords.map((pickAndPruneWord, index) => (
-              <WordRow
-                key={pickAndPruneWord.id}
-                dataTestId={`theme-pick-prune-active-row-${index}`}
-                number={pickAndPruneWord.originalIndex + 1}
-                word={pickAndPruneWord.word.word}
-                answer={pickAndPruneWord.word.answer}
-                variant="active"
+            {activeItems.map((item, row) => (
+              <ReviewRow
+                key={item.index}
+                item={item}
+                contentType={contentType}
+                styles={activeStyles}
                 actionLabel="Remove"
-                actionTestId={`theme-pick-prune-remove-${pickAndPruneWord.id}`}
-                actionAriaLabel={`Remove ${pickAndPruneWord.word.word}`}
-                onAction={() => onRemove(pickAndPruneWord.id)}
+                onAction={() => onRemove(item.index)}
+                dataTestId={`${dataTestIdBase}-active-row-${row}`}
+                actionTestId={`${dataTestIdBase}-remove-${item.index}`}
               />
             ))}
             {activeCount === 0 && (
               <p className="text-xs text-center py-3" style={{ color: colors.text.muted }}>
-                No words selected. Restore at least one word to continue.
+                {emptyMessage}
               </p>
             )}
           </div>
         </section>
 
-        <section
-          className="rounded-2xl border-2 shrink-0"
-          style={getRemovedPanelStyle(colors)}
-        >
+        <section className="rounded-2xl border-2 shrink-0" style={removedStyles.panel}>
           <button
             type="button"
             className="w-full flex items-center justify-between text-left text-[11px] font-bold uppercase tracking-[0.18em] px-3 py-2"
             style={{ color: colors.status.danger.light }}
             onClick={() => onRemovedOpenChange(!removedOpen)}
-            data-testid="theme-pick-prune-removed-toggle"
+            data-testid={`${dataTestIdBase}-removed-toggle`}
           >
             <span>Removed ({removedCount})</span>
             <span aria-hidden className="text-lg leading-none">
@@ -140,23 +145,21 @@ export function PickAndPruneReview({
 
           {removedOpen && (
             <div className="px-2.5 pb-2.5 space-y-1 max-h-40 overflow-y-auto">
-              {removedWords.map((pickAndPruneWord, index) => (
-                <WordRow
-                  key={pickAndPruneWord.id}
-                  dataTestId={`theme-pick-prune-removed-row-${index}`}
-                  number={pickAndPruneWord.originalIndex + 1}
-                  word={pickAndPruneWord.word.word}
-                  answer={pickAndPruneWord.word.answer}
-                  variant="removed"
+              {removedItems.map((item, row) => (
+                <ReviewRow
+                  key={item.index}
+                  item={item}
+                  contentType={contentType}
+                  styles={removedStyles}
                   actionLabel="Restore"
-                  actionTestId={`theme-pick-prune-restore-${pickAndPruneWord.id}`}
-                  actionAriaLabel={`Restore ${pickAndPruneWord.word.word}`}
-                  onAction={() => onRestore(pickAndPruneWord.id)}
+                  onAction={() => onRestore(item.index)}
+                  dataTestId={`${dataTestIdBase}-removed-row-${row}`}
+                  actionTestId={`${dataTestIdBase}-restore-${item.index}`}
                 />
               ))}
               {removedCount === 0 && (
                 <p className="text-xs text-center py-2" style={{ color: colors.text.muted }}>
-                  Removed words will appear here.
+                  Removed {contentType}s will appear here.
                 </p>
               )}
             </div>
@@ -168,18 +171,18 @@ export function PickAndPruneReview({
             type="button"
             onClick={onContinue}
             disabled={activeCount === 0}
-            className={`${themeActionButtonClassName} disabled:opacity-50 disabled:cursor-not-allowed`}
+            className={themeActionButtonClassName}
             style={getThemeActionButtonStyle("cta", colors)}
-            data-testid="theme-pick-prune-review-submit"
+            data-testid={`${dataTestIdBase}-review-submit`}
           >
-            {continueLabel}
+            {reviewKind === "existing-theme" ? `Add ${activeLabel}` : `Continue with ${activeLabel}`}
           </button>
           <button
             type="button"
             onClick={onCancel}
             className={themeOutlineButtonClassName}
             style={getThemeOutlineButtonStyle(colors)}
-            data-testid="theme-pick-prune-cancel"
+            data-testid={`${dataTestIdBase}-cancel`}
           >
             Cancel
           </button>
@@ -189,61 +192,61 @@ export function PickAndPruneReview({
   );
 }
 
-function WordRow({
-  dataTestId,
-  number,
-  word,
-  answer,
-  variant,
+function ReviewRow({
+  item,
+  contentType,
+  styles,
   actionLabel,
-  actionTestId,
-  actionAriaLabel,
   onAction,
+  dataTestId,
+  actionTestId,
 }: {
-  dataTestId: string;
-  number: number;
-  word: string;
-  answer: string;
-  variant: "active" | "removed";
-  actionLabel: string;
-  actionTestId: string;
-  actionAriaLabel: string;
+  item: PickAndPruneReviewItem;
+  contentType: "word" | "sentence";
+  styles: ReturnType<typeof getActiveListStyles>;
+  actionLabel: "Remove" | "Restore";
   onAction: () => void;
+  dataTestId: string;
+  actionTestId: string;
 }) {
   const colors = useAppearanceColors();
-  const isActive = variant === "active";
-
-  const rowStyle = isActive ? getActiveRowStyle(colors) : getRemovedRowStyle(colors);
-  const badgeStyle = isActive ? getActiveBadgeStyle(colors) : getRemovedBadgeStyle(colors);
-  const buttonStyle = isActive
-    ? getActiveActionButtonStyle(colors)
-    : getRemovedActionButtonStyle(colors);
+  // Words fit side by side; sentences need the full width, one above the other.
+  const isWord = contentType === "word";
 
   return (
     <article
-      className="grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border px-1.5 py-[7px] transition hover:brightness-105"
-      style={rowStyle}
+      className={`grid ${
+        isWord
+          ? "grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)_auto] text-base"
+          : "grid-cols-[1.5rem_minmax(0,1fr)_auto] text-sm"
+      } items-center gap-2 rounded-lg border px-1.5 py-[7px] transition hover:brightness-105`}
+      style={styles.row}
       data-testid={dataTestId}
     >
       <span
         className="h-5 w-5 rounded-full flex items-center justify-center text-[10px] font-bold"
-        style={badgeStyle}
+        style={styles.badge}
       >
-        {number}
+        {item.index + 1}
       </span>
-      <p className="truncate text-base font-semibold" style={{ color: colors.text.DEFAULT }}>
-        {word}
-      </p>
-      <p className="truncate text-base text-right italic" style={{ color: colors.text.muted }}>
-        {answer}
-      </p>
+      <div className={isWord ? "contents" : "min-w-0"}>
+        <p className="truncate font-semibold" style={{ color: colors.text.DEFAULT }}>
+          {item.english}
+        </p>
+        <p
+          className={`truncate italic ${isWord ? "text-right" : ""}`}
+          style={{ color: colors.text.muted }}
+        >
+          {item.spanish}
+        </p>
+      </div>
       <button
         type="button"
         onClick={onAction}
         className="rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider transition hover:brightness-110"
-        style={buttonStyle}
+        style={styles.action}
         data-testid={actionTestId}
-        aria-label={actionAriaLabel}
+        aria-label={`${actionLabel} ${item.english}`}
       >
         {actionLabel}
       </button>

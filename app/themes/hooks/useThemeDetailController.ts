@@ -1,214 +1,121 @@
-import {
-  Dispatch,
-  SetStateAction,
-  useCallback,
-  useMemo,
-  useState,
-} from "react";
-import { useMutation } from "convex/react";
-import { api } from "@/convex/_generated/api";
+import { type Dispatch, type SetStateAction, useCallback, useState } from "react";
+import { toast } from "sonner";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { ThemeWithOwner } from "@/convex/themes";
 import type { WordEntry } from "@/lib/types";
-import { getThemeSaveErrorMessage } from "@/lib/themes/themeUiValidation";
 import { isWordTheme } from "@/lib/themes/themeContent";
+import { getThemeSaveErrorMessage } from "@/lib/themes/themeUiValidation";
 import { areThemeWordsEqual } from "@/lib/themes/wordEditing";
-import { DEFAULT_WORD_TYPE, VIEW_MODES, type ViewMode } from "../constants";
+import { DEFAULT_WORD_TYPE, VIEW_MODES, type ViewMode, type WordType } from "../constants";
 import type { ThemeDetailTheme } from "../components/ThemeDetail";
-import { getErrorMessage } from "@/lib/errors";
-import { toast } from "sonner";
-import type {
-  DeleteConfirmState,
-  SelectedThemeState,
-} from "./themeControllerTypes";
 import type { useThemeActions } from "./useThemeActions";
+import { useThemeAudio } from "./useThemeAudio";
+import {
+  type SavedTheme,
+  type ThemeDraftDetails,
+  type ThemeSelection,
+  useThemeSelection,
+} from "./useThemeSelection";
 
-type ThemeActions = ReturnType<typeof useThemeActions>;
+export interface DeleteConfirmState {
+  type: "theme" | "word";
+  themeId?: Id<"themes">;
+  themeName?: string;
+  wordIndex?: number;
+  wordName?: string;
+}
 
-type UseThemeDetailControllerParams = {
+export interface WordThemeDraft extends ThemeDraftDetails {
+  words: WordEntry[];
+  wordType: WordType;
+}
+
+interface UseThemeDetailControllerParams {
   setDeleteConfirm: Dispatch<SetStateAction<DeleteConfirmState | null>>;
-  themeActions: ThemeActions;
+  themeActions: ReturnType<typeof useThemeActions>;
   setViewMode: Dispatch<SetStateAction<ViewMode>>;
-};
+}
 
-export function useThemeDetailController(
-  params: UseThemeDetailControllerParams,
-) {
-  const [selectedThemeState, setSelectedThemeState] =
-    useState<SelectedThemeState>(null);
+function toDetailTheme(
+  selection: ThemeSelection<SavedTheme<"word">, WordThemeDraft>,
+): ThemeDetailTheme | null {
+  if (!selection) return null;
+  return selection.kind === "saved"
+    ? selection.theme
+    : { ...selection.draft, isOwner: true, canEdit: true };
+}
+
+/** The open word theme and its unsaved edits. */
+export function useThemeDetailController({
+  setDeleteConfirm,
+  themeActions,
+  setViewMode,
+}: UseThemeDetailControllerParams) {
+  const themeSelection = useThemeSelection<SavedTheme<"word">, WordThemeDraft>();
+  const { selection, select, isRenamed } = themeSelection;
   const [localWords, setLocalWords] = useState<WordEntry[]>([]);
-  const [isUpdatingVisibility, setIsUpdatingVisibility] = useState(false);
-  const [isUpdatingFriendsCanEdit, setIsUpdatingFriendsCanEdit] =
-    useState(false);
 
-  const updateVisibilityMutation = useMutation(
-    api.themes.updateThemeVisibility,
-  );
-  const updateFriendsCanEditMutation = useMutation(
-    api.themes.updateThemeFriendsCanEdit,
-  );
+  const selectedTheme = toDetailTheme(selection);
+  const hasUnsavedChanges =
+    selection?.kind === "unsaved" ||
+    (selection?.kind === "saved" &&
+      (isRenamed || !areThemeWordsEqual(localWords, selection.theme.words)));
 
-  const selectedTheme = useMemo<ThemeDetailTheme | null>(() => {
-    if (!selectedThemeState) return null;
-    if (selectedThemeState.kind === "saved") {
-      const saved = selectedThemeState.theme;
-      if (!isWordTheme(saved)) throw new Error("Word editor requires a word theme");
-      return {
-        ...saved,
-        words: saved.words,
-      };
-    }
-    const draft = selectedThemeState.draft;
-    return {
-      name: draft.name,
-      description: draft.description,
-      words: draft.words,
-      wordType: draft.wordType,
-      visibility: draft.visibility,
-      friendsCanEdit: draft.friendsCanEdit,
-      isOwner: true,
-      canEdit: true,
-    };
-  }, [selectedThemeState]);
-
-  const selectedWordType = selectedTheme === null ? DEFAULT_WORD_TYPE : selectedTheme.wordType;
-  const persistedSelectedTheme = useMemo(() => {
-    if (!selectedThemeState || selectedThemeState.kind === "unsaved")
-      return null;
-    return selectedThemeState.theme;
-  }, [selectedThemeState]);
-
-  const hasUnsavedThemeChanges = useMemo(() => {
-    if (!selectedThemeState) return false;
-    if (selectedThemeState.kind === "unsaved") return true;
-    if (!persistedSelectedTheme) return false;
-
-    if (selectedThemeState.theme.name !== persistedSelectedTheme.name) {
-      return true;
-    }
-
-    const persistedWords = persistedSelectedTheme.words;
-    return !areThemeWordsEqual(localWords, persistedWords as WordEntry[]);
-  }, [localWords, persistedSelectedTheme, selectedThemeState]);
+  const audio = useThemeAudio({
+    themeId: themeSelection.savedThemeId,
+    canGenerate: selectedTheme?.canEdit ?? false,
+    hasUnsavedChanges,
+    itemLabel: "words",
+    onRefreshed: (theme) => {
+      if (theme.contentType !== "word") throw new Error("Word editor refresh requires a word theme");
+      themeSelection.applyRefreshedTheme(theme);
+      setLocalWords(theme.words);
+    },
+  });
 
   const openTheme = useCallback(
     (theme: ThemeWithOwner) => {
       if (!isWordTheme(theme)) throw new Error("Word editor requires a word theme");
-      setSelectedThemeState({ kind: "saved", theme });
-      setLocalWords([...theme.words]);
-      params.setViewMode(VIEW_MODES.DETAIL);
+      select({ kind: "saved", theme });
+      setLocalWords(theme.words);
+      setViewMode(VIEW_MODES.DETAIL);
     },
-    [params],
+    [select, setViewMode],
   );
 
-  const handleThemeNameChange = useCallback((name: string) => {
-    setSelectedThemeState((prev) => {
-      if (!prev) return null;
-      if (prev.kind === "unsaved")
-        return { kind: "unsaved", draft: { ...prev.draft, name } };
-      return { kind: "saved", theme: { ...prev.theme, name } };
-    });
-  }, []);
+  const openDraft = (draft: WordThemeDraft) => {
+    select({ kind: "unsaved", draft });
+    setLocalWords(draft.words);
+    setViewMode(VIEW_MODES.DETAIL);
+  };
 
-  const canChangeSharing =
-    selectedTheme !== null && selectedTheme.isOwner !== false;
-
-  const handleVisibilityChange = useCallback(
-    async (visibility: "private" | "shared") => {
-      if (!canChangeSharing) return;
-
-      if (selectedThemeState?.kind === "unsaved") {
-        setSelectedThemeState({
-          kind: "unsaved",
-          draft: { ...selectedThemeState.draft, visibility },
-        });
-        return;
-      }
-
-      await persistSavedThemeSharing({
-        selection: selectedThemeState,
-        setPending: setIsUpdatingVisibility,
-        write: (themeId) => updateVisibilityMutation({ themeId, visibility }),
-        applyLocalUpdate: () =>
-          setSelectedThemeState((prev) => {
-            if (!prev || prev.kind !== "saved") return prev;
-            return { kind: "saved", theme: { ...prev.theme, visibility } };
-          }),
-        successMessage: `Theme is now ${visibility}`,
-        failureMessage: "Failed to update visibility",
-      });
-    },
-    [canChangeSharing, selectedThemeState, updateVisibilityMutation],
-  );
-
-  const handleFriendsCanEditChange = useCallback(
-    async (friendsCanEdit: boolean) => {
-      if (!canChangeSharing) return;
-
-      if (selectedThemeState?.kind === "unsaved") {
-        setSelectedThemeState({
-          kind: "unsaved",
-          draft: { ...selectedThemeState.draft, friendsCanEdit },
-        });
-        return;
-      }
-
-      await persistSavedThemeSharing({
-        selection: selectedThemeState,
-        setPending: setIsUpdatingFriendsCanEdit,
-        write: (themeId) =>
-          updateFriendsCanEditMutation({ themeId, friendsCanEdit }),
-        applyLocalUpdate: () =>
-          setSelectedThemeState((prev) => {
-            if (!prev || prev.kind !== "saved") return prev;
-            return { kind: "saved", theme: { ...prev.theme, friendsCanEdit } };
-          }),
-        successMessage: friendsCanEdit
-          ? "Friends can now edit this theme"
-          : "Theme is now view-only for friends",
-        failureMessage: "Failed to update edit permissions",
-      });
-    },
-    [canChangeSharing, selectedThemeState, updateFriendsCanEditMutation],
-  );
+  const closeTheme = () => {
+    select(null);
+    setLocalWords([]);
+    setViewMode(VIEW_MODES.LIST);
+  };
 
   const handleDeleteTheme = useCallback(
     (themeId: Id<"themes">, themeName: string) => {
-      params.setDeleteConfirm({ type: "theme", themeId, themeName });
+      setDeleteConfirm({ type: "theme", themeId, themeName });
     },
-    [params],
+    [setDeleteConfirm],
   );
 
-  const handleDeleteWord = useCallback(
-    (index: number) => {
-      if (selectedTheme && selectedTheme.canEdit === false) return;
+  const handleDeleteWord = (index: number) => {
+    const word = localWords[index];
+    if (!selectedTheme?.canEdit || !word) return;
+    setDeleteConfirm({ type: "word", wordIndex: index, wordName: word.word });
+  };
 
-      const word = localWords[index];
-      if (!word) return;
-      params.setDeleteConfirm({
-        type: "word",
-        wordIndex: index,
-        wordName: word.word,
-      });
-    },
-    [localWords, params, selectedTheme],
-  );
+  const confirmDeleteWord = (deleteConfirm: DeleteConfirmState | null) => {
+    if (deleteConfirm?.wordIndex === undefined) return;
+    setLocalWords((words) => words.filter((_, index) => index !== deleteConfirm.wordIndex));
+    setDeleteConfirm(null);
+  };
 
-  const confirmDeleteWord = useCallback(
-    (deleteConfirm: DeleteConfirmState | null) => {
-      if (deleteConfirm?.wordIndex === undefined) return;
-      setLocalWords((prev) =>
-        prev.filter((_, idx) => idx !== deleteConfirm.wordIndex),
-      );
-      params.setDeleteConfirm(null);
-    },
-    [params],
-  );
-
-  const handleSaveTheme = useCallback(async () => {
-    if (!selectedTheme || selectedTheme.canEdit === false) return;
-    if (params.themeActions.isCreating || params.themeActions.isUpdating)
-      return;
+  const handleSaveTheme = async () => {
+    if (!selection || !selectedTheme?.canEdit || themeActions.isSaving) return;
 
     const saveErrorMessage = getThemeSaveErrorMessage(localWords);
     if (saveErrorMessage) {
@@ -216,125 +123,40 @@ export function useThemeDetailController(
       return;
     }
 
-    const saved = await persistThemeChanges(
-      selectedThemeState,
-      selectedTheme,
-      localWords,
-      params.themeActions,
-    );
-    applyThemeSaveResult(saved, () => {
-      setSelectedThemeState(null);
-      params.setViewMode(VIEW_MODES.LIST);
-      setLocalWords([]);
-    });
-  }, [localWords, params, selectedTheme, selectedThemeState]);
-
-  const handleCancelTheme = useCallback(() => {
-    setSelectedThemeState(null);
-    params.setViewMode(VIEW_MODES.LIST);
-    setLocalWords([]);
-  }, [params]);
-
-  const resetSelection = useCallback(() => {
-    setSelectedThemeState(null);
-    setLocalWords([]);
-  }, []);
+    const result =
+      selection.kind === "unsaved"
+        ? await themeActions.create({ ...selection.draft, contentType: "word", words: localWords })
+        : await themeActions.update({
+            themeId: selection.theme._id,
+            name: selection.theme.name,
+            words: localWords,
+          });
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    closeTheme();
+    if (selection.kind === "unsaved") toast.success("Theme created successfully");
+  };
 
   return {
-    selectedThemeState,
-    setSelectedThemeState,
     selectedTheme,
-    selectedWordType,
+    selectedWordType: selectedTheme?.wordType ?? DEFAULT_WORD_TYPE,
     localWords,
     setLocalWords,
-    hasUnsavedThemeChanges,
-    isUpdatingVisibility,
-    isUpdatingFriendsCanEdit,
+    hasUnsavedChanges,
+    isUpdatingVisibility: themeSelection.isUpdatingVisibility,
+    isUpdatingFriendsCanEdit: themeSelection.isUpdatingFriendsCanEdit,
+    audio,
     openTheme,
-    resetSelection,
-    handleThemeNameChange,
-    handleVisibilityChange,
-    handleFriendsCanEditChange,
+    openDraft,
+    closeTheme,
+    handleThemeNameChange: themeSelection.rename,
+    handleVisibilityChange: themeSelection.changeVisibility,
+    handleFriendsCanEditChange: themeSelection.changeFriendsCanEdit,
     handleDeleteTheme,
     handleDeleteWord,
     confirmDeleteWord,
     handleSaveTheme,
-    handleCancelTheme,
   };
-}
-
-type ThemeSaveOutcome = {
-  result: Awaited<ReturnType<ThemeActions["update"]>>;
-  failureMessage: string;
-  successMessage?: string;
-};
-
-async function persistThemeChanges(
-  selection: SelectedThemeState,
-  theme: ThemeDetailTheme,
-  words: WordEntry[],
-  actions: ThemeActions,
-): Promise<ThemeSaveOutcome | null> {
-  if (selection?.kind === "unsaved") {
-    const draft = selection.draft;
-    return {
-      result: await actions.create(
-        theme.name,
-        draft.description,
-        words,
-        draft.wordType,
-        draft.saveRequestId,
-        theme.visibility,
-        theme.friendsCanEdit ?? false,
-      ),
-      failureMessage: "Failed to create theme",
-      successMessage: "Theme created successfully",
-    };
-  }
-  if (selection?.kind !== "saved") return null;
-  return {
-    result: await actions.update(selection.theme._id, theme.name, words),
-    failureMessage: "Failed to save theme",
-  };
-}
-
-function applyThemeSaveResult(
-  saved: ThemeSaveOutcome | null,
-  onSaved: () => void,
-) {
-  if (!saved) return;
-  if (!saved.result.ok) {
-    toast.error(saved.result.error || saved.failureMessage);
-    return;
-  }
-  onSaved();
-  if (saved.successMessage) toast.success(saved.successMessage);
-}
-
-async function persistSavedThemeSharing({
-  selection,
-  setPending,
-  write,
-  applyLocalUpdate,
-  successMessage,
-  failureMessage,
-}: {
-  selection: SelectedThemeState;
-  setPending: Dispatch<SetStateAction<boolean>>;
-  write: (themeId: Id<"themes">) => Promise<unknown>;
-  applyLocalUpdate: () => void;
-  successMessage: string;
-  failureMessage: string;
-}) {
-  setPending(true);
-  try {
-    if (selection?.kind !== "saved") return;
-    await write(selection.theme._id);
-    applyLocalUpdate();
-    toast.success(successMessage);
-  } catch (error) {
-    toast.error(getErrorMessage(error, failureMessage));
-  } finally {
-    setPending(false);
-  }
 }

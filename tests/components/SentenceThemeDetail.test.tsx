@@ -13,10 +13,11 @@ const round: SentenceRoundInput = {
   wordMeanings: ["I want", "coffee"], freeWordPositions: [1], ttsStorageId: "audio_1" as Id<"_storage">,
 };
 function props(overrides: Partial<ComponentProps<typeof SentenceThemeDetail>> = {}): ComponentProps<typeof SentenceThemeDetail> {
-  return { theme: { name: "COFFEE", description: "Cafe phrases", rounds: [round], canEdit: true, isOwner: true },
+  return { theme: { name: "COFFEE", visibility: "private", canEdit: true, isOwner: true },
     localRounds: [round], onThemeNameChange: vi.fn(), onDeleteRound: vi.fn(), onEditField: vi.fn(),
     onToggleFreeWord: vi.fn(), onSave: vi.fn(), onCancel: vi.fn(), onOpenAddRound: vi.fn(),
-    onOpenGenerateMore: vi.fn(), onPlaySentenceTTS: vi.fn(), ...overrides };
+    onOpenGenerateMore: vi.fn(), onPlaySentenceTTS: vi.fn(), playingIndex: null, isUpdatingVisibility: false, onVisibilityChange: vi.fn(),
+    isUpdatingFriendsCanEdit: false, onFriendsCanEditChange: vi.fn(), ...overrides };
 }
 
 describe("sentence theme detail", () => {
@@ -75,7 +76,7 @@ describe("sentence theme detail", () => {
   it("allows reading and audio for a friend's theme while preventing content edits", () => {
     const p = props();
     p.theme = { ...p.theme, isOwner: false, canEdit: false, ownerNickname: "Alex", ownerDiscriminator: 1234 };
-    render(<SentenceThemeDetail {...p} playingRoundKey="sentence-round-tts-0" />);
+    render(<SentenceThemeDetail {...p} playingIndex={0} />);
     expect(screen.getByText("by Alex#1234")).not.toBeNull();
     fireEvent.click(screen.getByTestId("sentence-round-0-english"));
     fireEvent.click(screen.getByTestId("sentence-round-0-distractor-0"));
@@ -97,7 +98,7 @@ describe("sentence theme detail", () => {
   });
 
   it("handles unavailable audio callback and missing translations in a manual card", () => {
-    const p = { round: { ...round, wordMeanings: undefined }, index: 2, canEdit: true,
+    const p = { round: { ...round, wordMeanings: undefined }, index: 2, canEdit: true, isPlaying: false,
       issues: { isDuplicate: false, englishHasIssue: false, spanishHasIssue: false, distractorHasIssue: new Set<number>(), issueMessage: null },
       onEditField: vi.fn(), onToggleFreeWord: vi.fn(), onDeleteRound: vi.fn() };
     const { rerender } = render(<SentenceRoundCard {...p} />);

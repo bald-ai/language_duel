@@ -10,7 +10,7 @@ vi.mock("convex/react", () => ({ useQuery: () => mocks.user }));
 vi.mock("sonner", () => ({ toast: { error: mocks.error } }));
 vi.mock("@/lib/themes/api", () => ({ generateField: mocks.generate, regenerateForWord: mocks.regenerate }));
 const original: WordEntry = { word: "cat", answer: "el gato", wrongAnswers: ["el perro", "el pez", "el ave", "el oso", "la vaca", "el caballo"] };
-const theme: ThemeDetailTheme = { wordType: "nouns", visibility: "private", name: "Animals", description: "", words: [original], isOwner: true, canEdit: true };
+const theme: ThemeDetailTheme = { wordType: "nouns", visibility: "private", name: "Animals", isOwner: true, canEdit: true };
 function useHarness(selectedTheme: ThemeDetailTheme | null = theme) {
   const [localWords, setLocalWords] = useState([original, { ...original, word: "fish", answer: "el pez" }]);
   const [viewMode, setViewMode] = useState<ViewMode>("detail");
@@ -105,7 +105,7 @@ describe("word editing controller", () => {
   });
   it("ignores save/generation actions before any edit and after the theme closes", async () => {
     const { result } = renderHook(() => useHarness(null));
-    act(() => { result.current.wordEditorProps.onSaveManual(); result.current.wordEditorProps.onAcceptGenerated(); result.current.wordEditorProps.onRegenerateSkip(); result.current.wordEditorProps.onBack(); });
+    act(() => { result.current.wordEditorProps.onSaveManual(); result.current.wordEditorProps.onAcceptGenerated(); result.current.wordEditorProps.onRegenerateSkip(); });
     await act(async () => { await result.current.wordEditorProps.onGenerate(); await result.current.wordEditorProps.onRegenerate(); await result.current.wordEditorProps.onRegenerateConfirm(); });
     expect(result.current.localWords[0]).toEqual(original);
     expect(mocks.generate).not.toHaveBeenCalled();

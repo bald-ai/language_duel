@@ -6,9 +6,7 @@ import {
 export {
   DEFAULT_WORD_TYPE,
   WORD_TYPE_OPTIONS,
-  getWordTypeConfig,
   getWordTypeLabel,
-  isWordType,
   wordTypeAllowsCorrectAnswerMarker,
   type WordType,
 } from "@/lib/themes/wordTypes";

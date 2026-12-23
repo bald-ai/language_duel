@@ -1,9 +1,6 @@
-import { Dispatch, SetStateAction, useCallback, useMemo, useState } from "react";
-import { useQuery } from "convex/react";
-import { toast } from "sonner";
-import { api } from "@/convex/_generated/api";
-import { getErrorMessage } from "@/lib/errors";
+import { type Dispatch, type SetStateAction, useState } from "react";
 import type { WordEntry } from "@/lib/types";
+import { addWord, generateMoreWords, generateTheme } from "@/lib/themes/api";
 import { isWordDuplicate } from "@/lib/themes/themeUiValidation";
 import { normalizeThemeName } from "@/lib/themes/serverValidation";
 import {
@@ -11,292 +8,248 @@ import {
   LLM_GENERATE_MORE_WORDS_CREDITS,
   LLM_WORD_THEME_CREDITS,
 } from "@/lib/credits/constants";
-import { AI_CREDITS_EXHAUSTED_MESSAGE } from "@/lib/userFacingErrors";
 import {
+  DEFAULT_WORD_TYPE,
+  GENERATE_MORE_PICK_AND_PRUNE_WORD_COUNT,
+  PICK_AND_PRUNE_WORD_COUNT,
   VIEW_MODES,
   type ViewMode,
   type WordType,
 } from "../constants";
 import type { ThemeDetailTheme } from "../components/ThemeDetail";
-import { useThemeGenerator } from "./useThemeGenerator";
-import { useAddWord } from "./useAddWord";
-import { useGenerateMore } from "./useGenerateMore";
-import { usePickAndPrune } from "./usePickAndPrune";
-import type { NewThemeDraft, SelectedThemeState } from "./themeControllerTypes";
+import type { PickAndPruneReviewItem } from "../components/PickAndPruneReview";
+import { createSaveRequestId } from "../lib/saveRequestId";
+import { useGenerationRequest } from "./useGenerationRequest";
+import { useLlmCreditGuard } from "./useLlmCreditGuard";
+import { type ReviewItem, usePickAndPrune } from "./usePickAndPrune";
+import type { WordThemeDraft } from "./useThemeDetailController";
 
-type UseThemeGenerationControllerParams = {
+interface UseThemeGenerationControllerParams {
   selectedTheme: ThemeDetailTheme | null;
   selectedWordType: WordType;
   localWords: WordEntry[];
   setLocalWords: Dispatch<SetStateAction<WordEntry[]>>;
-  setSelectedThemeState: Dispatch<SetStateAction<SelectedThemeState>>;
+  openDraft: (draft: WordThemeDraft) => void;
   setViewMode: Dispatch<SetStateAction<ViewMode>>;
-};
+}
 
-export function useThemeGenerationController(params: UseThemeGenerationControllerParams) {
-  const themeGenerator = useThemeGenerator();
-  const pickAndPrune = usePickAndPrune();
-  const addWordHook = useAddWord();
-  const generateMoreHook = useGenerateMore();
-  const currentUser = useQuery(api.users.getCurrentUser);
+/** What the kept words are for: a new theme, or the theme already open. */
+type WordReviewDraft =
+  | { kind: "new-theme"; details: Omit<WordThemeDraft, "words"> }
+  | { kind: "existing-theme" };
 
+const EMPTY_THEME_FORM = { themeName: "", themePrompt: "", wordType: DEFAULT_WORD_TYPE as WordType };
+
+const toReviewItem = ({ index, content }: ReviewItem<WordEntry>): PickAndPruneReviewItem => ({
+  index,
+  english: content.word,
+  spanish: content.answer,
+});
+
+/** AI generation for word themes: a new theme, more words, or a single word. */
+export function useThemeGenerationController({
+  selectedTheme,
+  selectedWordType,
+  localWords,
+  setLocalWords,
+  openDraft,
+  setViewMode,
+}: UseThemeGenerationControllerParams) {
+  const canAfford = useLlmCreditGuard();
+  const review = usePickAndPrune<WordEntry, WordReviewDraft>();
+  const themeRequest = useGenerationRequest();
+  const addWordRequest = useGenerationRequest();
+  const moreWordsRequest = useGenerationRequest();
+  const [themeForm, setThemeForm] = useState(EMPTY_THEME_FORM);
+  const [newWordInput, setNewWordInput] = useState("");
   const [showGenerateModal, setShowGenerateModal] = useState(false);
   const [showAddWordModal, setShowAddWordModal] = useState(false);
   const [showGenerateMoreModal, setShowGenerateMoreModal] = useState(false);
 
-  const ensureLlmCredits = useCallback((cost: number, signInMessage: string) => {
-    if (currentUser === undefined) {
-      toast.error("Credits are still loading. Try again.");
-      return false;
-    }
+  const canAffordTheme = () =>
+    canAfford(LLM_WORD_THEME_CREDITS, "Please sign in to generate themes.");
+  const canAffordWord = () => canAfford(LLM_ADD_WORD_CREDITS, "Please sign in to add words.");
+  const canAffordMoreWords = () =>
+    canAfford(LLM_GENERATE_MORE_WORDS_CREDITS, "Please sign in to generate more words.");
 
-    if (!currentUser) {
-      toast.error(signInMessage);
-      return false;
-    }
+  const resetGenerateModal = (isOpen: boolean) => {
+    setShowGenerateModal(isOpen);
+    setThemeForm(EMPTY_THEME_FORM);
+    themeRequest.reset();
+  };
 
-    if (currentUser.llmCreditsRemaining < cost) {
-      toast.error(AI_CREDITS_EXHAUSTED_MESSAGE);
-      return false;
-    }
+  const handleOpenGenerateModal = () => {
+    if (!canAffordTheme()) return;
+    review.clear();
+    resetGenerateModal(true);
+  };
 
-    return true;
-  }, [currentUser]);
+  const handleGenerateTheme = async () => {
+    const { themeName, themePrompt, wordType } = themeForm;
+    if (!canAffordTheme() || !themeName.trim()) return;
 
-  const handleOpenGenerateModal = useCallback(() => {
-    if (!ensureLlmCredits(LLM_WORD_THEME_CREDITS, "Please sign in to generate themes.")) return;
+    const words = await themeRequest.run(
+      () =>
+        generateTheme({
+          themeName,
+          themePrompt: themePrompt.trim() || undefined,
+          wordType,
+          wordCount: PICK_AND_PRUNE_WORD_COUNT,
+        }),
+      "Generation failed",
+    );
+    if (!words) return;
 
-    themeGenerator.reset();
-    pickAndPrune.clear();
-    setShowGenerateModal(true);
-  }, [ensureLlmCredits, pickAndPrune, themeGenerator]);
-
-  const handleGenerateTheme = useCallback(
-    async () => {
-      if (!ensureLlmCredits(LLM_WORD_THEME_CREDITS, "Please sign in to generate themes.")) return;
-
-      const themeName = themeGenerator.themeName;
-      const wordType = themeGenerator.wordType;
-
-      try {
-        const words = await themeGenerator.generate();
-        if (!words) return;
-
-        pickAndPrune.initialize({
+    review.start(
+      {
+        kind: "new-theme",
+        details: {
           name: normalizeThemeName(themeName),
           description: `Generated theme for: ${themeName}`,
           wordType,
           visibility: "private",
           friendsCanEdit: false,
-          words,
-        });
-        setShowGenerateModal(false);
-        themeGenerator.reset();
-        params.setViewMode(VIEW_MODES.PICK_AND_PRUNE_REVIEW);
-      } catch (error) {
-        toast.error(getErrorMessage(error, "Generation failed"));
-      }
-    },
-    [ensureLlmCredits, params, pickAndPrune, themeGenerator]
-  );
-
-  const handleCloseGenerateModal = useCallback(() => {
-    setShowGenerateModal(false);
-    themeGenerator.reset();
-  }, [themeGenerator]);
-
-  const handleContinuePickAndPrune = useCallback(() => {
-    if (!pickAndPrune.draft) return;
-
-    const keptWords = pickAndPrune.getActiveWordEntries();
-    if (keptWords.length === 0) return;
-
-    if (pickAndPrune.draft.kind === "existing-theme") {
-      params.setLocalWords((previousWords) => [...previousWords, ...keptWords]);
-      params.setViewMode(VIEW_MODES.DETAIL);
-      pickAndPrune.clear();
-      return;
-    }
-
-    const draft: NewThemeDraft = {
-      name: pickAndPrune.draft.name,
-      description: pickAndPrune.draft.description,
-      wordType: pickAndPrune.draft.wordType,
-      visibility: pickAndPrune.draft.visibility,
-      friendsCanEdit: pickAndPrune.draft.friendsCanEdit,
-      saveRequestId: pickAndPrune.draft.saveRequestId,
-      words: keptWords,
-    };
-
-    params.setSelectedThemeState({ kind: "unsaved", draft });
-    params.setLocalWords(keptWords);
-    params.setViewMode(VIEW_MODES.DETAIL);
-    pickAndPrune.clear();
-  }, [params, pickAndPrune]);
-
-  const handleConfirmDiscardPickAndPrune = useCallback(() => {
-    const isExistingThemeReview = pickAndPrune.draft?.kind === "existing-theme";
-    pickAndPrune.clear();
-    if (isExistingThemeReview) {
-      params.setViewMode(VIEW_MODES.DETAIL);
-      return;
-    }
-
-    params.setSelectedThemeState(null);
-    params.setLocalWords([]);
-    params.setViewMode(VIEW_MODES.LIST);
-  }, [params, pickAndPrune]);
-
-  const openAddWord = useCallback(() => {
-    if (!ensureLlmCredits(LLM_ADD_WORD_CREDITS, "Please sign in to add words.")) return;
-
-    addWordHook.reset();
-    setShowAddWordModal(true);
-  }, [addWordHook, ensureLlmCredits]);
-
-  const closeAddWord = useCallback(() => {
-    setShowAddWordModal(false);
-    addWordHook.reset();
-  }, [addWordHook]);
-
-  const handleAddWord = useCallback(async () => {
-    if (!params.selectedTheme) return;
-
-    if (isWordDuplicate(addWordHook.newWordInput, params.localWords)) {
-      addWordHook.setError(`"${addWordHook.newWordInput.trim()}" already exists in this theme`);
-      return;
-    }
-
-    if (!ensureLlmCredits(LLM_ADD_WORD_CREDITS, "Please sign in to add words.")) return;
-
-    const existingWords = params.localWords.map((word) => word.word);
-    const newWord = await addWordHook.add(
-      params.selectedTheme.name,
-      params.selectedWordType,
-      existingWords
+          saveRequestId: createSaveRequestId(),
+        },
+      },
+      words,
     );
+    resetGenerateModal(false);
+    setViewMode(VIEW_MODES.PICK_AND_PRUNE_REVIEW);
+  };
 
-    if (newWord) {
-      params.setLocalWords((prev) => [...prev, newWord]);
-      addWordHook.reset();
-      setShowAddWordModal(false);
+  const handleContinueReview = () => {
+    const keptWords = review.activeItems.map((item) => item.content);
+    if (!review.draft || keptWords.length === 0) return;
+
+    if (review.draft.kind === "existing-theme") {
+      setLocalWords((words) => [...words, ...keptWords]);
+      setViewMode(VIEW_MODES.DETAIL);
+    } else {
+      openDraft({ ...review.draft.details, words: keptWords });
     }
-  }, [addWordHook, ensureLlmCredits, params]);
+    review.clear();
+  };
 
-  const openGenerateMore = useCallback(() => {
-    if (!ensureLlmCredits(LLM_GENERATE_MORE_WORDS_CREDITS, "Please sign in to generate more words.")) return;
+  const handleConfirmDiscardReview = () => {
+    setViewMode(review.draft?.kind === "existing-theme" ? VIEW_MODES.DETAIL : VIEW_MODES.LIST);
+    review.clear();
+  };
 
-    generateMoreHook.reset();
-    setShowGenerateMoreModal(true);
-  }, [ensureLlmCredits, generateMoreHook]);
+  const resetAddWordModal = (isOpen: boolean) => {
+    setShowAddWordModal(isOpen);
+    setNewWordInput("");
+    addWordRequest.reset();
+  };
 
-  const closeGenerateMore = useCallback(() => {
-    setShowGenerateMoreModal(false);
-    generateMoreHook.reset();
-  }, [generateMoreHook]);
+  const handleAddWord = async () => {
+    const newWord = newWordInput.trim();
+    if (!selectedTheme || !newWord) return;
 
-  const handleGenerateMore = useCallback(
-    async () => {
-      if (!params.selectedTheme) return;
-      if (!ensureLlmCredits(LLM_GENERATE_MORE_WORDS_CREDITS, "Please sign in to generate more words.")) return;
+    if (isWordDuplicate(newWord, localWords)) {
+      addWordRequest.setError(`"${newWord}" already exists in this theme`);
+      return;
+    }
+    if (!canAffordWord()) return;
 
-      const existingWords = params.localWords.map((word) => word.word);
+    const addedWord = await addWordRequest.run(
+      () =>
+        addWord({
+          themeName: selectedTheme.name,
+          wordType: selectedWordType,
+          newWord,
+          existingWords: localWords.map((word) => word.word),
+        }),
+      "Failed to add word",
+    );
+    if (!addedWord) return;
+    setLocalWords((words) => [...words, addedWord]);
+    resetAddWordModal(false);
+  };
 
-      const newWords = await generateMoreHook.generate(
-        params.selectedTheme.name,
-        params.selectedWordType,
-        existingWords
-      );
+  const resetGenerateMoreModal = (isOpen: boolean) => {
+    setShowGenerateMoreModal(isOpen);
+    moreWordsRequest.reset();
+  };
 
-      if (newWords) {
-        pickAndPrune.initialize({ kind: "existing-theme", words: newWords });
-        generateMoreHook.reset();
-        setShowGenerateMoreModal(false);
-        params.setViewMode(VIEW_MODES.PICK_AND_PRUNE_REVIEW);
-      }
-    },
-    [ensureLlmCredits, generateMoreHook, params, pickAndPrune]
-  );
+  const handleGenerateMore = async () => {
+    if (!selectedTheme || !canAffordMoreWords()) return;
 
-  const generateModalProps = useMemo(
-    () => ({
-      isOpen: showGenerateModal,
-      themeName: themeGenerator.themeName,
-      themePrompt: themeGenerator.themePrompt,
-      wordType: themeGenerator.wordType,
-      isGenerating: themeGenerator.isGenerating,
-      error: themeGenerator.error,
-      onThemeNameChange: themeGenerator.setThemeName,
-      onThemePromptChange: themeGenerator.setThemePrompt,
-      onWordTypeChange: themeGenerator.setWordType,
-      onGenerate: handleGenerateTheme,
-      onClose: handleCloseGenerateModal,
-    }),
-    [handleCloseGenerateModal, handleGenerateTheme, showGenerateModal, themeGenerator]
-  );
+    const words = await moreWordsRequest.run(
+      () =>
+        generateMoreWords({
+          themeName: selectedTheme.name,
+          wordType: selectedWordType,
+          count: GENERATE_MORE_PICK_AND_PRUNE_WORD_COUNT,
+          existingWords: localWords.map((word) => word.word),
+        }),
+      "Failed to generate words",
+    );
+    if (!words) return;
+    review.start({ kind: "existing-theme" }, words);
+    resetGenerateMoreModal(false);
+    setViewMode(VIEW_MODES.PICK_AND_PRUNE_REVIEW);
+  };
 
-  const addWordModalProps = useMemo(
-    () => ({
-      isOpen: showAddWordModal,
-      newWordInput: addWordHook.newWordInput,
-      isAdding: addWordHook.isAdding,
-      error: addWordHook.error,
-      onInputChange: addWordHook.setNewWordInput,
-      onAdd: handleAddWord,
-      onClose: closeAddWord,
-    }),
-    [addWordHook, closeAddWord, handleAddWord, showAddWordModal]
-  );
-
-  const generateMoreModalProps = useMemo(
-    () => ({
-      isOpen: showGenerateMoreModal,
-      themeName: params.selectedTheme?.name ?? "",
-      isGenerating: generateMoreHook.isGenerating,
-      error: generateMoreHook.error,
-      onGenerate: handleGenerateMore,
-      onClose: closeGenerateMore,
-    }),
-    [closeGenerateMore, generateMoreHook, handleGenerateMore, params.selectedTheme?.name, showGenerateMoreModal]
-  );
-
-  const reviewKind: "new-theme" | "existing-theme" =
-    pickAndPrune.draft?.kind === "existing-theme" ? "existing-theme" : "new-theme";
-
-  const pickAndPruneReviewProps = useMemo(
-    () => ({
-      reviewKind,
-      activeWords: pickAndPrune.activeWords,
-      removedWords: pickAndPrune.removedWords,
-      removedOpen: pickAndPrune.removedOpen,
-      onRemovedOpenChange: pickAndPrune.setRemovedOpen,
-      onRemove: pickAndPrune.removeWord,
-      onRestore: pickAndPrune.restoreWord,
-      onContinue: handleContinuePickAndPrune,
-      onCancel: pickAndPrune.requestDiscard,
-    }),
-    [handleContinuePickAndPrune, pickAndPrune, reviewKind]
-  );
-
-  const discardPickAndPruneProps = useMemo(
-    () => ({
-      isOpen: pickAndPrune.showDiscardConfirm,
-      reviewKind,
-      onConfirm: handleConfirmDiscardPickAndPrune,
-      onCancel: pickAndPrune.cancelDiscard,
-    }),
-    [handleConfirmDiscardPickAndPrune, pickAndPrune, reviewKind]
-  );
+  const reviewKind = review.draft?.kind ?? "new-theme";
 
   return {
     handleOpenGenerateModal,
-    requestDiscardPickAndPrune: pickAndPrune.requestDiscard,
-    openAddWord,
-    openGenerateMore,
-    generateModalProps,
-    addWordModalProps,
-    generateMoreModalProps,
-    pickAndPruneReviewProps,
-    discardPickAndPruneProps,
-  };
+    requestDiscardReview: review.requestDiscard,
+    openAddWord: () => {
+      if (canAffordWord()) resetAddWordModal(true);
+    },
+    openGenerateMore: () => {
+      if (canAffordMoreWords()) resetGenerateMoreModal(true);
+    },
+    generateModalProps: {
+      ...themeForm,
+      isOpen: showGenerateModal,
+      isGenerating: themeRequest.isRunning,
+      error: themeRequest.error,
+      onThemeNameChange: (themeName: string) => setThemeForm((form) => ({ ...form, themeName })),
+      onThemePromptChange: (themePrompt: string) =>
+        setThemeForm((form) => ({ ...form, themePrompt })),
+      onWordTypeChange: (wordType: WordType) => setThemeForm((form) => ({ ...form, wordType })),
+      onGenerate: handleGenerateTheme,
+      onClose: () => resetGenerateModal(false),
+    },
+    addWordModalProps: {
+      isOpen: showAddWordModal,
+      newWordInput,
+      isAdding: addWordRequest.isRunning,
+      error: addWordRequest.error,
+      onInputChange: (input: string) => {
+        setNewWordInput(input);
+        addWordRequest.reset();
+      },
+      onAdd: handleAddWord,
+      onClose: () => resetAddWordModal(false),
+    },
+    generateMoreModalProps: {
+      isOpen: showGenerateMoreModal,
+      themeName: selectedTheme?.name ?? "",
+      isGenerating: moreWordsRequest.isRunning,
+      error: moreWordsRequest.error,
+      onGenerate: handleGenerateMore,
+      onClose: () => resetGenerateMoreModal(false),
+    },
+    pickAndPruneReviewProps: {
+      reviewKind,
+      activeItems: review.activeItems.map(toReviewItem),
+      removedItems: review.removedItems.map(toReviewItem),
+      removedOpen: review.removedOpen,
+      onRemovedOpenChange: review.setRemovedOpen,
+      onRemove: review.remove,
+      onRestore: review.restore,
+      onContinue: handleContinueReview,
+      onCancel: review.requestDiscard,
+    },
+    discardPickAndPruneProps: {
+      isOpen: review.showDiscardConfirm,
+      reviewKind,
+      onConfirm: handleConfirmDiscardReview,
+      onCancel: review.cancelDiscard,
+    },
+  } as const;
 }

@@ -16,7 +16,7 @@ const secondaryAccentStyle = {
   color: colors.secondary.light,
 };
 
-interface ThemeDetailHeaderProps {
+export interface ThemeDetailHeaderProps {
   themeName: string;
   isOwner: boolean;
   canEdit: boolean;

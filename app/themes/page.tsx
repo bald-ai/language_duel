@@ -9,97 +9,76 @@ import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 
 const ThemeDetail = dynamic(
   () => import("./components/ThemeDetail").then((mod) => mod.ThemeDetail),
-  { loading: () => null },
 );
 const WordEditor = dynamic(
   () => import("./components/WordEditor").then((mod) => mod.WordEditor),
-  { loading: () => null },
 );
 const GenerateThemeModal = dynamic(
   () =>
     import("./components/GenerateThemeModal").then(
       (mod) => mod.GenerateThemeModal,
     ),
-  { loading: () => null },
 );
 const DeleteConfirmModal = dynamic(
   () =>
     import("./components/DeleteConfirmModal").then(
       (mod) => mod.DeleteConfirmModal,
     ),
-  { loading: () => null },
 );
 const AddWordModal = dynamic(
   () => import("./components/AddWordModal").then((mod) => mod.AddWordModal),
-  { loading: () => null },
 );
 const AddSentenceModal = dynamic(
   () =>
     import("./components/AddSentenceModal").then((mod) => mod.AddSentenceModal),
-  { loading: () => null },
 );
 const GenerateMoreModal = dynamic(
   () =>
     import("./components/GenerateMoreModal").then(
       (mod) => mod.GenerateMoreModal,
     ),
-  { loading: () => null },
 );
 const DiscardPickAndPruneModal = dynamic(
   () =>
     import("./components/DiscardPickAndPruneModal").then(
       (mod) => mod.DiscardPickAndPruneModal,
     ),
-  { loading: () => null },
 );
 const PickAndPruneReview = dynamic(
   () =>
     import("./components/PickAndPruneReview").then(
       (mod) => mod.PickAndPruneReview,
     ),
-  { loading: () => null },
-);
-const PickAndPruneSentenceReview = dynamic(
-  () =>
-    import("./components/PickAndPruneSentenceReview").then(
-      (mod) => mod.PickAndPruneSentenceReview,
-    ),
-  { loading: () => null },
 );
 const FriendFilterModal = dynamic(
   () =>
     import("./components/FriendFilterModal").then(
       (mod) => mod.FriendFilterModal,
     ),
-  { loading: () => null },
 );
 const SentenceThemeDetail = dynamic(
   () =>
     import("./components/SentenceThemeDetail").then(
       (mod) => mod.SentenceThemeDetail,
     ),
-  { loading: () => null },
 );
 const SentenceRoundEditor = dynamic(
   () =>
     import("./components/SentenceRoundEditor").then(
       (mod) => mod.SentenceRoundEditor,
     ),
-  { loading: () => null },
 );
 const GenerateSentenceThemeModal = dynamic(
   () =>
     import("./components/GenerateSentenceThemeModal").then(
       (mod) => mod.GenerateSentenceThemeModal,
     ),
-  { loading: () => null },
 );
 const ThemeContentTypeModal = dynamic(
   () =>
     import("./components/ThemeContentTypeModal").then(
       (mod) => mod.ThemeContentTypeModal,
     ),
-  { loading: () => null },
 );
 
 export default function ThemesPage() {
@@ -112,7 +91,8 @@ export default function ThemesPage() {
         <ThemeListContent controller={controller} />
 
         {controller.isSentenceReviewActive && (
-          <PickAndPruneSentenceReview
+          <PickAndPruneReview
+            contentType="sentence"
             {...controller.sentencePickAndPruneReviewProps}
           />
         )}
@@ -181,7 +161,7 @@ function WordThemeContent({ controller }: ContentProps) {
         )}
 
       {controller.viewMode === VIEW_MODES.PICK_AND_PRUNE_REVIEW && (
-        <PickAndPruneReview {...controller.pickAndPruneReviewProps} />
+        <PickAndPruneReview contentType="word" {...controller.pickAndPruneReviewProps} />
       )}
     </>
   );

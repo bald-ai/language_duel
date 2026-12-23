@@ -40,15 +40,14 @@ describe("word editor generation state", () => {
     const { result } = renderHook(useWordEditor);
     act(() => result.current.startEdit(0, "word", "cat"));
     const generated = { ...word, word: "dog", answer: "el perro" };
-    mocks.generate.mockResolvedValueOnce({ success: true, fieldType: "word", data: generated, prompt: "Prompt" });
+    mocks.generate.mockResolvedValueOnce({ success: true, fieldType: "word", data: generated });
     await act(async () => { await result.current.generate("Animals", "nouns", word, ["fish"]); });
-    expect(result.current).toMatchObject({ generatedValue: "dog", generatedWordData: generated, editMode: "generate", currentPrompt: "Prompt", isGenerating: false });
+    expect(result.current).toMatchObject({ generatedValue: "dog", generatedWordData: generated, editMode: "generate", isGenerating: false });
     mocks.generate.mockResolvedValueOnce({ success: true, fieldType: "word", data: { ...generated, word: "bear" } });
     await act(async () => { await result.current.regenerate("Animals", "nouns", word, ["fish"]); });
     expect(mocks.generate).toHaveBeenLastCalledWith(expect.objectContaining({ existingWords: ["fish"], rejectedWords: ["dog"], fieldType: "word" }));
     expect(result.current.rejectedWords).toEqual(["dog"]);
     expect(result.current.generatedValue).toBe("bear");
-    expect(result.current.currentPrompt).toBe("Prompt");
   });
   it.each([["answer", { answer: "el felino" }, "el felino"], ["wrong", { wrongAnswer: "el leon" }, "el leon"]] as const)("projects a generated %s field", async (field, data, value) => {
     const { result } = renderHook(useWordEditor);

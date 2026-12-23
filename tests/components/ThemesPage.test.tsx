@@ -11,21 +11,24 @@ const mocks = vi.hoisted(() => ({
 vi.mock("next/dynamic", () => ({
   default: (loader: () => unknown) => {
     const source = loader.toString();
-    const testId = source.includes("PickAndPruneSentenceReview")
-      ? "sentence-pick-prune-review"
-      : source.includes("SentenceThemeDetail")
-        ? "sentence-theme-detail"
-        : source.includes("SentenceRoundEditor")
-          ? "sentence-round-editor"
-          : source.includes("PickAndPruneReview") ? "word-pick-prune-review"
-          : source.includes("ThemeDetail") ? "word-theme-detail"
-          : source.includes("WordEditor") ? "word-editor"
-          : "dynamic-component";
+    const name = [
+      "PickAndPruneReview", "SentenceThemeDetail", "SentenceRoundEditor", "ThemeDetail", "WordEditor",
+    ].find((component) => source.includes(component));
+    const testIds: Record<string, string> = {
+      SentenceThemeDetail: "sentence-theme-detail",
+      SentenceRoundEditor: "sentence-round-editor",
+      ThemeDetail: "word-theme-detail",
+      WordEditor: "word-editor",
+    };
 
-    const MockDynamicComponent = ((props: { isOpen?: boolean }) => {
+    const MockDynamicComponent = ((props: { isOpen?: boolean; contentType?: string }) => {
       if ("isOpen" in props && !props.isOpen) return null;
+      const testId =
+        name === "PickAndPruneReview"
+          ? `${props.contentType}-pick-prune-review`
+          : (testIds[name ?? ""] ?? "dynamic-component");
       return <div data-testid={testId} />;
-    }) as ComponentType<{ isOpen?: boolean }>;
+    }) as ComponentType<{ isOpen?: boolean; contentType?: string }>;
 
     return MockDynamicComponent;
   },
