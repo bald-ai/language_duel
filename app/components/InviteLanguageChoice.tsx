@@ -23,6 +23,16 @@ interface InviteLanguageChoiceProps {
   testIdPrefix: string;
 }
 
+/** The language that keeps the duel from starting, or null when it can start. */
+function getMissingLanguage(
+  options: { isChallengerLanguageReady: boolean; inviteeLanguages: LearningLanguage[] },
+  languages: PlayerLanguages,
+  value: LearningLanguage
+): LearningLanguage | null {
+  if (!options.isChallengerLanguageReady) return languages.challenger;
+  return options.inviteeLanguages.includes(value) ? null : value;
+}
+
 /**
  * Who answers in what on an incoming invite, with a picker when the viewer may
  * switch. Only languages the invite's themes are ready in can be picked. That can
@@ -40,6 +50,7 @@ export function InviteLanguageChoice({
   const options = useQuery(api.challenges.getInviteLanguageOptions, { challengeId });
   const pickable = options?.inviteeLanguages ?? [];
   const canSwitch = pickable.some((language) => language !== languages.opponent);
+  const missingLanguage = options && getMissingLanguage(options, languages, value);
 
   return (
     <div className="mt-2 space-y-2" data-testid={`${testIdPrefix}-languages`}>
@@ -56,9 +67,9 @@ export function InviteLanguageChoice({
           testIdPrefix={`${testIdPrefix}-language`}
         />
       )}
-      {options && !pickable.includes(value) && (
+      {missingLanguage && (
         <p className="text-xs" style={{ color: colors.text.muted }} data-testid={`${testIdPrefix}-not-ready`}>
-          Something in these themes is not in {getLanguageName(value)} yet.{" "}
+          Something in these themes is not in {getLanguageName(missingLanguage)} yet.{" "}
           {canSwitch ? "Pick another language or ask" : "Ask"} {challengerName} to add it.
         </p>
       )}

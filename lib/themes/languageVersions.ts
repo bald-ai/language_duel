@@ -327,6 +327,30 @@ export function getRemovedPrompts(
 }
 
 /**
+ * English texts of the edits that a save left out: their item is gone, because a
+ * partner renamed or deleted it after the editor was opened. Rows this player
+ * had not touched are not listed.
+ */
+export function getLostEdits<TRow extends WordEntry | SentenceRoundInput>({
+  openedRows,
+  rows,
+  savedRows,
+  areRowsEqual,
+}: {
+  openedRows: readonly TRow[];
+  rows: readonly EditedRow<TRow>[];
+  savedRows: readonly TRow[];
+  areRowsEqual: (left: readonly TRow[], right: readonly TRow[]) => boolean;
+}): string[] {
+  const savedPrompts = new Set(savedRows.map((row) => normalizeEnglishPrompt(getRowPrompt(row))));
+  return rows.flatMap((row) => {
+    const isSaved = savedPrompts.has(normalizeEnglishPrompt(getRowPrompt(row)));
+    const isUntouched = openedRows.some((opened) => areRowsEqual([opened], [row]));
+    return row.sourcePrompt === undefined || isSaved || isUntouched ? [] : [row.sourcePrompt];
+  });
+}
+
+/**
  * Leaves out rows whose item is gone: a partner renamed or deleted it after this
  * editor was opened. Saving such a row would bring the item back a second time.
  */

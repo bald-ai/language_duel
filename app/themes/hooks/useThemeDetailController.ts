@@ -13,6 +13,7 @@ import type { WordEntry } from "@/lib/types";
 import type { LearningLanguage } from "@/lib/languages";
 import {
   getLanguagesAffectedByRenames,
+  getLostEdits,
   getRemovedPrompts,
   projectThemeWords,
   toEditedRows,
@@ -36,6 +37,7 @@ import {
   getOtherLanguagesOfRow,
   getThemeLanguageProgress,
 } from "../lib/themeLanguages";
+import { warnAboutLostEdits } from "../lib/lostEditsWarning";
 
 type ThemeActions = ReturnType<typeof useThemeActions>;
 
@@ -333,6 +335,8 @@ type ThemeSaveOutcome = {
   result: Awaited<ReturnType<ThemeActions["update"]>>;
   failureMessage: string;
   successMessage?: string;
+  /** See `getLostEdits`. */
+  lostEdits?: string[];
 };
 
 async function persistThemeChanges(
@@ -361,15 +365,27 @@ async function persistThemeChanges(
   }
   if (selection?.kind !== "saved") return null;
   // `theme` holds the words as the editor opened them, in the selected language.
+  const openedWords = theme.words;
+  const result = await actions.update(selection.theme._id, {
+    name: theme.name,
+    language: selection.language,
+    words,
+    keepOtherLanguagesOnRename,
+    removedPrompts: getRemovedPrompts(openedWords, words),
+  });
+  const savedTheme = result.theme;
   return {
-    result: await actions.update(selection.theme._id, {
-      name: theme.name,
-      language: selection.language,
-      words,
-      keepOtherLanguagesOnRename,
-      removedPrompts: getRemovedPrompts(theme.words, words),
-    }),
+    result,
     failureMessage: "Failed to save theme",
+    lostEdits:
+      savedTheme?.contentType === "word"
+        ? getLostEdits<WordEntry>({
+            openedRows: openedWords,
+            rows: words,
+            savedRows: projectThemeWords(savedTheme.words, selection.language),
+            areRowsEqual: areThemeWordsEqual,
+          })
+        : [],
   };
 }
 
@@ -384,6 +400,7 @@ function applyThemeSaveResult(
   }
   onSaved();
   if (saved.successMessage) toast.success(saved.successMessage);
+  warnAboutLostEdits(saved.lostEdits ?? []);
 }
 
 async function persistSavedThemeSharing({

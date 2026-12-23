@@ -1,7 +1,7 @@
 import { useState, useCallback, useRef } from "react";
 import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
-import type { Id } from "@/convex/_generated/dataModel";
+import type { Doc, Id } from "@/convex/_generated/dataModel";
 import type { WordEntry } from "@/lib/types";
 import type { LearningLanguage } from "@/lib/languages";
 import type { EditedRow } from "@/lib/themes/languageVersions";
@@ -41,6 +41,11 @@ interface ActionResult {
   ok: boolean;
   error?: string;
   themeId?: Id<"themes">;
+}
+
+interface UpdateResult extends ActionResult {
+  /** The theme as it was saved. */
+  theme?: Doc<"themes"> | null;
 }
 
 export function useThemeActions() {
@@ -83,14 +88,14 @@ export function useThemeActions() {
   );
 
   const update = useCallback(
-    async (themeId: Id<"themes">, changes: WordThemeChanges): Promise<ActionResult> => {
+    async (themeId: Id<"themes">, changes: WordThemeChanges): Promise<UpdateResult> => {
       if (updateInFlightRef.current) return { ok: false, error: "Already saving" };
       updateInFlightRef.current = true;
       setState((prev) => ({ ...prev, isUpdating: true, error: null }));
       try {
-        await updateTheme({ themeId, ...changes });
+        const theme = await updateTheme({ themeId, ...changes });
         setState((prev) => ({ ...prev, isUpdating: false }));
-        return { ok: true };
+        return { ok: true, theme };
       } catch (e) {
         const msg = getErrorMessage(e, "Failed to save theme");
         setState((prev) => ({ ...prev, isUpdating: false, error: msg }));

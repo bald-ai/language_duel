@@ -4,6 +4,7 @@ import {
   dropRowsOfGoneItems,
   findRepeatedWord,
   getLanguagesAffectedByRenames,
+  getLostEdits,
   getReadyLanguages,
   getRemovedPrompts,
   getStartedLanguages,
@@ -17,6 +18,7 @@ import {
   type EditedRow,
   type ThemeWord,
 } from "@/lib/themes/languageVersions";
+import { areThemeWordsEqual } from "@/lib/themes/wordEditing";
 import type { LearningLanguage } from "@/lib/languages";
 import type { WordEntry } from "@/lib/types";
 import { MULTILINGUAL_SENTENCES, MULTILINGUAL_WORDS } from "@/tests/testUtils/multilingualThemes";
@@ -192,6 +194,24 @@ describe("two players editing different languages of one theme", () => {
   it("keeps a word the partner renamed, with all its languages", () => {
     const greenTea = { ...GERMAN_TEA, word: "green tea" };
     expect(saveBobsGerman([COFFEE, greenTea], [COFFEE, GERMAN_TEA])).toEqual([espresso, greenTea]);
+  });
+
+  it("lists the edits that were left out, but not saved, new or untouched rows", () => {
+    const openedRows = projectThemeWords([COFFEE, GERMAN_TEA], "de");
+    const [coffee, tea] = toEditedRows(openedRows);
+    const lostEdits = (rows: EditedRow<WordEntry>[], saved: ThemeWord[]) =>
+      getLostEdits<WordEntry>({
+        openedRows,
+        rows,
+        savedRows: projectThemeWords(saved, "de"),
+        areRowsEqual: areThemeWordsEqual,
+      });
+    const editedTea = { ...tea, ...version("der Schwarztee") };
+    const water = row("water", "das Wasser");
+    expect(lostEdits([coffee, editedTea, water], [COFFEE])).toEqual(["tea"]);
+    expect(lostEdits([coffee, { ...editedTea, word: "black tea" }], [COFFEE])).toEqual(["tea"]);
+    expect(lostEdits([coffee, tea], [COFFEE])).toEqual([]);
+    expect(lostEdits([coffee, editedTea], [COFFEE, GERMAN_TEA])).toEqual([]);
   });
 
   it("does not bring back a word the partner deleted", () => {

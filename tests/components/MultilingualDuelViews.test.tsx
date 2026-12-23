@@ -101,9 +101,16 @@ describe("LanguageComparison", () => {
 describe("InviteLanguageChoice", () => {
   const onChange = vi.fn();
 
-  function renderChoice(inviteeLanguages: LearningLanguage[] | undefined) {
+  function renderChoice(
+    inviteeLanguages: LearningLanguage[] | undefined,
+    isChallengerLanguageReady = true
+  ) {
     const languages = { challenger: "de", opponent: "fr" } as const;
-    mocks.inviteOptions = inviteeLanguages && { languages, inviteeLanguages };
+    mocks.inviteOptions = inviteeLanguages && {
+      languages,
+      inviteeLanguages,
+      isChallengerLanguageReady,
+    };
     render(
       <InviteLanguageChoice
         challengeId={"challenge" as Id<"challenges">}
@@ -152,6 +159,14 @@ describe("InviteLanguageChoice", () => {
     expect(screen.queryByTestId("invite-language-fr")).not.toBeInTheDocument();
     expect(screen.getByTestId("invite-not-ready")).toHaveTextContent(
       "Something in these themes is not in French yet. Ask Alice to add it."
+    );
+  });
+
+  it("names the challenger's language when that is what keeps the duel from starting", () => {
+    renderChoice([], false);
+    expect(screen.queryByTestId("invite-language-es")).not.toBeInTheDocument();
+    expect(screen.getByTestId("invite-not-ready")).toHaveTextContent(
+      "Something in these themes is not in German yet. Ask Alice to add it."
     );
   });
 });

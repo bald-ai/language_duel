@@ -666,6 +666,27 @@ describe("sentence field editing and audio refresh", () => {
     expect(result.current.isGeneratingTTS).toBe(false); expect(result.current.localRounds).toEqual(editorRounds);
     expect(mocks.toastError).toHaveBeenCalledWith("Audio unavailable"); expect(mocks.convexQuery).not.toHaveBeenCalled();
   });
+  it.each([
+    ["an edited", true],
+    ["an untouched", false],
+  ])("handles %s sentence that a partner renamed meanwhile", async (_case, isEdited) => {
+    const [round] = sentenceRounds;
+    mocks.mutation.mockResolvedValueOnce(
+      makeSavedSentenceTheme({ sentenceRounds: [themeSentence({ ...round, englishPrompt: "Renamed by a partner" })] })
+    );
+    const { result, onAfterSave } = setup();
+    if (isEdited) {
+      act(() => result.current.handleEditField(0, "distractor", 0));
+      act(() => result.current.handleEditFieldSave("nuevo"));
+    } else act(() => result.current.handleThemeNameChange("RENAMED"));
+    await act(async () => result.current.handleSave());
+    expect(onAfterSave).toHaveBeenCalledOnce();
+    if (!isEdited) expect(mocks.toastWarning).not.toHaveBeenCalled();
+    else expect(mocks.toastWarning).toHaveBeenCalledExactlyOnceWith(
+      `Your change to "${round.englishPrompt}" was not saved. Someone else renamed or deleted it meanwhile.`,
+      expect.anything()
+    );
+  });
   it("keeps the editor open after a failed save and closes only when retry succeeds", async () => {
     mocks.mutation.mockRejectedValueOnce(new Error("Save unavailable")).mockResolvedValueOnce(undefined);
     const { result, onAfterSave } = setup();

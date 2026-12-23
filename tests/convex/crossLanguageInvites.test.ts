@@ -123,4 +123,30 @@ describe("a theme that misses a language", () => {
     table.backend.patch(themeId, { words: partialWords });
     await expect(table.accept(challengeId)).rejects.toMatchObject(notReady("TOWN", "French"));
   });
+
+  it("leaves the invited player the languages that still work", async () => {
+    const table = new DuelTable();
+    const themeId = table.addWordTheme();
+    const challengeId = await table.invite([themeId], { challenger: "es", opponent: "fr" }, "pvp");
+    table.backend.patch(themeId, { words: partialWords });
+    expect(await inviteOptions(table, table.bob, challengeId)).toMatchObject({
+      isChallengerLanguageReady: true,
+      inviteeLanguages: ["es", "de"],
+    });
+    expect((await table.accept(challengeId, "de")).stored.languages).toEqual({ challenger: "es", opponent: "de" });
+  });
+
+  it("offers no language when it is the challenger's that went missing, since none would work", async () => {
+    const table = new DuelTable();
+    const themeId = table.addWordTheme();
+    const challengeId = await table.invite([themeId], { challenger: "fr", opponent: "es" }, "pvp");
+    table.backend.patch(themeId, { words: partialWords });
+    expect(await inviteOptions(table, table.bob, challengeId)).toMatchObject({
+      isChallengerLanguageReady: false,
+      inviteeLanguages: [],
+    });
+    for (const language of ["es", "fr", "de"] as const) {
+      await expect(table.accept(challengeId, language)).rejects.toMatchObject(notReady("TOWN", "French"));
+    }
+  });
 });

@@ -10,6 +10,7 @@ import { getErrorMessage } from "@/lib/errors";
 import { resolveLearningLanguage, type LearningLanguage } from "@/lib/languages";
 import {
   getLanguagesAffectedByRenames,
+  getLostEdits,
   getRemovedPrompts,
   projectSentenceRounds,
   toEditedRows,
@@ -59,6 +60,7 @@ import {
   getThemeLanguageProgress,
   type ThemeLanguageProgress,
 } from "../lib/themeLanguages";
+import { warnAboutLostEdits } from "../lib/lostEditsWarning";
 import { useAddThemeLanguage } from "./useAddThemeLanguage";
 
 function getExistingTargetSentences(rounds: SentenceRoundInput[]): string[] {
@@ -845,17 +847,28 @@ export function useSentenceThemeController(params: {
           });
           toast.success("Sentence theme created");
         } else {
-          await updateTheme({
+          const openedRounds = projectSentenceRounds(
+            selectedState.theme.sentenceRounds,
+            selectedState.language,
+          );
+          const saved = await updateTheme({
             themeId: selectedState.theme._id,
             name: selectedState.theme.name,
             language: selectedState.language,
             sentenceRounds: localRounds,
             keepOtherLanguagesOnRename,
-            removedPrompts: getRemovedPrompts(
-              projectSentenceRounds(selectedState.theme.sentenceRounds, selectedState.language),
-              localRounds,
-            ),
+            removedPrompts: getRemovedPrompts(openedRounds, localRounds),
           });
+          if (saved?.contentType === "sentence") {
+            warnAboutLostEdits(
+              getLostEdits<SentenceRoundInput>({
+                openedRows: openedRounds,
+                rows: localRounds,
+                savedRows: projectSentenceRounds(saved.sentenceRounds, selectedState.language),
+                areRowsEqual: areSentenceRoundsEqual,
+              }),
+            );
+          }
         }
         reset();
         params.onAfterSave();

@@ -20,7 +20,7 @@ vi.mock("sonner", () => ({
 }));
 
 // The languages the invite's themes are complete in.
-vi.mock("convex/react", () => ({ useQuery: () => ({ inviteeLanguages: ["es", "de"] }) }));
+vi.mock("convex/react", () => ({ useQuery: () => ({ isChallengerLanguageReady: true, inviteeLanguages: ["es", "de"] }) }));
 
 vi.mock("@/app/notifications/hooks/useNotifications", () => ({
   useNotifications: () => useNotificationsMock(),

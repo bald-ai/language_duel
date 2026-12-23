@@ -11,9 +11,9 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { toEditedRows } from "@/lib/themes/languageVersions";
 import { themeWord } from "@/tests/testUtils/languageFixtures";
 import { MULTILINGUAL_WORDS } from "@/tests/testUtils/multilingualThemes";
-const mocks = vi.hoisted(() => ({ visibility: vi.fn(), edit: vi.fn(), success: vi.fn(), error: vi.fn() }));
+const mocks = vi.hoisted(() => ({ visibility: vi.fn(), edit: vi.fn(), success: vi.fn(), error: vi.fn(), warning: vi.fn() }));
 vi.mock("convex/react", () => ({ useQuery: () => ({ llmCreditsRemaining: 100 }), useMutation: (ref: Parameters<typeof getFunctionName>[0]) => getFunctionName(ref).endsWith("updateThemeVisibility") ? mocks.visibility : mocks.edit }));
-vi.mock("sonner", () => ({ toast: { success: mocks.success, error: mocks.error } }));
+vi.mock("sonner", () => ({ toast: { success: mocks.success, error: mocks.error, warning: mocks.warning } }));
 const word = { word: "cat", answer: "gato", wrongAnswers: ["perro", "pez", "ave", "oso", "vaca", "caballo"] };
 const theme: ThemeWithOwner = { _id: "theme" as Id<"themes">, _creationTime: 1, createdAt: 1, ownerId: "user" as Id<"users">, contentType: "word", name: "Animals", description: "Animal names", words: [themeWord(word)], wordType: "nouns", visibility: "private", friendsCanEdit: false, isOwner: true, canEdit: true };
 const draft: NewThemeDraft = { language: "es", name: "Draft", description: "Draft description", words: [word], wordType: "nouns", visibility: "private", friendsCanEdit: false, saveRequestId: "save-id" };
@@ -68,6 +68,21 @@ describe("word theme detail controller", () => {
     act(() => h.result.current.setLocalWords([{ ...word, word: "dog", answer: "el perro" }]));
     await act(async () => h.result.current.handleSaveTheme());
     expect(h.themeActions.update).toHaveBeenCalledExactlyOnceWith(theme._id, expect.objectContaining({ removedPrompts: ["cat"] }));
+  });
+  it("says which edit was not saved because a partner renamed its word", async () => {
+    const renamed = { ...theme, words: [themeWord({ ...word, word: "kitten" })] };
+    const h = mount(actions({ update: vi.fn().mockResolvedValue({ ok: true, theme: renamed }) })); act(() => h.result.current.openTheme(theme));
+    act(() => h.result.current.setLocalWords([{ ...toEditedRows([word])[0], answer: "el gato" }]));
+    await act(async () => h.result.current.handleSaveTheme());
+    expect(mocks.warning).toHaveBeenCalledExactlyOnceWith('Your change to "cat" was not saved. Someone else renamed or deleted it meanwhile.', expect.anything());
+    expect(h.result.current.selectedTheme).toBeNull();
+  });
+  it("says nothing when the player had not touched the word a partner renamed", async () => {
+    const renamed = { ...theme, words: [themeWord({ ...word, word: "kitten" })] };
+    const h = mount(actions({ update: vi.fn().mockResolvedValue({ ok: true, theme: renamed }) })); act(() => h.result.current.openTheme(theme));
+    act(() => h.result.current.handleThemeNameChange("Renamed"));
+    await act(async () => h.result.current.handleSaveTheme());
+    expect(mocks.warning).not.toHaveBeenCalled();
   });
   it.each(["draft", "saved"])("keeps a %s open after failed persistence", async kind => {
     const create = vi.fn().mockResolvedValue({ ok: false, error: "Save rejected" });

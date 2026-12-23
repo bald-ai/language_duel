@@ -339,7 +339,9 @@ export const getChallenge = query({
 
 /**
  * The languages a pending invite can be accepted in. Goal duels keep the goal's
- * languages, so they offer the invitee only the one on the invite.
+ * languages, so they offer the invitee only the one on the invite. A theme can
+ * get new words after the invite was sent. If they miss the challenger's
+ * language, the invitee has none to pick, because no choice would start the duel.
  */
 export const getInviteLanguageOptions = query({
   args: { challengeId: v.id("challenges") },
@@ -359,15 +361,19 @@ export const getInviteLanguageOptions = query({
     if (challenge.sourceType !== "normal") {
       return {
         languages: challenge.languages,
+        isChallengerLanguageReady: true,
         inviteeLanguages: [challenge.languages.opponent],
       };
     }
     const themes = await loadThemesByIds(ctx, challenge.themeIds);
+    const readyLanguages = LEARNING_LANGUAGES.filter((language) =>
+      themes.every((theme) => isThemeReadyForLanguage(theme, language))
+    );
+    const isChallengerLanguageReady = readyLanguages.includes(challenge.languages.challenger);
     return {
       languages: challenge.languages,
-      inviteeLanguages: LEARNING_LANGUAGES.filter((language) =>
-        themes.every((theme) => isThemeReadyForLanguage(theme, language))
-      ),
+      isChallengerLanguageReady,
+      inviteeLanguages: isChallengerLanguageReady ? readyLanguages : [],
     };
   },
 });
