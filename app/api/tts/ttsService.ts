@@ -1,20 +1,16 @@
 import { NextResponse } from "next/server";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "@/convex/_generated/api";
-import type { Id } from "@/convex/_generated/dataModel";
 import { TTS_GENERATION_COST } from "@/lib/credits/constants";
 import { ApiRouteError, resolveApiError } from "@/lib/api/serverErrors";
 import { getAuthedConvexClient } from "@/lib/api/convexClient";
+import { consumeCredits, refundCredits } from "@/lib/api/credits";
 import {
   DEFAULT_TTS_PROVIDER,
   isTtsProvider,
   type TtsProvider,
 } from "@/lib/tts/providers";
 import { generateTtsAudioWithFallback } from "@/lib/tts/providerAdapters";
-
-type ConsumedCreditTransaction = {
-  creditTransactionId: Id<"creditTransactions">;
-};
 
 async function getUserTtsProvider(): Promise<{
   client: ConvexHttpClient;
@@ -33,28 +29,6 @@ async function getUserTtsProvider(): Promise<{
   return { client, ttsProvider };
 }
 
-async function consumeTtsCredit(
-  client: ConvexHttpClient
-): Promise<ConsumedCreditTransaction> {
-  return await client.mutation(api.credits.consumeCredits, {
-    creditType: "tts",
-    cost: TTS_GENERATION_COST,
-  });
-}
-
-async function refundTtsCredit(
-  client: ConvexHttpClient,
-  transaction: ConsumedCreditTransaction
-) {
-  try {
-    await client.mutation(api.credits.refundConsumedCredits, {
-      creditTransactionId: transaction.creditTransactionId,
-    });
-  } catch (error) {
-    console.error("[TTS] Failed to refund TTS credit:", error);
-  }
-}
-
 function creditsFailureResponse(error: unknown, defaultMessage: string) {
   const resolved = resolveApiError(error, {
     defaultCode: "CREDITS_EXHAUSTED",
@@ -69,19 +43,16 @@ function creditsFailureResponse(error: unknown, defaultMessage: string) {
 }
 
 export async function generateLiveTtsResponse(text: string) {
-  let convexClient: ConvexHttpClient;
-  let ttsProvider: TtsProvider;
+  let user: Awaited<ReturnType<typeof getUserTtsProvider>>;
   try {
-    const result = await getUserTtsProvider();
-    convexClient = result.client;
-    ttsProvider = result.ttsProvider;
+    user = await getUserTtsProvider();
   } catch (error) {
     return creditsFailureResponse(error, "Could not check your audio credits");
   }
 
-  let creditTransaction: ConsumedCreditTransaction;
+  let creditTransaction: Awaited<ReturnType<typeof consumeCredits>>;
   try {
-    creditTransaction = await consumeTtsCredit(convexClient);
+    creditTransaction = await consumeCredits(user.client, "tts", TTS_GENERATION_COST);
   } catch (error) {
     return creditsFailureResponse(error, "Could not use an audio credit");
   }
@@ -90,10 +61,10 @@ export async function generateLiveTtsResponse(text: string) {
   try {
     generatedAudio = await generateTtsAudioWithFallback({
       text,
-      preferredProvider: ttsProvider,
+      preferredProvider: user.ttsProvider,
     });
   } catch (error) {
-    await refundTtsCredit(convexClient, creditTransaction);
+    await refundCredits(user.client, creditTransaction);
     if (error instanceof Error && error.name === "AbortError") {
       console.error("[TTS] Request timed out");
       return NextResponse.json(
@@ -105,7 +76,7 @@ export async function generateLiveTtsResponse(text: string) {
   }
 
   if (!generatedAudio) {
-    await refundTtsCredit(convexClient, creditTransaction);
+    await refundCredits(user.client, creditTransaction);
     return NextResponse.json(
       { error: "Audio could not be generated. Please try again." },
       { status: 500 }

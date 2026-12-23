@@ -10,12 +10,6 @@ function shouldIncludeDebugPrompt(): boolean {
   return process.env.GENERATE_API_INCLUDE_DEBUG_PROMPT === "true";
 }
 
-// The specific issues are returned in the `validationIssues` array of the body;
-// the user-facing message stays generic.
-export function buildGenerationValidationError(): string {
-  return "Failed to generate valid content. Please try again.";
-}
-
 export function creditFailureResponse(error: unknown) {
   const resolved = resolveApiError(error, {
     defaultCode: "CREDITS_EXHAUSTED",
@@ -36,6 +30,7 @@ export function generationFailureResponse() {
   );
 }
 
+/** The message stays generic for the user; the specific problems are in `validationIssues`. */
 export function validationFailureResponse(params: {
   validationIssues: string[];
   prompt: string;
@@ -44,7 +39,7 @@ export function validationFailureResponse(params: {
   return NextResponse.json(
     {
       success: false,
-      error: buildGenerationValidationError(),
+      error: "Failed to generate valid content. Please try again.",
       validationIssues: params.validationIssues,
       ...(shouldIncludeDebugPrompt() ? { prompt: params.prompt } : {}),
     },

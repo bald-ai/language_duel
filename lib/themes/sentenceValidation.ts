@@ -460,13 +460,13 @@ export function normalizeSentenceRounds(
  */
 export function validateGeneratedSentenceRoundsAgainstExisting(
   generatedRounds: SentenceRoundInput[],
-  existingRounds: SentenceRoundInput[]
+  existingSpanishSentences: string[]
 ): string[] {
   const existingByNormalized = new Map<string, string>();
-  existingRounds.forEach((round) => {
-    const normalized = normalizeForComparison(round.spanishSentence);
+  existingSpanishSentences.forEach((sentence) => {
+    const normalized = normalizeForComparison(sentence);
     if (normalized !== "" && !existingByNormalized.has(normalized)) {
-      existingByNormalized.set(normalized, round.spanishSentence);
+      existingByNormalized.set(normalized, sentence);
     }
   });
 

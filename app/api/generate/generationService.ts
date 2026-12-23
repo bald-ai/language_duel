@@ -1,7 +1,4 @@
-import { NextResponse } from "next/server";
-import { ConvexHttpClient } from "convex/browser";
-import { api } from "@/convex/_generated/api";
-import type { Id } from "@/convex/_generated/dataModel";
+import type { ConvexHttpClient } from "convex/browser";
 import {
   buildAddSentenceRoundPrompt,
   buildAddSentenceRoundUserMessage,
@@ -38,6 +35,7 @@ import {
 } from "@/lib/credits/constants";
 import { type GenerateRequest } from "@/lib/generate/requestValidation";
 import { getAuthedConvexClient } from "@/lib/api/convexClient";
+import { consumeCredits, refundCredits } from "@/lib/api/credits";
 import type { WordType } from "@/lib/themes/wordTypes";
 import type { ThemeWordInput } from "@/lib/themes/serverValidation";
 import type { SentenceRoundInput } from "@/lib/themes/sentenceTypes";
@@ -74,9 +72,6 @@ type AnswerOnly = { answer: string };
 type WrongAnswerOnly = { wrongAnswer: string };
 type FieldGeneratedData = WordWithChoices | AnswerOnly | WrongAnswerOnly;
 type AnswerAndWrongs = { answer: string; wrongAnswers: string[] };
-type ConsumedCreditTransaction = {
-  creditTransactionId: Id<"creditTransactions">;
-};
 
 function validateEnglishPromptAgainstExisting(
   englishPrompt: string,
@@ -106,48 +101,12 @@ type GenerationSpec<T> = {
   history?: { role: "user" | "assistant"; content: string }[];
   schemaName: string;
   schema: JsonSchema;
+  /** Problems visible in the request itself, reported before any credit is spent. */
+  requestIssues?: string[];
   validate: (parsed: T) => string[];
   toResponseData: (parsed: T) => unknown;
   retryInstruction: string;
 };
-
-async function getCreditClient() {
-  return await getAuthedConvexClient();
-}
-
-async function consumeLlmCredits(
-  client: ConvexHttpClient,
-  cost: number
-): Promise<ConsumedCreditTransaction> {
-  return await client.mutation(api.credits.consumeCredits, {
-    creditType: "llm",
-    cost,
-  });
-}
-
-async function consumeCreditsOrReturnFailure(
-  client: ConvexHttpClient,
-  cost: number
-): Promise<ConsumedCreditTransaction | NextResponse> {
-  try {
-    return await consumeLlmCredits(client, cost);
-  } catch (error) {
-    return creditFailureResponse(error);
-  }
-}
-
-async function refundConsumedCredits(
-  client: ConvexHttpClient,
-  transaction: ConsumedCreditTransaction
-) {
-  try {
-    await client.mutation(api.credits.refundConsumedCredits, {
-      creditTransactionId: transaction.creditTransactionId,
-    });
-  } catch (error) {
-    console.error("[Generate API] Failed to refund LLM credits:", error);
-  }
-}
 
 async function runGeneration<T>(
   openai: OpenAIClient,
@@ -184,35 +143,43 @@ async function runGeneration<T>(
 }
 
 async function generateAndRespond<T>(
-  openai: OpenAIClient,
   convexClient: ConvexHttpClient,
   creditCost: number,
   spec: GenerationSpec<T>
 ) {
-  const creditResult = await consumeCreditsOrReturnFailure(convexClient, creditCost);
-  if (creditResult instanceof NextResponse) return creditResult;
+  if (spec.requestIssues?.length) {
+    return validationFailureResponse({
+      validationIssues: spec.requestIssues,
+      prompt: spec.systemPrompt,
+      status: 400,
+    });
+  }
 
-  let parsed: T;
-  let issues: string[];
+  let creditTransaction: Awaited<ReturnType<typeof consumeCredits>>;
   try {
-    const generationResult = await runGeneration(openai, spec);
-    parsed = generationResult.parsed;
-    issues = generationResult.issues;
+    creditTransaction = await consumeCredits(convexClient, "llm", creditCost);
   } catch (error) {
-    await refundConsumedCredits(convexClient, creditResult);
+    return creditFailureResponse(error);
+  }
+
+  let result: { parsed: T; issues: string[] };
+  try {
+    result = await runGeneration(createOpenAIClient(), spec);
+  } catch (error) {
+    await refundCredits(convexClient, creditTransaction);
     throw error;
   }
 
-  if (issues.length > 0) {
-    await refundConsumedCredits(convexClient, creditResult);
+  if (result.issues.length > 0) {
+    await refundCredits(convexClient, creditTransaction);
     return validationFailureResponse({
-      validationIssues: issues,
+      validationIssues: result.issues,
       prompt: spec.systemPrompt,
       status: 502,
     });
   }
 
-  return generationSuccessResponse(spec.toResponseData(parsed), spec.systemPrompt);
+  return generationSuccessResponse(spec.toResponseData(result.parsed), spec.systemPrompt);
 }
 
 /** Shared spec for the two single-word flows (`add-word`, `regenerate-for-word`). */
@@ -364,19 +331,42 @@ function buildRegenerateForWordSpec(
 }
 
 function buildAddWordSpec(
-  body: Extract<GenerateRequest, { type: "add-word" }>,
-  systemPrompt: string
+  body: Extract<GenerateRequest, { type: "add-word" }>
 ): GenerationSpec<AnswerAndWrongs> {
-  return buildWordEntrySpec({
-    systemPrompt,
-    newWord: body.newWord,
-    wordType: body.wordType,
-    toResponseData: (parsed) => ({
-      word: body.newWord,
-      answer: parsed.answer,
-      wrongAnswers: parsed.wrongAnswers,
+  return {
+    ...buildWordEntrySpec({
+      systemPrompt: buildAddWordPrompt(
+        body.themeName,
+        body.newWord,
+        body.existingWords,
+        body.wordType
+      ),
+      newWord: body.newWord,
+      wordType: body.wordType,
+      toResponseData: (parsed) => ({
+        word: body.newWord,
+        answer: parsed.answer,
+        wrongAnswers: parsed.wrongAnswers,
+      }),
     }),
-  });
+    requestIssues: validateGeneratedWordsAgainstExisting(
+      [body.newWord],
+      body.existingWords,
+      "an existing word"
+    ),
+  };
+}
+
+function validateNewSentenceRounds(
+  rounds: SentenceRoundInput[],
+  existingSpanishSentences: string[]
+): string[] {
+  return [
+    ...collectSentenceRoundIssues(rounds, { requireWordMeanings: true }).map(
+      formatSentenceRoundIssue
+    ),
+    ...validateGeneratedSentenceRoundsAgainstExisting(rounds, existingSpanishSentences),
+  ];
 }
 
 function buildSentenceThemeSpec(
@@ -388,10 +378,7 @@ function buildSentenceThemeSpec(
     history: body.history,
     schemaName: "sentence_theme_rounds",
     schema: buildSentenceRoundsSchema(body.roundCount),
-    validate: (parsed) =>
-      collectSentenceRoundIssues(parsed.rounds, { requireWordMeanings: true }).map(
-        formatSentenceRoundIssue
-      ),
+    validate: (parsed) => validateNewSentenceRounds(parsed.rounds, []),
     toResponseData: (parsed) => parsed.rounds,
     retryInstruction:
       "The previous result is invalid. Regenerate all sentence rounds and fix these issues:",
@@ -410,19 +397,7 @@ function buildGenerateMoreSentenceRoundsSpec(
     userMessage: buildGenerateMoreSentenceRoundsUserMessage(body.themeName, body.roundCount),
     schemaName: "more_sentence_rounds",
     schema: buildSentenceRoundsSchema(body.roundCount),
-    validate: (parsed) => {
-      const existingRounds = body.existingSpanishSentences.map((sentence) => ({
-        englishPrompt: "(existing)",
-        spanishSentence: sentence,
-        distractors: ["x", "y", "z"],
-      }));
-      return [
-        ...collectSentenceRoundIssues(parsed.rounds, { requireWordMeanings: true }).map(
-          formatSentenceRoundIssue
-        ),
-        ...validateGeneratedSentenceRoundsAgainstExisting(parsed.rounds, existingRounds),
-      ];
-    },
+    validate: (parsed) => validateNewSentenceRounds(parsed.rounds, body.existingSpanishSentences),
     toResponseData: (parsed) => parsed.rounds,
     retryInstruction:
       "The previous result is invalid. Regenerate all sentence rounds and fix these issues:",
@@ -432,6 +407,13 @@ function buildGenerateMoreSentenceRoundsSpec(
 function buildAddSentenceRoundSpec(
   body: Extract<GenerateRequest, { type: "add-sentence-round" }>
 ): GenerationSpec<{ rounds: SentenceRoundInput[] }> {
+  // The player's own English wording is kept whatever the model returned.
+  const withRequestedPrompt = (round: SentenceRoundInput): SentenceRoundInput => ({
+    ...round,
+    englishPrompt: body.englishPrompt,
+    freeWordPositions: [],
+  });
+
   return {
     systemPrompt: buildAddSentenceRoundPrompt(
       body.themeName,
@@ -441,37 +423,17 @@ function buildAddSentenceRoundSpec(
     userMessage: buildAddSentenceRoundUserMessage(body.themeName, body.englishPrompt),
     schemaName: "add_sentence_round",
     schema: buildSentenceRoundsSchema(1),
+    requestIssues: validateEnglishPromptAgainstExisting(
+      body.englishPrompt,
+      body.existingEnglishPrompts
+    ),
     validate: (parsed) => {
       const round = parsed.rounds[0];
-      if (!round) return ["Sentence 1: generated sentence round is missing"];
-
-      const generatedRound: SentenceRoundInput = {
-        ...round,
-        englishPrompt: body.englishPrompt,
-        freeWordPositions: [],
-      };
-      const existingRounds = body.existingSpanishSentences.map((sentence) => ({
-        englishPrompt: "(existing)",
-        spanishSentence: sentence,
-        distractors: ["x", "y", "z"],
-      }));
-
-      return [
-        ...collectSentenceRoundIssues([generatedRound], { requireWordMeanings: true }).map(
-          formatSentenceRoundIssue
-        ),
-        ...validateGeneratedSentenceRoundsAgainstExisting([generatedRound], existingRounds),
-      ];
+      return round
+        ? validateNewSentenceRounds([withRequestedPrompt(round)], body.existingSpanishSentences)
+        : ["Sentence 1: generated sentence round is missing"];
     },
-    toResponseData: (parsed) => {
-      const round = parsed.rounds[0];
-      if (!round) return null;
-      return {
-        ...round,
-        englishPrompt: body.englishPrompt,
-        freeWordPositions: [],
-      };
-    },
+    toResponseData: (parsed) => withRequestedPrompt(parsed.rounds[0]),
     retryInstruction:
       "The previous result is invalid. Regenerate the sentence round and fix these issues:",
   };
@@ -504,7 +466,7 @@ function buildGenerateMoreSpec(
   };
 }
 
-const GENERATION_CREDIT_COSTS: Record<GenerateRequest["type"], number> = {
+export const GENERATION_CREDIT_COSTS: Record<GenerateRequest["type"], number> = {
   theme: LLM_WORD_THEME_CREDITS,
   "sentence-theme": LLM_SENTENCE_THEME_CREDITS,
   "generate-more-words": LLM_GENERATE_MORE_WORDS_CREDITS,
@@ -515,111 +477,31 @@ const GENERATION_CREDIT_COSTS: Record<GenerateRequest["type"], number> = {
   "add-word": LLM_ADD_WORD_CREDITS,
 };
 
-export function getGenerateRequestCreditCost(body: GenerateRequest): number {
-  return GENERATION_CREDIT_COSTS[body.type];
-}
-
-type SentenceGenerateRequest = Extract<GenerateRequest, {
-  type: "sentence-theme" | "generate-more-sentence-rounds" | "add-sentence-round"
-}>;
-type WordGenerateRequest = Exclude<GenerateRequest, SentenceGenerateRequest>;
-
-function generateSentenceRequest(
-  body: SentenceGenerateRequest, openai: OpenAIClient,
-  convexClient: ConvexHttpClient, creditCost: number
-) {
-  if (body.type === "sentence-theme") {
-    return generateAndRespond(openai, convexClient, creditCost, buildSentenceThemeSpec(body));
-  }
-
-  if (body.type === "generate-more-sentence-rounds") {
-    return generateAndRespond(
-      openai,
-      convexClient,
-      creditCost,
-      buildGenerateMoreSentenceRoundsSpec(body)
-    );
-  }
-
-  const systemPrompt = buildAddSentenceRoundPrompt(
-    body.themeName,
-    body.englishPrompt,
-    body.existingSpanishSentences
-  );
-  const duplicateEnglishIssues = validateEnglishPromptAgainstExisting(
-    body.englishPrompt,
-    body.existingEnglishPrompts
-  );
-  if (duplicateEnglishIssues.length > 0) {
-    return validationFailureResponse({
-      validationIssues: duplicateEnglishIssues,
-      prompt: systemPrompt,
-      status: 400,
-    });
-  }
-  return generateAndRespond(openai, convexClient, creditCost, buildAddSentenceRoundSpec(body));
-
-}
-
-function generateWordRequest(
-  body: WordGenerateRequest, openai: OpenAIClient,
-  convexClient: ConvexHttpClient, creditCost: number
-) {
-  if (body.type === "theme") {
-    return generateAndRespond(openai, convexClient, creditCost, buildThemeSpec(body));
-  }
-
-  if (body.type === "field") {
-    return generateAndRespond(openai, convexClient, creditCost, buildFieldSpec(body));
-  }
-
-  if (body.type === "regenerate-for-word") {
-    return generateAndRespond(openai, convexClient, creditCost, buildRegenerateForWordSpec(body));
-  }
-
-  if (body.type === "add-word") {
-    // add-word does a pre-flight duplicate check before spending a generation.
-    const systemPrompt = buildAddWordPrompt(
-      body.themeName,
-      body.newWord,
-      body.existingWords,
-      body.wordType
-    );
-    const duplicateWordIssues = validateGeneratedWordsAgainstExisting(
-      [body.newWord],
-      body.existingWords,
-      "an existing word"
-    );
-    if (duplicateWordIssues.length > 0) {
-      return validationFailureResponse({
-        validationIssues: duplicateWordIssues,
-        prompt: systemPrompt,
-        status: 400,
-      });
-    }
-    return generateAndRespond(openai, convexClient, creditCost, buildAddWordSpec(body, systemPrompt));
-  }
-
-  if (body.type === "generate-more-words") {
-    return generateAndRespond(openai, convexClient, creditCost, buildGenerateMoreSpec(body));
-  }
-
-  return NextResponse.json({ success: false, error: "Invalid request type" }, { status: 400 });
-}
-
 export async function handleGenerateRequest(body: GenerateRequest) {
-  const creditCost = getGenerateRequestCreditCost(body);
-  let convexClient: ConvexHttpClient;
+  let client: ConvexHttpClient;
   try {
-    convexClient = await getCreditClient();
+    client = await getAuthedConvexClient();
   } catch (error) {
     return creditFailureResponse(error);
   }
 
-  const openai = createOpenAIClient();
-
-  if (body.type === "sentence-theme" || body.type === "generate-more-sentence-rounds" || body.type === "add-sentence-round") {
-    return generateSentenceRequest(body, openai, convexClient, creditCost);
+  const cost = GENERATION_CREDIT_COSTS[body.type];
+  switch (body.type) {
+    case "theme":
+      return generateAndRespond(client, cost, buildThemeSpec(body));
+    case "sentence-theme":
+      return generateAndRespond(client, cost, buildSentenceThemeSpec(body));
+    case "generate-more-words":
+      return generateAndRespond(client, cost, buildGenerateMoreSpec(body));
+    case "generate-more-sentence-rounds":
+      return generateAndRespond(client, cost, buildGenerateMoreSentenceRoundsSpec(body));
+    case "add-sentence-round":
+      return generateAndRespond(client, cost, buildAddSentenceRoundSpec(body));
+    case "field":
+      return generateAndRespond(client, cost, buildFieldSpec(body));
+    case "regenerate-for-word":
+      return generateAndRespond(client, cost, buildRegenerateForWordSpec(body));
+    case "add-word":
+      return generateAndRespond(client, cost, buildAddWordSpec(body));
   }
-  return generateWordRequest(body, openai, convexClient, creditCost);
 }

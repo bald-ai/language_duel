@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseGenerateRequest } from "@/lib/generate/requestValidation";
-import { getGenerateRequestCreditCost } from "@/app/api/generate/generationService";
+import { GENERATION_CREDIT_COSTS } from "@/app/api/generate/generationService";
 
 describe("generation credit prices", () => {
   it.each([
@@ -16,6 +16,6 @@ describe("generation credit prices", () => {
     const result = parseGenerateRequest({ themeName: "Animals", ...request });
     expect(result.ok).toBe(true);
     if (!result.ok) throw new Error(result.error);
-    expect(getGenerateRequestCreditCost(result.data)).toBe(cost);
+    expect(GENERATION_CREDIT_COSTS[result.data.type]).toBe(cost);
   });
 });

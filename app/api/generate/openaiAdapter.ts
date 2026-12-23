@@ -1,12 +1,10 @@
 import OpenAI from "openai";
 import { MAX_OUTPUT_TOKENS } from "@/lib/generate/constants";
 
-export const OPENAI_MODEL = "gpt-5.5-2026-04-23" as const;
-export const OPENAI_REASONING_EFFORT = "low" as const;
+const OPENAI_MODEL = "gpt-5.5-2026-04-23";
+const OPENAI_REASONING_EFFORT = "low";
 
-// All generate prompts use plain string content, so model this directly instead
-// of the SDK's broader message union (whose content can be an array/null).
-export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
+type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
 export type JsonSchema = Record<string, unknown>;
 
 export function buildMessages(params: {
@@ -20,13 +18,6 @@ export function buildMessages(params: {
     ...(history || []),
     { role: "user", content: userMessage },
   ];
-}
-
-function toResponsesInput(messages: ChatMessage[]) {
-  return messages.map((message) => ({
-    role: message.role,
-    content: message.content,
-  }));
 }
 
 export function createOpenAIClient() {
@@ -47,7 +38,7 @@ export async function callOpenAIJson<T>(
   const response = await openai.responses.create({
     model: OPENAI_MODEL,
     reasoning: { effort: OPENAI_REASONING_EFFORT },
-    input: toResponsesInput(params.messages),
+    input: params.messages,
     max_output_tokens: MAX_OUTPUT_TOKENS,
     text: {
       format: {

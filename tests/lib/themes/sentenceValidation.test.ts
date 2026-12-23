@@ -298,13 +298,6 @@ describe("formatSentenceRoundIssue", () => {
 
 describe("validateGeneratedSentenceRoundsAgainstExisting", () => {
   it("returns one issue per generated round that duplicates an existing kept sentence", () => {
-    const existing = [
-      {
-        englishPrompt: "I want coffee",
-        spanishSentence: "Quiero cafe.",
-        distractors: ["a", "b", "c"],
-      },
-    ];
     const generated = [
       {
         englishPrompt: "I want coffee again",
@@ -312,7 +305,7 @@ describe("validateGeneratedSentenceRoundsAgainstExisting", () => {
         distractors: ["d", "e", "f"],
       },
     ];
-    const issues = validateGeneratedSentenceRoundsAgainstExisting(generated, existing);
+    const issues = validateGeneratedSentenceRoundsAgainstExisting(generated, ["Quiero cafe."]);
     expect(issues).toHaveLength(1);
     expect(issues[0]).toMatch(/duplicates an existing sentence/i);
   });
@@ -323,9 +316,7 @@ describe("validateGeneratedSentenceRoundsAgainstExisting", () => {
         [
           { englishPrompt: "x", spanishSentence: "Hola amigo", distractors: ["a", "b", "c"] },
         ],
-        [
-          { englishPrompt: "y", spanishSentence: "Adios amigo", distractors: ["d", "e", "f"] },
-        ]
+        ["Adios amigo"]
       )
     ).toEqual([]);
   });
