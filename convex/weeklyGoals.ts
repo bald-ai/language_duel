@@ -296,21 +296,21 @@ export const createDraftExpiryNotification = internalMutation({
 
     const existing = await ctx.db
       .query("notifications")
-      .withIndex("by_type", (q) =>
+      .withIndex("by_type_status", (q) =>
         q
           .eq("type", "weekly_goal_draft_expiring")
           .eq("toUserId", goal.creatorId)
       )
       .collect();
 
-    const matching = existing.find(
+    const alreadyNotified = existing.some(
       (notification) =>
         isGoalNotificationPayload(notification.payload) &&
         notification.payload.goalId === goal._id &&
         notification.status !== "dismissed"
     );
 
-    if (matching) {
+    if (alreadyNotified) {
       return { created: false };
     }
 
