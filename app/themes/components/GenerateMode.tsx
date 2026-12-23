@@ -3,6 +3,7 @@
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { THEME_USER_FEEDBACK_MAX_LENGTH } from "@/lib/themes/constants";
 import type { FieldType } from "../constants";
+import { LimitedTextField } from "./LimitedTextField";
 import { getThemeActionButtonStyle, getThemeOutlineButtonStyle } from "./themeStyles";
 import { wordEditorActionButtonClassName, wordEditorOutlineButtonClassName } from "./wordEditorStyles";
 
@@ -35,7 +36,6 @@ export function GenerateMode({
 
   return (
     <>
-      {/* Old vs New Comparison */}
       <div className="mb-4 grid grid-cols-2 gap-3">
         <div
           className="p-3 border-2 rounded-xl"
@@ -70,34 +70,19 @@ export function GenerateMode({
 
       {editingField !== "word" && (
         <div className="mb-4">
-          <div className="text-xs mb-1" style={{ color: colors.text.muted }}>
-            Feedback for regeneration (optional)
-          </div>
-          <textarea
+          <LimitedTextField
+            label="Feedback for regeneration (optional)"
             value={userFeedback}
-            onChange={(e) => {
-              if (e.target.value.length <= THEME_USER_FEEDBACK_MAX_LENGTH) {
-                onUserFeedbackChange(e.target.value);
-              }
-            }}
+            onChange={onUserFeedbackChange}
             placeholder="e.g. Make the wrong answer more challenging"
-            className="w-full p-3 border-2 rounded-xl text-sm focus:outline-none resize-none placeholder:opacity-60"
-            style={{
-              backgroundColor: colors.background.DEFAULT,
-              borderColor: colors.primary.dark,
-              color: colors.text.DEFAULT,
-            }}
             rows={3}
             maxLength={THEME_USER_FEEDBACK_MAX_LENGTH}
-            data-testid="word-editor-user-feedback"
+            size="sm"
+            dataTestId="word-editor-user-feedback"
           />
-          <div className="text-xs text-right mt-1" style={{ color: colors.text.muted }}>
-            {userFeedback.length}/{THEME_USER_FEEDBACK_MAX_LENGTH}
-          </div>
         </div>
       )}
 
-      {/* Action Buttons */}
       <div className="flex gap-3">
         <button
           onClick={onAcceptGenerated}

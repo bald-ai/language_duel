@@ -8,6 +8,7 @@ describe("GenerateMoreModal", () => {
   function renderModal(overrides: Partial<ComponentProps<typeof GenerateMoreModal>> = {}) {
     return render(
       <GenerateMoreModal
+        contentType="word"
         isOpen
         themeName="Animals"
         isGenerating={false}
@@ -22,6 +23,7 @@ describe("GenerateMoreModal", () => {
   it("renders nothing when closed", () => {
     const { queryByTestId } = render(
       <GenerateMoreModal
+        contentType="word"
         isOpen={false}
         themeName="Animals"
         isGenerating={false}
@@ -52,10 +54,16 @@ describe("GenerateMoreModal", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("shows error and disables controls while generating", () => {
-    renderModal({ isGenerating: true, error: "Rate limit" });
+  it("shows why the last attempt failed", () => {
+    renderModal({ error: "Rate limit" });
 
-    expect(screen.getByText("Rate limit")).toBeInTheDocument();
+    expect(screen.getByTestId("theme-generate-more-error")).toHaveTextContent("Rate limit");
+    expect(screen.getByTestId("theme-generate-more-submit")).toBeEnabled();
+  });
+
+  it("disables controls while generating", () => {
+    renderModal({ isGenerating: true });
+
     expect(screen.getByTestId("theme-generate-more-submit")).toBeDisabled();
     expect(screen.getByTestId("theme-generate-more-cancel")).toBeDisabled();
   });

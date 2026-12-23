@@ -47,8 +47,21 @@ describe("AddSentenceModal", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("shows error + loading state and disables controls while adding", () => {
-    render(
+  it("shows the error once adding failed, and progress with disabled controls while adding", () => {
+    const view = render(
+      <AddSentenceModal
+        isOpen
+        englishPrompt="The dog runs"
+        isAdding={false}
+        error="Generation failed"
+        onPromptChange={vi.fn()}
+        onAdd={vi.fn()}
+        onClose={vi.fn()}
+      />
+    );
+    expect(screen.getByText("Generation failed")).toBeInTheDocument();
+
+    view.rerender(
       <AddSentenceModal
         isOpen
         englishPrompt="The dog runs"
@@ -59,8 +72,7 @@ describe("AddSentenceModal", () => {
         onClose={vi.fn()}
       />
     );
-
-    expect(screen.getByText("Generation failed")).toBeInTheDocument();
+    expect(screen.queryByText("Generation failed")).toBeNull();
     expect(
       screen.getByText("Generating Spanish sentence, word meanings, and distractors...")
     ).toBeInTheDocument();

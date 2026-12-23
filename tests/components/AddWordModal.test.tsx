@@ -48,8 +48,21 @@ describe("AddWordModal", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("shows error + loading state and disables controls while adding", () => {
-    render(
+  it("shows the error once adding failed, and progress with disabled controls while adding", () => {
+    const view = render(
+      <AddWordModal
+        isOpen
+        newWordInput=""
+        isAdding={false}
+        error="Generation failed"
+        onInputChange={vi.fn()}
+        onAdd={vi.fn()}
+        onClose={vi.fn()}
+      />
+    );
+    expect(screen.getByText("Generation failed")).toBeInTheDocument();
+
+    view.rerender(
       <AddWordModal
         isOpen
         newWordInput=""
@@ -60,8 +73,7 @@ describe("AddWordModal", () => {
         onClose={vi.fn()}
       />
     );
-
-    expect(screen.getByText("Generation failed")).toBeInTheDocument();
+    expect(screen.queryByText("Generation failed")).toBeNull();
     expect(screen.getByTestId("theme-add-word-submit")).toBeDisabled();
     expect(screen.getByTestId("theme-add-word-cancel")).toBeDisabled();
   });

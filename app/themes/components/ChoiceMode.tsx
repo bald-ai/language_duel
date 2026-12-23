@@ -2,6 +2,7 @@
 
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { CUSTOM_INSTRUCTIONS_MAX_LENGTH } from "@/lib/themes/constants";
+import { LimitedTextField } from "./LimitedTextField";
 import { getThemeActionButtonStyle, getThemeOutlineButtonStyle } from "./themeStyles";
 import { wordEditorActionButtonClassName, wordEditorOutlineButtonClassName } from "./wordEditorStyles";
 
@@ -28,7 +29,6 @@ export function ChoiceMode({
 
   return (
     <>
-      {/* Human-readable summary */}
       <div
         className="mb-4 p-3 border-2 rounded-xl"
         style={{
@@ -44,34 +44,19 @@ export function ChoiceMode({
         </div>
       </div>
 
-      {/* Custom Instructions */}
       <div className="mb-4">
-        <div className="text-xs mb-1" style={{ color: colors.text.muted }}>
-          Custom Instructions (optional)
-        </div>
-        <textarea
+        <LimitedTextField
+          label="Custom Instructions (optional)"
           value={customInstructions}
-          onChange={(e) => {
-            if (e.target.value.length <= CUSTOM_INSTRUCTIONS_MAX_LENGTH) {
-              onCustomInstructionsChange(e.target.value);
-            }
-          }}
+          onChange={onCustomInstructionsChange}
           placeholder="Add specifications (e.g., 'use formal language', 'make it more challenging', 'prefer Latin American Spanish')"
-          className="w-full p-3 border-2 rounded-xl text-sm focus:outline-none resize-none placeholder:opacity-60"
-          style={{
-            backgroundColor: colors.background.DEFAULT,
-            borderColor: colors.primary.dark,
-            color: colors.text.DEFAULT,
-          }}
           rows={3}
-          data-testid="word-editor-custom-instructions"
+          maxLength={CUSTOM_INSTRUCTIONS_MAX_LENGTH}
+          size="sm"
+          dataTestId="word-editor-custom-instructions"
         />
-        <div className="text-xs text-right mt-1" style={{ color: colors.text.muted }}>
-          {customInstructions.length}/{CUSTOM_INSTRUCTIONS_MAX_LENGTH}
-        </div>
       </div>
 
-      {/* Action Buttons */}
       <div className="flex gap-3">
         <button
           onClick={onGenerate}

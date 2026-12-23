@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { GenerateSentenceThemeModal } from "@/app/themes/components/GenerateSentenceThemeModal";
-import { GenerateMoreSentenceRoundsModal } from "@/app/themes/components/GenerateMoreSentenceRoundsModal";
+import { GenerateMoreModal } from "@/app/themes/components/GenerateMoreModal";
 import { THEME_NAME_MAX_LENGTH, THEME_PROMPT_MAX_LENGTH } from "@/app/themes/constants";
 
 describe("sentence generation dialogs", () => {
@@ -40,18 +40,18 @@ describe("sentence generation dialogs", () => {
   });
   it("shows the existing theme and errors, submits, cancels, and prevents actions while adding more", () => {
     const props = { isOpen: false, themeName: "Coffee", isGenerating: false, error: "Try again", onGenerate: vi.fn(), onClose: vi.fn() };
-    const { rerender } = render(<GenerateMoreSentenceRoundsModal {...props} />);
+    const { rerender } = render(<GenerateMoreModal contentType="sentence" {...props} />);
     expect(screen.queryByTestId("sentence-generate-more-modal")).toBeNull();
-    rerender(<GenerateMoreSentenceRoundsModal {...props} isOpen />);
+    rerender(<GenerateMoreModal contentType="sentence" {...props} isOpen />);
     expect(screen.getByText(/new sentence rounds for "Coffee"/)).toBeInTheDocument();
     expect(screen.getByTestId("sentence-generate-more-error")).toHaveTextContent("Try again");
     fireEvent.click(screen.getByTestId("sentence-generate-more-submit")); fireEvent.click(screen.getByTestId("sentence-generate-more-cancel"));
     expect(props.onGenerate).toHaveBeenCalledOnce(); expect(props.onClose).toHaveBeenCalledOnce();
-    rerender(<GenerateMoreSentenceRoundsModal {...props} isOpen isGenerating />);
+    rerender(<GenerateMoreModal contentType="sentence" {...props} isOpen isGenerating />);
     expect(screen.queryByTestId("sentence-generate-more-error")).toBeNull();
     expect(screen.getByTestId("sentence-generate-more-submit")).toBeDisabled(); expect(screen.getByTestId("sentence-generate-more-cancel")).toBeDisabled();
     expect(screen.getByText(/Generating 10 more sentences/)).toBeInTheDocument();
-    rerender(<GenerateMoreSentenceRoundsModal {...props} isOpen error={null} />);
+    rerender(<GenerateMoreModal contentType="sentence" {...props} isOpen error={null} />);
     expect(screen.queryByTestId("sentence-generate-more-error")).toBeNull();
   });
 });

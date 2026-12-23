@@ -1,6 +1,7 @@
 "use client";
 
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
+import { LimitedTextField } from "./LimitedTextField";
 import { getThemeActionButtonStyle, getThemeOutlineButtonStyle } from "./themeStyles";
 import { wordEditorActionButtonClassName, wordEditorOutlineButtonClassName } from "./wordEditorStyles";
 
@@ -23,35 +24,18 @@ export function ManualMode({
 
   return (
     <>
-      {/* Manual Input */}
       <div className="mb-4">
-        <div className="text-sm mb-2" style={{ color: colors.text.muted }}>
-          Enter new value:
-        </div>
-        <input
-          type="text"
+        <LimitedTextField
+          label="Enter new value:"
           value={manualValue}
-          onChange={(e) => {
-            if (e.target.value.length <= manualMaxLength) {
-              onManualValueChange(e.target.value);
-            }
-          }}
-          className="w-full p-4 border-2 rounded-xl text-lg focus:outline-none"
-          style={{
-            backgroundColor: colors.background.DEFAULT,
-            borderColor: colors.primary.dark,
-            color: colors.text.DEFAULT,
-          }}
+          onChange={onManualValueChange}
           maxLength={manualMaxLength}
+          size="lg"
           autoFocus
-          data-testid="word-editor-manual-input"
+          dataTestId="word-editor-manual-input"
         />
-        <div className="text-xs text-right mt-1" style={{ color: colors.text.muted }}>
-          {manualValue.length}/{manualMaxLength}
-        </div>
       </div>
 
-      {/* Action Buttons */}
       <div className="flex gap-3">
         <button
           onClick={onSaveManual}

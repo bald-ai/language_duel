@@ -94,13 +94,6 @@ const GenerateSentenceThemeModal = dynamic(
     ),
   { loading: () => null },
 );
-const GenerateMoreSentenceRoundsModal = dynamic(
-  () =>
-    import("./components/GenerateMoreSentenceRoundsModal").then(
-      (mod) => mod.GenerateMoreSentenceRoundsModal,
-    ),
-  { loading: () => null },
-);
 const ThemeContentTypeModal = dynamic(
   () =>
     import("./components/ThemeContentTypeModal").then(
@@ -140,10 +133,11 @@ export default function ThemesPage() {
       <DiscardPickAndPruneModal {...controller.discardPickAndPruneProps} />
       <AddWordModal {...controller.addWordModalProps} />
       <AddSentenceModal {...controller.addSentenceModalProps} />
-      <GenerateMoreModal {...controller.generateMoreModalProps} />
+      <GenerateMoreModal contentType="word" {...controller.generateMoreModalProps} />
       <ThemeContentTypeModal {...controller.contentTypeModalProps} />
       <GenerateSentenceThemeModal {...controller.sentenceGenerateModalProps} />
-      <GenerateMoreSentenceRoundsModal
+      <GenerateMoreModal
+        contentType="sentence"
         {...controller.sentenceGenerateMoreModalProps}
       />
       <DiscardPickAndPruneModal
