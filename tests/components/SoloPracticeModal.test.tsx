@@ -22,18 +22,21 @@ const themes = [
     name: "Food",
     contentType: "word" as const,
     itemCount: 1,
+    readyLanguages: ["es" as const],
   },
   {
     _id: "theme_2" as Id<"themes">,
     name: "Travel",
     contentType: "word" as const,
     itemCount: 1,
+    readyLanguages: ["es" as const],
   },
   {
     _id: "theme_3" as Id<"themes">,
     name: "Sentence Drills",
     contentType: "sentence" as const,
     itemCount: 2,
+    readyLanguages: ["es" as const],
   },
 ];
 
@@ -43,6 +46,7 @@ function renderSoloPracticeModal(
   return render(
     <SoloPracticeModal
       themes={themes}
+      initialLanguage="es"
       onContinue={vi.fn()}
       onClose={vi.fn()}
       onNavigateToThemes={vi.fn()}
@@ -76,7 +80,7 @@ describe("SoloPracticeModal Solo Practice mode", () => {
     fireEvent.click(screen.getByTestId("solo-modal-mode-practice"));
     fireEvent.click(screen.getByTestId("solo-modal-continue"));
 
-    expect(onContinue).toHaveBeenCalledWith(["theme_1"], "practice_only", undefined);
+    expect(onContinue).toHaveBeenCalledWith(["theme_1"], "practice_only", undefined, "es");
   });
 
   it("shows the selector notice only before mode selection", () => {
@@ -110,7 +114,7 @@ it("starts learning from available initial themes and uses the chosen timer", ()
   expect(screen.getByText("Food")).toBeInTheDocument();
   fireEvent.click(screen.getByTestId("solo-modal-timer-900"));
   fireEvent.click(screen.getByTestId("solo-modal-continue"));
-  expect(onContinue).toHaveBeenCalledExactlyOnceWith(["theme_1"], "learn_practice", 900);
+  expect(onContinue).toHaveBeenCalledExactlyOnceWith(["theme_1"], "learn_practice", 900, "es");
 });
 
 it("returns to selection, clears the draft and resets the mode for the next selection", () => {
@@ -125,7 +129,7 @@ it("returns to selection, clears the draft and resets the mode for the next sele
   fireEvent.click(screen.getByTestId("theme-selector-confirm"));
   expect(screen.queryByTestId("solo-modal-timer-600")).not.toBeNull();
   fireEvent.click(screen.getByTestId("solo-modal-continue"));
-  expect(onContinue).toHaveBeenCalledExactlyOnceWith(["theme_3"], "learn_practice", 600);
+  expect(onContinue).toHaveBeenCalledExactlyOnceWith(["theme_3"], "learn_practice", 600, "es");
 });
 
 it("allows switching from practice to unlimited study and closing from the mode screen", () => {
@@ -135,7 +139,7 @@ it("allows switching from practice to unlimited study and closing from the mode 
   fireEvent.click(screen.getByTestId("solo-modal-mode-learn-test"));
   fireEvent.click(screen.getByTestId("solo-modal-timer-infinite"));
   fireEvent.click(screen.getByTestId("solo-modal-continue"));
-  expect(onContinue).toHaveBeenCalledExactlyOnceWith(["theme_1", "theme_2"], "learn_practice", 999_999_999);
+  expect(onContinue).toHaveBeenCalledExactlyOnceWith(["theme_1", "theme_2"], "learn_practice", 999_999_999, "es");
   fireEvent.click(screen.getByTestId("solo-modal-cancel"));
   expect(onClose).toHaveBeenCalledOnce();
 });
@@ -145,7 +149,7 @@ it("waits for themes, rejects unavailable initial choices and exposes cancel/cre
   const view = renderSoloPracticeModal({ themes: undefined, initialThemeIds: ["missing"] as Id<"themes">[], onClose, onNavigateToThemes });
   expect(screen.getByText("Loading themes...")).toBeInTheDocument();
   expect((screen.getByTestId("theme-selector-confirm") as HTMLButtonElement).disabled).toBe(true);
-  view.rerender(<SoloPracticeModal themes={[]} initialThemeIds={["missing"] as Id<"themes">[]} onContinue={vi.fn()} onClose={onClose} onNavigateToThemes={onNavigateToThemes} />);
+  view.rerender(<SoloPracticeModal initialLanguage="es" themes={[]} initialThemeIds={["missing"] as Id<"themes">[]} onContinue={vi.fn()} onClose={onClose} onNavigateToThemes={onNavigateToThemes} />);
   fireEvent.click(screen.getByTestId("theme-selector-create"));
   expect(onNavigateToThemes).toHaveBeenCalledOnce();
   fireEvent.click(screen.getByTestId("solo-modal-cancel"));

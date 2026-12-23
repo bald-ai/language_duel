@@ -124,6 +124,7 @@ describe("/api/generate theme generation", () => {
     const response = await POST(
       createJsonRequest({
         type: "theme",
+        language: "es",
         themeName: "Animals",
         wordType: "nouns",
         wordCount: 5,
@@ -171,6 +172,7 @@ describe("/api/generate theme generation", () => {
     const response = await POST(
       createJsonRequest({
         type: "theme",
+        language: "es",
         themeName: "Animals",
         wordType: "nouns",
         wordCount: 5,

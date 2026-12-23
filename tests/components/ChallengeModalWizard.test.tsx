@@ -16,21 +16,21 @@ const WORD_THEME: ModalTheme = {
   _id: "theme_word" as Id<"themes">,
   name: "Animals",
   contentType: "word",
-  itemCount: 5,
+  itemCount: 5, readyLanguages: ["es" as const],
 };
 const SENTENCE_THEME: ModalTheme = {
   _id: "theme_sentence" as Id<"themes">,
   name: "Shopping",
   contentType: "sentence",
-  itemCount: 7,
+  itemCount: 7, readyLanguages: ["es" as const],
 };
 
 function renderModal(overrides: Partial<Parameters<typeof ChallengeModal>[0]> = {}) {
   const onCreateChallenge = vi.fn();
   render(
     <ChallengeModal
-      users={[{ _id: "user_2" as Id<"users">, nickname: "Bald" }]}
-      viewer={{ _id: "user_1" as Id<"users">, nickname: "Me" }}
+      users={[{ _id: "user_2" as Id<"users">, nickname: "Bald", learningLanguage: "es" as const }]}
+      viewer={{ _id: "user_1" as Id<"users">, nickname: "Me", learningLanguage: "es" as const }}
       themes={[WORD_THEME, SENTENCE_THEME]}
       pendingChallenges={[]}
       isJoiningDuel={false}
@@ -104,5 +104,5 @@ it("shows selected names and Relay review without a difficulty step", () => {
   expect(screen.getByTestId("duel-modal-review")).toHaveTextContent("Bald");
   expect(screen.getByTestId("duel-modal-review")).toHaveTextContent("Per-turn (Relay)");
   fireEvent.click(screen.getByTestId("duel-modal-create"));
-  expect(onCreateChallenge).toHaveBeenCalledWith({ opponentId: "user_2", themeIds: ["theme_word"], duelMode: "relay", duelDifficultyPreset: undefined });
+  expect(onCreateChallenge).toHaveBeenCalledWith({ opponentId: "user_2", themeIds: ["theme_word"], languages: { challenger: "es", opponent: "es" }, duelMode: "relay", duelDifficultyPreset: undefined });
 });

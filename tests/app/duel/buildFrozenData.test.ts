@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import type { Doc } from "@/convex/_generated/dataModel";
+import type { ViewerSafeDuel } from "@/convex/helpers/viewerSafeDuel";
 import { NONE_OF_ABOVE } from "@/lib/answerShuffle";
 import { buildFrozenData } from "@/app/duel/[duelId]/hooks/duelViewModelHelpers";
 
@@ -14,12 +14,13 @@ function makeDuel(args: {
   itemOrder: number[];
   sessionItems: Array<Record<string, unknown>>;
   duelQuestions: Array<Record<string, unknown>>;
-}): Doc<"duels"> {
+}): ViewerSafeDuel {
   return {
     itemOrder: args.itemOrder,
     sessionItems: args.sessionItems,
     duelQuestions: args.duelQuestions,
-  } as unknown as Doc<"duels">;
+    partnerAnswers: null,
+  } as unknown as ViewerSafeDuel;
 }
 
 const cat = { kind: "word", word: "cat", answer: "gato", wrongAnswers: ["perro", "pez", "ave"] };
@@ -43,7 +44,7 @@ describe("buildFrozenData", () => {
     });
 
     expect(
-      buildFrozenData({ duel, prevIndex: 0, lockedAnswer: "gato", theirLastAnswer: "perro" })
+      buildFrozenData({ duel, prevIndex: 0, lockedAnswer: "gato", theirLastAnswer: "perro", theirName: "Partner" })
     ).toEqual({
       word: "cat",
       correctAnswer: "gato",
@@ -53,6 +54,7 @@ describe("buildFrozenData", () => {
       itemIndex: 0,
       hasNoneOption: false,
       difficulty: { level: "easy", points: 1 },
+      partnerAnswer: null,
     });
   });
 
@@ -64,7 +66,7 @@ describe("buildFrozenData", () => {
       duelQuestions: [revealedCatQuestion, revealedCatQuestion],
     });
 
-    expect(buildFrozenData({ duel, prevIndex: 0, lockedAnswer: null, theirLastAnswer: null }).word).toBe(
+    expect(buildFrozenData({ duel, prevIndex: 0, lockedAnswer: null, theirLastAnswer: null, theirName: "Partner" }).word).toBe(
       "dog"
     );
   });
@@ -77,7 +79,7 @@ describe("buildFrozenData", () => {
     });
 
     expect(
-      buildFrozenData({ duel, prevIndex: 0, lockedAnswer: null, theirLastAnswer: null }).correctAnswer
+      buildFrozenData({ duel, prevIndex: 0, lockedAnswer: null, theirLastAnswer: null, theirName: "Partner" }).correctAnswer
     ).toBeNull();
   });
 
@@ -93,6 +95,7 @@ describe("buildFrozenData", () => {
       prevIndex: 0,
       lockedAnswer: null,
       theirLastAnswer: undefined,
+      theirName: "Partner",
     });
     expect(frozen.selectedAnswer).toBeNull();
     expect(frozen.opponentAnswer).toBeNull();
@@ -107,7 +110,7 @@ describe("buildFrozenData", () => {
     });
 
     expect(
-      buildFrozenData({ duel, prevIndex: 0, lockedAnswer: null, theirLastAnswer: null }).hasNoneOption
+      buildFrozenData({ duel, prevIndex: 0, lockedAnswer: null, theirLastAnswer: null, theirName: "Partner" }).hasNoneOption
     ).toBeNull();
   });
 
@@ -119,7 +122,7 @@ describe("buildFrozenData", () => {
     });
 
     expect(
-      () => buildFrozenData({ duel, prevIndex: 0, lockedAnswer: null, theirLastAnswer: null })
+      () => buildFrozenData({ duel, prevIndex: 0, lockedAnswer: null, theirLastAnswer: null, theirName: "Partner" })
     ).toThrow("Frozen round is missing its session item");
   });
 
@@ -139,7 +142,7 @@ describe("buildFrozenData", () => {
     });
 
     expect(() =>
-      buildFrozenData({ duel, prevIndex: 0, lockedAnswer: null, theirLastAnswer: null })
+      buildFrozenData({ duel, prevIndex: 0, lockedAnswer: null, theirLastAnswer: null, theirName: "Partner" })
     ).toThrow(/sentence question/i);
   });
 });

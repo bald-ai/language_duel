@@ -1,27 +1,41 @@
 import { describe, expect, it } from "vitest";
 import {
+  caseSentenceTile,
   formatSentenceTileForDisplay,
   getSentenceTilePoolFontSizeClass,
 } from "@/lib/sentenceGameplay/displayTile";
 
-describe("formatSentenceTileForDisplay", () => {
-  it("lowercases a sentence-initial capital so the first tile isn't obvious", () => {
-    expect(formatSentenceTileForDisplay("Comemos")).toBe("comemos");
-    expect(formatSentenceTileForDisplay("El")).toBe("el");
+describe("caseSentenceTile", () => {
+  it.each(["es", "fr"] as const)("lowercases every %s tile so the first one isn't obvious", (language) => {
+    expect(caseSentenceTile("Comemos", 0, language)).toBe("comemos");
+    expect(caseSentenceTile("¿Dónde", 0, language)).toBe("¿dónde");
+    expect(caseSentenceTile("Tengo", null, language)).toBe("tengo");
   });
 
+  it("keeps German noun capitals and lowers only the opening word", () => {
+    expect(caseSentenceTile("Ich", 0, "de")).toBe("ich");
+    expect(caseSentenceTile("Brot.", 2, "de")).toBe("Brot.");
+    expect(caseSentenceTile("Käse", null, "de")).toBe("Käse");
+  });
+});
+
+describe("formatSentenceTileForDisplay", () => {
   it("strips trailing sentence punctuation so the last tile isn't obvious", () => {
     expect(formatSentenceTileForDisplay("pan.")).toBe("pan");
     expect(formatSentenceTileForDisplay("bien!")).toBe("bien");
   });
 
   it("strips leading inverted marks and trailing question marks together", () => {
-    expect(formatSentenceTileForDisplay("¿Dónde")).toBe("dónde");
+    expect(formatSentenceTileForDisplay("¿dónde")).toBe("dónde");
     expect(formatSentenceTileForDisplay("está?")).toBe("está");
   });
 
   it("preserves interior characters and accents", () => {
-    expect(formatSentenceTileForDisplay("Café.")).toBe("café");
+    expect(formatSentenceTileForDisplay("café.")).toBe("café");
+  });
+
+  it("keeps the casing the tile pool settled on, so German nouns stay capitalized", () => {
+    expect(formatSentenceTileForDisplay("Brot.")).toBe("Brot");
   });
 
   it("leaves an already-plain lowercase token untouched", () => {

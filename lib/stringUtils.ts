@@ -37,10 +37,10 @@ const APOSTROPHES = /[’‘ʼ`´]/g;
 export const normalizeApostrophes = (value: string): string => value.replace(APOSTROPHES, "'");
 
 /**
- * Characters the learner fills in. Spaces, apostrophes and hyphens are shown for
- * free, so "l'eau" is typed as l-e-a-u.
+ * Characters the learner fills in. Digits, spaces, apostrophes and hyphens are
+ * shown for free, so "l'eau" is typed as l-e-a-u.
  */
-export const isAnswerLetter = (char: string): boolean => /[\p{L}\p{N}]/u.test(char);
+export const isAnswerLetter = (char: string): boolean => /\p{L}/u.test(char);
 
 /** Uppercase for one letter tile. "ß" has no one-letter capital, so it stays. */
 export const upperCaseLetter = (letter: string): string => {

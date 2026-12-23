@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { describe, expect, it, beforeEach, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import SoloPracticePage from "@/app/solo/[sessionId]/page";
+import { themeWord } from "@/tests/testUtils/languageFixtures";
 
 const pushMock = vi.fn();
 const useQueryMock = vi.fn();
@@ -13,7 +14,7 @@ vi.mock("next/navigation", () => ({
     push: pushMock,
   }),
   useSearchParams: () => ({
-    get: (key: string) => (key === "themeId" ? "theme_1" : null),
+    get: (key: string) => ({ themeId: "theme_1", language: "es" })[key] ?? null,
   }),
 }));
 
@@ -75,13 +76,8 @@ const themes = [
   {
     _id: "theme_1",
     name: "Basics",
-    words: [
-      {
-        word: "cat",
-        answer: "gato",
-        wrongAnswers: ["perro", "casa", "mesa"],
-      },
-    ],
+    contentType: "word",
+    words: [themeWord({ word: "cat", answer: "gato", wrongAnswers: ["perro", "casa", "mesa"] })],
   },
 ];
 
@@ -244,7 +240,7 @@ describe("SoloPracticePage", () => {
   it("shows an explicit empty theme error instead of preparing forever", () => {
     useQueryMock.mockImplementation((query: unknown) => {
       if (query === "getThemes") {
-        return [{ _id: "theme_1", name: "Basics", words: [] }];
+        return [{ _id: "theme_1", name: "Basics", contentType: "word", words: [] }];
       }
       return undefined;
     });

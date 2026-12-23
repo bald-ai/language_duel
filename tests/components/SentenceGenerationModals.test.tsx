@@ -6,7 +6,7 @@ import { THEME_NAME_MAX_LENGTH, THEME_PROMPT_MAX_LENGTH } from "@/app/themes/con
 
 describe("sentence generation dialogs", () => {
   it("stays hidden while closed and requires a nonblank name before submitting the chosen count and prompt", () => {
-    const props = { isOpen: false, isGenerating: false, error: null, onClose: vi.fn(), onGenerate: vi.fn() };
+    const props = { isOpen: false, isGenerating: false, error: null, onClose: vi.fn(), onGenerate: vi.fn(), learningLanguage: "es" as const };
     const { rerender } = render(<GenerateSentenceThemeModal {...props} />);
     expect(screen.queryByTestId("sentence-theme-generate-modal")).toBeNull();
     rerender(<GenerateSentenceThemeModal {...props} isOpen />);
@@ -17,18 +17,18 @@ describe("sentence generation dialogs", () => {
     fireEvent.change(screen.getByTestId("sentence-theme-generate-prompt"), { target: { value: "Polite requests" } });
     fireEvent.change(screen.getByTestId("sentence-theme-generate-round-count"), { target: { value: "15" } });
     expect(screen.getByText(/generate 30 short Spanish sentences/)).toBeInTheDocument();
-    fireEvent.click(submit); expect(props.onGenerate).toHaveBeenCalledExactlyOnceWith({ themeName: "Coffee", themePrompt: "Polite requests", targetRoundCount: 15 });
+    fireEvent.click(submit); expect(props.onGenerate).toHaveBeenCalledExactlyOnceWith({ themeName: "Coffee", themePrompt: "Polite requests", targetRoundCount: 15, language: "es" });
     fireEvent.click(screen.getByTestId("sentence-theme-generate-cancel")); expect(props.onClose).toHaveBeenCalledOnce();
   });
   it.each([["name", THEME_NAME_MAX_LENGTH], ["prompt", THEME_PROMPT_MAX_LENGTH]] as const)("accepts the %s limit and refuses longer edits", (field, limit) => {
-    render(<GenerateSentenceThemeModal isOpen isGenerating={false} error={null} onClose={vi.fn()} onGenerate={vi.fn()} />);
+    render(<GenerateSentenceThemeModal learningLanguage="es" isOpen isGenerating={false} error={null} onClose={vi.fn()} onGenerate={vi.fn()} />);
     const input = screen.getByTestId(`sentence-theme-generate-${field}`);
     expect(input).toHaveAttribute("maxLength", String(limit));
     fireEvent.change(input, { target: { value: "a".repeat(limit) } }); expect((input as HTMLInputElement).value).toBe("a".repeat(limit));
     fireEvent.change(input, { target: { value: "b".repeat(limit + 1) } }); expect((input as HTMLInputElement).value).toBe("a".repeat(limit));
   });
   it("shows errors while idle and locks fields and actions during generation", () => {
-    const props = { isOpen: true, isGenerating: false, error: "Try again", onClose: vi.fn(), onGenerate: vi.fn() };
+    const props = { isOpen: true, isGenerating: false, error: "Try again", onClose: vi.fn(), onGenerate: vi.fn(), learningLanguage: "es" as const };
     const { rerender } = render(<GenerateSentenceThemeModal {...props} />);
     expect(screen.getByTestId("sentence-theme-generate-error")).toHaveTextContent("Try again");
     rerender(<GenerateSentenceThemeModal {...props} isGenerating />);

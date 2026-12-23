@@ -8,11 +8,13 @@ import type { DeleteConfirmState, NewThemeDraft } from "@/app/themes/hooks/theme
 import type { ViewMode } from "@/app/themes/constants";
 import type { ThemeWithOwner } from "@/convex/themes";
 import type { Id } from "@/convex/_generated/dataModel";
+import { toEditedRows } from "@/lib/themes/languageVersions";
+import { themeWord } from "@/tests/testUtils/languageFixtures";
 const mocks = vi.hoisted(() => ({ visibility: vi.fn(), edit: vi.fn(), success: vi.fn(), error: vi.fn() }));
-vi.mock("convex/react", () => ({ useMutation: (ref: Parameters<typeof getFunctionName>[0]) => getFunctionName(ref).endsWith("updateThemeVisibility") ? mocks.visibility : mocks.edit }));
+vi.mock("convex/react", () => ({ useQuery: () => ({ llmCreditsRemaining: 100 }), useMutation: (ref: Parameters<typeof getFunctionName>[0]) => getFunctionName(ref).endsWith("updateThemeVisibility") ? mocks.visibility : mocks.edit }));
 vi.mock("sonner", () => ({ toast: { success: mocks.success, error: mocks.error } }));
 const word = { word: "cat", answer: "gato", wrongAnswers: ["perro", "pez", "ave", "oso", "vaca", "caballo"] };
-const theme: ThemeWithOwner = { _id: "theme" as Id<"themes">, _creationTime: 1, createdAt: 1, ownerId: "user" as Id<"users">, contentType: "word", name: "Animals", description: "Animal names", words: [word], wordType: "nouns", visibility: "private", friendsCanEdit: false, isOwner: true, canEdit: true };
+const theme: ThemeWithOwner = { _id: "theme" as Id<"themes">, _creationTime: 1, createdAt: 1, ownerId: "user" as Id<"users">, contentType: "word", name: "Animals", description: "Animal names", words: [themeWord(word)], wordType: "nouns", visibility: "private", friendsCanEdit: false, isOwner: true, canEdit: true };
 const draft: NewThemeDraft = { language: "es", name: "Draft", description: "Draft description", words: [word], wordType: "nouns", visibility: "private", friendsCanEdit: false, saveRequestId: "save-id" };
 function actions(overrides: Partial<ReturnType<typeof useThemeActions>> = {}): ReturnType<typeof useThemeActions> {
   return { isCreating: false, isUpdating: false, isDeleting: false, isDuplicating: false, deletingThemeId: null, duplicatingThemeId: null, error: null, create: vi.fn().mockResolvedValue({ ok: true }), update: vi.fn().mockResolvedValue({ ok: true }), remove: vi.fn(), duplicate: vi.fn(), ...overrides };
@@ -26,7 +28,7 @@ function mount(themeActions = actions()) {
   return { ...hook, themeActions };
 }
 function openDraft(h: ReturnType<typeof mount>) {
-  act(() => { h.result.current.setSelectedThemeState({ language: "es", kind: "unsaved", draft }); h.result.current.setLocalWords([word]); });
+  act(() => { h.result.current.setSelectedThemeState({ kind: "unsaved", draft }); h.result.current.setLocalWords([word]); });
 }
 beforeEach(() => { vi.resetAllMocks(); mocks.visibility.mockResolvedValue(undefined); mocks.edit.mockResolvedValue(undefined); });
 describe("word theme detail controller", () => {
@@ -34,7 +36,7 @@ describe("word theme detail controller", () => {
     const h = mount();
     expect(h.result.current.selectedTheme).toBeNull(); expect(h.result.current.hasUnsavedThemeChanges).toBe(false);
     act(() => h.result.current.openTheme(theme));
-    expect(h.result.current.selectedTheme).toMatchObject(theme); expect(h.result.current.localWords).toEqual([word]);
+    expect(h.result.current.selectedTheme).toMatchObject({ name: "Animals", words: [word], isOwner: true, canEdit: true }); expect(h.result.current.localWords).toEqual(toEditedRows([word]));
     expect(h.result.current.viewMode).toBe("detail"); expect(h.result.current.selectedWordType).toBe("nouns");
     expect(h.result.current.hasUnsavedThemeChanges).toBe(false);
     act(() => h.result.current.setLocalWords([{ ...word, answer: "el gato" }]));
@@ -49,7 +51,7 @@ describe("word theme detail controller", () => {
     expect(h.result.current.hasUnsavedThemeChanges).toBe(true);
     expect(mocks.visibility).not.toHaveBeenCalled(); expect(mocks.edit).not.toHaveBeenCalled();
     await act(async () => h.result.current.handleSaveTheme());
-    expect(h.themeActions.create).toHaveBeenCalledExactlyOnceWith("Renamed draft", draft.description, [word], "nouns", "save-id", "shared", true);
+    expect(h.themeActions.create).toHaveBeenCalledExactlyOnceWith({ name: "Renamed draft", description: draft.description, language: "es", words: [word], wordType: "nouns", saveRequestId: "save-id", visibility: "shared", friendsCanEdit: true });
     expect(h.result.current.selectedTheme).toBeNull(); expect(h.result.current.localWords).toEqual([]); expect(h.result.current.viewMode).toBe("list");
     expect(mocks.success).toHaveBeenCalledWith("Theme created successfully");
   });
@@ -57,7 +59,7 @@ describe("word theme detail controller", () => {
     const h = mount(); act(() => h.result.current.openTheme(theme));
     act(() => h.result.current.handleThemeNameChange("Renamed"));
     await act(async () => h.result.current.handleSaveTheme());
-    expect(h.themeActions.update).toHaveBeenCalledExactlyOnceWith(theme._id, "Renamed", [word]);
+    expect(h.themeActions.update).toHaveBeenCalledExactlyOnceWith(theme._id, { name: "Renamed", language: "es", words: toEditedRows([word]) });
     expect(h.result.current.selectedTheme).toBeNull(); expect(h.result.current.localWords).toEqual([]);
   });
   it.each(["draft", "saved"])("keeps a %s open after failed persistence", async kind => {
@@ -66,7 +68,7 @@ describe("word theme detail controller", () => {
     const h = mount(actions({ create, update }));
     if (kind === "draft") openDraft(h); else act(() => h.result.current.openTheme(theme));
     await act(async () => h.result.current.handleSaveTheme());
-    expect(mocks.error).toHaveBeenCalledWith("Save rejected"); expect(h.result.current.selectedTheme).not.toBeNull(); expect(h.result.current.localWords).toEqual([word]);
+    expect(mocks.error).toHaveBeenCalledWith("Save rejected"); expect(h.result.current.selectedTheme).not.toBeNull(); expect(h.result.current.localWords).toEqual(kind === "draft" ? [word] : toEditedRows([word]));
   });
   it.each(["isCreating", "isUpdating"] as const)("ignores save while %s", async busy => {
     const h = mount(actions({ [busy]: true })); openDraft(h);
@@ -115,7 +117,7 @@ describe("word theme detail controller", () => {
     act(() => h.result.current.setLocalWords([word, { ...word, word: "dog" }]));
     act(() => h.result.current.handleDeleteWord(99));
     act(() => h.result.current.handleDeleteWord(0));
-    expect(h.result.current.deleteConfirm).toEqual({ type: "word", wordIndex: 0, wordName: "cat" });
+    expect(h.result.current.deleteConfirm).toEqual({ type: "word", wordIndex: 0, wordName: "cat", otherLanguages: [] });
     act(() => h.result.current.confirmDeleteWord(null)); expect(h.result.current.localWords).toHaveLength(2);
     act(() => h.result.current.confirmDeleteWord(h.result.current.deleteConfirm));
     expect(h.result.current.localWords.map(w => w.word)).toEqual(["dog"]); expect(h.result.current.deleteConfirm).toBeNull();

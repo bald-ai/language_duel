@@ -101,14 +101,14 @@ describe("duel mode picker surfaces", () => {
     const onCreateChallenge = vi.fn();
     render(
       <ChallengeModal
-        users={[{ _id: "user_2" as Id<"users">, nickname: "Misha" }]}
-        viewer={{ _id: "user_1" as Id<"users">, nickname: "Me" }}
+        users={[{ _id: "user_2" as Id<"users">, nickname: "Misha", learningLanguage: "es" as const }]}
+        viewer={{ _id: "user_1" as Id<"users">, nickname: "Me", learningLanguage: "es" as const }}
         themes={[
           {
             _id: "theme_1" as Id<"themes">,
             name: "Animals",
             contentType: "word",
-            itemCount: 1,
+            itemCount: 1, readyLanguages: ["es" as const],
           },
         ]}
         pendingChallenges={[]}
@@ -138,9 +138,9 @@ describe("duel mode picker surfaces", () => {
     const onCreateChallenge = vi.fn();
     render(
       <ChallengeModal
-        users={[{ _id: "user_2" as Id<"users">, nickname: "Misha" }]}
-        viewer={{ _id: "user_1" as Id<"users">, nickname: "Me" }}
-        themes={[{ _id: "theme_1" as Id<"themes">, name: "Animals", contentType: "word", itemCount: 1 }]}
+        users={[{ _id: "user_2" as Id<"users">, nickname: "Misha", learningLanguage: "es" as const }]}
+        viewer={{ _id: "user_1" as Id<"users">, nickname: "Me", learningLanguage: "es" as const }}
+        themes={[{ _id: "theme_1" as Id<"themes">, name: "Animals", contentType: "word", itemCount: 1, readyLanguages: ["es" as const] }]}
         pendingChallenges={[]}
         isJoiningDuel={false}
         isCreatingChallenge={false}
@@ -178,11 +178,11 @@ describe("duel mode picker surfaces", () => {
     const onCreateChallenge = vi.fn();
     render(
       <ChallengeModal
-        users={[{ _id: "user_2" as Id<"users">, nickname: "Misha" }]}
-        viewer={{ _id: "user_1" as Id<"users">, nickname: "Me" }}
+        users={[{ _id: "user_2" as Id<"users">, nickname: "Misha", learningLanguage: "es" as const }]}
+        viewer={{ _id: "user_1" as Id<"users">, nickname: "Me", learningLanguage: "es" as const }}
         themes={[
-          { _id: "theme_1" as Id<"themes">, name: "Animals", contentType: "word", itemCount: 1 },
-          { _id: "theme_2" as Id<"themes">, name: "Sentences", contentType: "sentence", itemCount: 1 },
+          { _id: "theme_1" as Id<"themes">, name: "Animals", contentType: "word", itemCount: 1, readyLanguages: ["es" as const] },
+          { _id: "theme_2" as Id<"themes">, name: "Sentences", contentType: "sentence", itemCount: 1, readyLanguages: ["es" as const] },
         ]}
         pendingChallenges={[]}
         isJoiningDuel={false}
@@ -217,9 +217,9 @@ describe("duel mode picker surfaces", () => {
   it("offers no relay (or any mode picker) for a self-duel selection", () => {
     render(
       <ChallengeModal
-        users={[{ _id: "user_2" as Id<"users">, nickname: "Misha" }]}
-        viewer={{ _id: "user_1" as Id<"users">, nickname: "Me" }}
-        themes={[{ _id: "theme_1" as Id<"themes">, name: "Animals", contentType: "word", itemCount: 1 }]}
+        users={[{ _id: "user_2" as Id<"users">, nickname: "Misha", learningLanguage: "es" as const }]}
+        viewer={{ _id: "user_1" as Id<"users">, nickname: "Me", learningLanguage: "es" as const }}
+        themes={[{ _id: "theme_1" as Id<"themes">, name: "Animals", contentType: "word", itemCount: 1, readyLanguages: ["es" as const] }]}
         pendingChallenges={[]}
         isJoiningDuel={false}
         isCreatingChallenge={false}

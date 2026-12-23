@@ -25,7 +25,7 @@ describe("sentence validation boundary and issue order", () => {
     expect(issues.map(issue => issue.type)).toEqual(["english_too_long", "target_token_too_long", "distractor_too_long"]);
     expect(issues.map(formatSentenceRoundIssue)).toEqual([
       `Sentence 1: English prompt must be at most ${SENTENCE_ENGLISH_PROMPT_MAX_LENGTH} characters`,
-      `Sentence 1: Spanish word "${"x".repeat(SENTENCE_TARGET_TOKEN_MAX_LENGTH + 1)}" must be at most ${SENTENCE_TARGET_TOKEN_MAX_LENGTH} characters`,
+      `Sentence 1: word "${"x".repeat(SENTENCE_TARGET_TOKEN_MAX_LENGTH + 1)}" must be at most ${SENTENCE_TARGET_TOKEN_MAX_LENGTH} characters`,
       `Sentence 1: distractor 1 must be at most ${SENTENCE_DISTRACTOR_MAX_LENGTH} characters`,
     ]);
   });
@@ -41,9 +41,9 @@ describe("sentence validation boundary and issue order", () => {
     expect(issues).toEqual([0, 3, 4].map(positionIndex => ({ type: "free_word_position_invalid", roundIndex: 0, positionIndex, position: [-1, 0, 1, 2, 0.5][positionIndex], tokenCount: 2 })));
   });
   it.each([
-    [{ type: "word_meanings_missing", roundIndex: 2 }, "Sentence 3: word meanings must be generated for each Spanish word"],
-    [{ type: "word_meanings_count", roundIndex: 2, expectedCount: 2, actualCount: 0 }, "Sentence 3: word meanings must match the Spanish word count (2, got 0)"],
-    [{ type: "free_word_position_invalid", roundIndex: 2, positionIndex: 1, position: -1, tokenCount: 2 }, "Sentence 3: free word position 2 must be a valid Spanish word index (got -1)"],
+    [{ type: "word_meanings_missing", roundIndex: 2 }, "Sentence 3: word meanings must be generated for each word of the sentence"],
+    [{ type: "word_meanings_count", roundIndex: 2, expectedCount: 2, actualCount: 0 }, "Sentence 3: word meanings must match the sentence word count (2, got 0)"],
+    [{ type: "free_word_position_invalid", roundIndex: 2, positionIndex: 1, position: -1, tokenCount: 2 }, "Sentence 3: free word position 2 must be a valid word index (got -1)"],
   ] satisfies [SentenceRoundIssue, string][])("formats positional validation %j", (issue, expected) => expect(formatSentenceRoundIssue(issue)).toBe(expected));
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Doc, Id } from "@/convex/_generated/dataModel";
+import type { Doc } from "@/convex/_generated/dataModel";
 import {
   buildInitialRelayState,
   buildRelayAdvancePatch,
@@ -15,9 +15,10 @@ import {
 } from "@/lib/duel/relayEngine";
 import { RELAY_ANSWER_TIMEOUT_MS } from "@/lib/duelConstants";
 import { SENTENCE_RELAY_TIMEOUT_MS } from "@/lib/themes/sentenceConstants";
+import type { DuelQuestionSnapshot } from "@/lib/answerShuffle";
 import { sameLanguageDuel } from "@/tests/testUtils/languageFixtures";
 
-function sentenceQuestion(): NonNullable<DuelDoc["duelQuestions"]>[number] {
+function sentenceQuestion(): DuelQuestionSnapshot {
   return {
     kind: "sentence" as const,
     englishPrompt: "I eat bread",
@@ -29,7 +30,7 @@ function sentenceQuestion(): NonNullable<DuelDoc["duelQuestions"]>[number] {
 
 type DuelDoc = Doc<"duels">;
 
-function question(correctOption: string): NonNullable<DuelDoc["duelQuestions"]>[number] {
+function question(correctOption: string): DuelQuestionSnapshot {
   return {
     kind: "word" as const,
     options: ["a", "b", "c", "d", "e", correctOption],
@@ -87,38 +88,13 @@ describe("relayEngine", () => {
 
   describe("buildInitialRelayState", () => {
     it("starts with the challenger picking and equal hard budgets", () => {
-      const items = [
-        {
-          kind: "word" as const,
-          word: "cat",
-          answer: "gato",
-          wrongAnswers: ["a", "b", "c", "d", "e"],
-          themeId: "theme_1" as Id<"themes">,
-          themeName: "Animals",
-        },
-        {
-          kind: "word" as const,
-          word: "dog",
-          answer: "perro",
-          wrongAnswers: ["a", "b", "c", "d", "e"],
-          themeId: "theme_1" as Id<"themes">,
-          themeName: "Animals",
-        },
-      ];
-      const state = buildInitialRelayState(items, [1, 0]);
+      const state = buildInitialRelayState(2);
 
       expect(state.relayPicker).toBe("challenger");
       expect(state.relayPhase).toBe("pick");
       expect(state.relayResolvedIndices).toEqual([]);
       expect(state.relayHardUpgradeIndices).toEqual([]);
       expect(state.relayHardBudget).toEqual({ challenger: 1, opponent: 1 });
-      expect(state.relayHardQuestions).toHaveLength(2);
-      // Hard relay snapshots are 6 options, same as the base set.
-      for (const snapshot of state.relayHardQuestions) {
-        if (snapshot.kind !== "word") throw new Error("expected word question");
-        expect(snapshot.options).toHaveLength(6);
-        expect(snapshot.points).toBe(1);
-      }
     });
   });
 

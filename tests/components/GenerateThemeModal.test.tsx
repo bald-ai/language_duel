@@ -8,7 +8,7 @@ import { WORD_TYPE_OPTIONS } from "@/lib/themes/wordTypes";
 describe("GenerateThemeModal", () => {
   function renderModal(overrides: Partial<ComponentProps<typeof GenerateThemeModal>> = {}) {
     return render(
-      <GenerateThemeModal language="es"
+      <GenerateThemeModal language="es" onLanguageChange={vi.fn()}
         isOpen
         themeName="Animals"
         themePrompt=""
@@ -26,7 +26,7 @@ describe("GenerateThemeModal", () => {
 
   it("renders nothing when closed", () => {
     const { queryByTestId } = render(
-      <GenerateThemeModal language="es"
+      <GenerateThemeModal language="es" onLanguageChange={vi.fn()}
         isOpen={false}
         themeName="Animals"
         themePrompt=""
@@ -53,7 +53,7 @@ describe("GenerateThemeModal", () => {
     expect(onWordTypeChange).toHaveBeenNthCalledWith(1, "verbs");
 
     rerender(
-      <GenerateThemeModal language="es"
+      <GenerateThemeModal language="es" onLanguageChange={vi.fn()}
         isOpen
         themeName="Animals"
         themePrompt=""
@@ -72,7 +72,7 @@ describe("GenerateThemeModal", () => {
     expect(onWordTypeChange).toHaveBeenNthCalledWith(2, "adjectives");
 
     rerender(
-      <GenerateThemeModal language="es"
+      <GenerateThemeModal language="es" onLanguageChange={vi.fn()}
         isOpen
         themeName="Animals"
         themePrompt=""

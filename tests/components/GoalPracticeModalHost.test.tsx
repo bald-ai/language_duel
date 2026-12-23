@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { GoalPracticeModalHost } from "@/app/goals/components/GoalPracticeModalHost";
 import type { Id } from "@/convex/_generated/dataModel";
+import { themeSentence, themeWord } from "@/tests/testUtils/languageFixtures";
 
 // Capture whatever props the host hands to SoloPracticeModal. `next/dynamic`
 // is stubbed to return this component synchronously so the picker mounts in the
@@ -38,8 +39,8 @@ const wordTheme = {
   name: "Verbs",
   contentType: "word" as const,
   words: [
-    { word: "eat", answer: "comer", wrongAnswers: ["beber"] },
-    { word: "drink", answer: "beber", wrongAnswers: ["comer"] },
+    themeWord({ word: "eat", answer: "comer", wrongAnswers: ["beber"] }),
+    themeWord({ word: "drink", answer: "beber", wrongAnswers: ["comer"] }),
   ],
   sentenceRounds: undefined,
 };
@@ -50,13 +51,12 @@ const sentenceTheme = {
   contentType: "sentence" as const,
   words: undefined,
   sentenceRounds: [
-    {
+    themeSentence({
       englishPrompt: "I eat",
       targetSentence: "Yo como",
       wordMeanings: ["I", "eat"],
-      freeWordPositions: [],
       distractors: ["bebo"],
-    },
+    }),
   ],
 };
 
@@ -99,7 +99,7 @@ it("shows loading until the query resolves and allows closing a failed practice 
   expect(screen.queryByText("Loading goal themes...")).not.toBeNull();
   expect(screen.queryByRole("button")).toBeNull();
   expect(soloModalProps).not.toHaveBeenCalled();
-  view.rerender(<GoalPracticeModalHost {...props} weeklyGoalPracticeThemes={{ language: "es", ok: false, message: "Theme no longer available" }} />);
+  view.rerender(<GoalPracticeModalHost {...props} weeklyGoalPracticeThemes={{ ok: false, message: "Theme no longer available" }} />);
   expect(screen.queryByText("Theme no longer available")).not.toBeNull();
   expect(screen.queryByText("Loading goal themes...")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Close" }));

@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { ThemeWithOwner } from "@/convex/themes";
 import type { WordEntry } from "@/lib/types";
+import { toEditedRows } from "@/lib/themes/languageVersions";
+import { themeWord } from "@/tests/testUtils/languageFixtures";
 import type { SelectedThemeState } from "@/app/themes/hooks/themeControllerTypes";
 import { useThemeTtsController } from "@/app/themes/hooks/useThemeTtsController";
 const mocks = vi.hoisted(() => ({ generate: vi.fn(), query: vi.fn(), play: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() }));
@@ -14,10 +16,11 @@ vi.mock("@/hooks/useTTS", () => ({ useTTS: () => ({ playTTS: mocks.play, playing
 const word: WordEntry = { word: "cat", answer: "gato", wrongAnswers: ["perro"] };
 const saved: Extract<ThemeWithOwner, { contentType: "word" }> = { ownerId: "user_1" as import("../../convex/_generated/dataModel").Id<"users">, visibility: "private",
   _id: "theme" as Id<"themes">, _creationTime: 1, createdAt: 1, contentType: "word", wordType: "nouns",
-  name: "ANIMALS", description: "Animals", words: [word], isOwner: true, canEdit: true,
+  name: "ANIMALS", description: "Animals", words: [themeWord(word)], isOwner: true, canEdit: true,
 };
 const resultData = { totalMissing: 1, attempted: 1, generated: 1, applied: 1, failed: 0, skippedStale: 0, skippedForCredits: 0, alreadyUpToDate: false };
-const refreshed = { ...saved, words: [{ ...word, ttsStorageId: "clip" as Id<"_storage"> }] };
+const recordedWord = { ...word, ttsStorageId: "clip" as Id<"_storage"> };
+const refreshed = { ...saved, words: [themeWord(recordedWord)] };
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (error: Error) => void;
@@ -28,7 +31,7 @@ function useHarness(initial: SelectedThemeState = { language: "es", kind: "saved
   const [selected, setSelected] = useState(initial);
   const [words, setWords] = useState<WordEntry[]>([word]);
   const [dirty, setDirty] = useState(false);
-  const selectedTheme = selected ? { ...saved, canEdit: selected.kind === "saved" ? selected.theme.canEdit : true } : null;
+  const selectedTheme = selected ? { ...saved, words: [word], canEdit: selected.kind === "saved" ? selected.theme.canEdit : true } : null;
   return { ...useThemeTtsController({ language: "es", selectedTheme, selectedThemeState: selected, setSelectedThemeState: setSelected,
     setLocalWords: setWords, hasUnsavedThemeChanges: dirty }), selected, setSelected, words, setWords, setDirty };
 }
@@ -44,7 +47,7 @@ describe("theme audio generation controller", () => {
     const other = { ...saved, _id: "other" as Id<"themes">, name: "OTHER" };
     act(() => result.current.setSelected({ language: "es", kind: "saved", theme: other }));
     await act(async () => { pending.resolve(resultData); await work; });
-    expect(result.current.selected).toEqual({ kind: "saved", theme: other });
+    expect(result.current.selected).toEqual({ kind: "saved", theme: other, language: "es" });
     expect(result.current.words).toEqual([word]);
     expect(mocks.query).not.toHaveBeenCalled();
     expect(mocks.success).not.toHaveBeenCalled();
@@ -55,10 +58,10 @@ describe("theme audio generation controller", () => {
 it("refreshes saved audio fields and reports success", async () => {
   const { result } = renderHook(() => useHarness());
   await act(async () => result.current.handleGenerateThemeTTS());
-  expect(mocks.generate).toHaveBeenCalledWith({ themeId: "theme" });
+  expect(mocks.generate).toHaveBeenCalledWith({ themeId: "theme", language: "es" });
   expect(mocks.query).toHaveBeenCalledWith(expect.anything(), { themeId: "theme" });
-  expect(result.current.selected).toEqual({ kind: "saved", theme: refreshed });
-  expect(result.current.words).toEqual(refreshed.words);
+  expect(result.current.selected).toEqual({ kind: "saved", theme: refreshed, language: "es" });
+  expect(result.current.words).toEqual(toEditedRows([recordedWord]));
   expect(mocks.success).toHaveBeenCalledWith("Generated TTS for 1 words");
   expect(result.current.isGeneratingTTS).toBe(false);
 });
@@ -76,7 +79,7 @@ it("reports already-current audio even if a theme refresh is unavailable", async
   mocks.query.mockResolvedValue(null);
   const { result } = renderHook(() => useHarness());
   await act(async () => result.current.handleGenerateThemeTTS());
-  expect(result.current.selected).toEqual({ kind: "saved", theme: saved });
+  expect(result.current.selected).toEqual({ kind: "saved", theme: saved, language: "es" });
   expect(result.current.words).toEqual([word]);
   expect(mocks.success).toHaveBeenCalledWith("TTS is already up to date");
 });
@@ -98,7 +101,7 @@ it.each([null, { language: "es", kind: "saved", theme: { ...saved, canEdit: fals
 });
 
 it("requires a saved theme and saved edits", async () => {
-  const draft: SelectedThemeState = { language: "es", kind: "unsaved", draft: { language: "es", name: "Animals", description: "", words: [word],
+  const draft: SelectedThemeState = { kind: "unsaved", draft: { language: "es", name: "Animals", description: "", words: [word],
     wordType: "nouns", visibility: "private", friendsCanEdit: false, saveRequestId: "request" } };
   const { result } = renderHook(() => useHarness(draft));
   await act(async () => result.current.handleGenerateThemeTTS());
@@ -146,7 +149,7 @@ it("discards an old failure even after returning to the same theme", async () =>
   act(() => result.current.setSelected({ language: "es", kind: "saved", theme: saved }));
   await act(async () => { pending.reject(new Error("Old failure")); await work; });
   expect(mocks.error).not.toHaveBeenCalled();
-  expect(result.current.selected).toEqual({ kind: "saved", theme: saved });
+  expect(result.current.selected).toEqual({ kind: "saved", theme: saved, language: "es" });
 });
 
 it("does not refresh or show a result after the editor unmounts", async () => {

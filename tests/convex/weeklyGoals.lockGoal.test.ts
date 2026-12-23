@@ -37,7 +37,7 @@ type WeeklyGoalDoc = Pick<
 type WordThemeBranch = Extract<Doc<"themes">, { contentType: "word" }>;
 type ThemeDoc = Pick<
   WordThemeBranch,
-  "_id" | "_creationTime" | "name" | "description" | "wordType" | "words" | "createdAt" | "ownerId"
+  "_id" | "_creationTime" | "name" | "description" | "contentType" | "wordType" | "words" | "createdAt" | "ownerId"
 >;
 
 type NotificationDoc = Pick<
@@ -198,6 +198,7 @@ function buildTheme(overrides: Partial<ThemeDoc> = {}): ThemeDoc {
     _creationTime: 1,
     name: "Theme 1",
     description: "Theme 1 words",
+    contentType: "word",
     wordType: "nouns",
     words: [
       themeWord({

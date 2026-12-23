@@ -139,6 +139,7 @@ const sharedWrongAnswers = [
 
 const fieldBase = {
   type: "field",
+  language: "es",
   themeName: "Animals",
   currentWord: "dog",
   currentAnswer: "el perro",
@@ -230,6 +231,7 @@ const branchCases: BranchCase[] = [
     name: "theme",
     request: {
       type: "theme",
+      language: "es",
       themeName: "Animals",
       wordType: "nouns",
       wordCount: 5,
@@ -299,6 +301,7 @@ const branchCases: BranchCase[] = [
     name: "add-word",
     request: {
       type: "add-word",
+      language: "es",
       themeName: "Animals",
       newWord: "dog",
       existingWords: ["cat"],
@@ -356,6 +359,7 @@ const branchCases: BranchCase[] = [
     name: "regenerate-for-word",
     request: {
       type: "regenerate-for-word",
+      language: "es",
       themeName: "Animals",
       newWord: "dog",
     },
@@ -406,6 +410,7 @@ const branchCases: BranchCase[] = [
     name: "generate-more-words",
     request: {
       type: "generate-more-words",
+      language: "es",
       themeName: "Animals",
       count: 2,
       existingWords: ["cat"],
@@ -568,6 +573,7 @@ const branchCases: BranchCase[] = [
     name: "sentence-theme",
     request: {
       type: "sentence-theme",
+      language: "es",
       themeName: "Daily life",
       roundCount: 5,
     },
@@ -590,6 +596,7 @@ const branchCases: BranchCase[] = [
     name: "add-sentence-round",
     request: {
       type: "add-sentence-round",
+      language: "es",
       themeName: "Daily life",
       englishPrompt: "The cat sleeps",
       existingEnglishPrompts: ["I eat bread"],
@@ -619,6 +626,7 @@ const branchCases: BranchCase[] = [
     name: "generate-more-sentence-rounds",
     request: {
       type: "generate-more-sentence-rounds",
+      language: "es",
       themeName: "Daily life",
       roundCount: 2,
       existingTargetSentences: ["Yo como pan"],
@@ -793,6 +801,7 @@ describe("/api/generate semantic validation", () => {
   it("rejects duplicate add-sentence English prompt before calling OpenAI", async () => {
     const response = await postGenerate({
       type: "add-sentence-round",
+      language: "es",
       themeName: "Daily life",
       englishPrompt: "the CAT sleeps",
       existingEnglishPrompts: ["The cat sleeps"],

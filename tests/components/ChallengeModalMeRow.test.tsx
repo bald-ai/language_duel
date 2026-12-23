@@ -17,13 +17,13 @@ describe("ChallengeModal Solo practice row", () => {
     render(
       <ChallengeModal
         users={[]}
-        viewer={{ _id: "user_1" as Id<"users">, nickname: "Misha" }}
+        viewer={{ _id: "user_1" as Id<"users">, nickname: "Misha", learningLanguage: "es" as const }}
         themes={[
           {
             _id: "theme_1" as Id<"themes">,
             name: "Animals",
             contentType: "word",
-            itemCount: 1,
+            itemCount: 1, readyLanguages: ["es" as const],
           },
         ]}
         pendingChallenges={[]}

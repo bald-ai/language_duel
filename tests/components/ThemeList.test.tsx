@@ -13,7 +13,7 @@ function wordTheme(overrides: Partial<Extract<ThemeWithOwner, { contentType: "wo
 }
 function sentenceTheme(): ThemeWithOwner {
   const round = { englishPrompt: "I eat bread", targetSentence: "Yo como pan", wordMeanings: ["I", "eat", "bread"], freeWordPositions: [], distractors: ["Tu"], ttsStorageId: "audio" as Id<"_storage"> };
-  return { _id: "sentence" as Id<"themes">, _creationTime: 1, createdAt: 1, ownerId: "friend" as Id<"users">, name: "Food", description: "Food sentences", contentType: "sentence", sentenceRounds: [round, themeSentence({ ...round, englishPrompt: "You eat bread", targetSentence: "Tu comes pan" })], visibility: "shared", isOwner: false, canEdit: false, ownerNickname: "Friend" };
+  return { _id: "sentence" as Id<"themes">, _creationTime: 1, createdAt: 1, ownerId: "friend" as Id<"users">, name: "Food", description: "Food sentences", contentType: "sentence", sentenceRounds: [themeSentence(round), themeSentence({ ...round, englishPrompt: "You eat bread", targetSentence: "Tu comes pan" })], visibility: "shared", isOwner: false, canEdit: false, ownerNickname: "Friend" };
 }
 function props(overrides: Partial<ComponentProps<typeof ThemeList>> = {}): ComponentProps<typeof ThemeList> {
   return { themes: [wordTheme(), sentenceTheme()], deletingThemeId: null, duplicatingThemeId: null, onOpenTheme: vi.fn(), onDeleteTheme: vi.fn(), onDuplicateTheme: vi.fn(), onGenerateNew: vi.fn(), onBack: vi.fn(), ...overrides };
@@ -39,9 +39,10 @@ describe("theme lists and card menus", () => {
   it("handles plural words, singular sentences, required category and optional owner labels and inverse audio states", () => {
     const word = wordTheme({ isOwner: false, wordType: "nouns" });
     if (word.contentType !== "word") throw new Error("Expected word fixture");
-    word.words = [{ ...word.words[0], ttsStorageId: "audio1" as Id<"_storage"> }, { ...word.words[0], ttsStorageId: "audio2" as Id<"_storage"> }];
+    const row = { word: "cat", answer: "gato", wrongAnswers: ["perro"] };
+    word.words = [themeWord({ ...row, ttsStorageId: "audio1" as Id<"_storage"> }), themeWord({ ...row, ttsStorageId: "audio2" as Id<"_storage"> })];
     const sentence = sentenceTheme(); if (sentence.contentType !== "sentence") throw new Error("Expected sentence fixture");
-    sentence.sentenceRounds = [{ ...sentence.sentenceRounds[0], ttsStorageId: undefined }];
+    sentence.sentenceRounds = [themeSentence({ englishPrompt: "I eat bread", targetSentence: "Yo como pan", distractors: ["Tu"] })];
     render(<ThemeList {...props({ themes: [word, sentence] })} />);
     expect(screen.getByTestId("theme-open-word")).toHaveTextContent("2 words");
     expect(screen.getByTestId("theme-open-word")).not.toHaveTextContent("by");
@@ -71,7 +72,7 @@ describe("theme lists and card menus", () => {
     fireEvent.click(screen.getByTestId("themes-toggle-archived")); expect(toggle).toHaveBeenCalledOnce();
   });
   it("shows the selected friend handle and gracefully waits for an absent friend summary", () => {
-    const p = props({ filter: { kind: "friend", friendId: "friend" as Id<"users"> }, selectedFriend: { friendId: "friend" as Id<"users">, friendshipId: "friendship" as Id<"friends">, nickname: "Amigo", discriminator: 1234, isOnline: true, createdAt: 1 } });
+    const p = props({ filter: { kind: "friend", friendId: "friend" as Id<"users"> }, selectedFriend: { friendId: "friend" as Id<"users">, friendshipId: "friendship" as Id<"friends">, nickname: "Amigo", discriminator: 1234, isOnline: true, learningLanguage: "es", createdAt: 1 } });
     const h = render(<ThemeList {...p} />); expect(screen.getByText("Filtering: Amigo#1234 • 2 themes")).toBeInTheDocument();
     h.rerender(<ThemeList {...p} selectedFriend={null} />); expect(screen.getByText("2 themes available")).toBeInTheDocument();
     h.rerender(<ThemeList {...p} themes={[]} selectedFriend={null} />); expect(screen.getByText("0 themes available")).toBeInTheDocument();

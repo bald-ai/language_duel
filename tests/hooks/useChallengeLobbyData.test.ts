@@ -25,17 +25,17 @@ describe("challenge lobby data", () => {
     const { result } = renderHook(() => useChallengeData(true));
     expect(result.current).toEqual({ users: [], themes: [], viewer: null, pendingChallenges: [] });
   });
-  it("projects display identities and counts both theme kinds", () => {
-    const viewer = { _id: "user", name: "Alice", nickname: "Al", discriminator: "1234" };
+  it("projects display identities and counts both theme kinds and lists the languages each is complete in", () => {
+    const viewer = { _id: "user", name: "Alice", nickname: "Al", discriminator: "1234", learningLanguage: "de" };
     const pending = [{ challenge: { _id: "challenge" } }];
     state.rows = {
-      "friends:getFriends": [{ friendId: "friend", name: "Bob", imageUrl: "https://example.test/avatar.png", nickname: "B", discriminator: "4321", isOnline: true }],
-      "themes:getThemes": [{ _id: "words", name: "Animals", contentType: "word", words: [{ word: "cat" }, { word: "dog" }] }, { _id: "sentences", name: "Food", contentType: "sentence", sentenceRounds: [{ targetSentence: "Yo como" }] }],
+      "friends:getFriends": [{ friendId: "friend", name: "Bob", imageUrl: "https://example.test/avatar.png", nickname: "B", discriminator: "4321", learningLanguage: "fr", isOnline: true }],
+      "themes:getThemes": [{ _id: "words", name: "Animals", contentType: "word", words: [{ word: "cat", versions: { es: {}, fr: {} } }, { word: "dog", versions: { fr: {} } }] }, { _id: "sentences", name: "Food", contentType: "sentence", sentenceRounds: [{ englishPrompt: "I eat", versions: { es: {}, de: {} } }] }],
       "challenges:getPendingChallenges": pending,
       "users:getCurrentUser": { ...viewer, email: "private@example.test" },
     };
     const { result } = renderHook(() => useChallengeData(true));
-    expect(result.current).toEqual({ viewer, pendingChallenges: pending, users: [{ _id: "friend", name: "Bob", imageUrl: "https://example.test/avatar.png", nickname: "B", discriminator: "4321" }], themes: [{ _id: "words", name: "Animals", contentType: "word", itemCount: 2 }, { _id: "sentences", name: "Food", contentType: "sentence", itemCount: 1 }] });
+    expect(result.current).toEqual({ viewer, pendingChallenges: pending, users: [{ _id: "friend", name: "Bob", imageUrl: "https://example.test/avatar.png", nickname: "B", discriminator: "4321", learningLanguage: "fr" }], themes: [{ _id: "words", name: "Animals", contentType: "word", itemCount: 2, readyLanguages: ["fr"] }, { _id: "sentences", name: "Food", contentType: "sentence", itemCount: 1, readyLanguages: ["es", "de"] }] });
   });
 });
 describe("challenge lobby status watcher", () => {

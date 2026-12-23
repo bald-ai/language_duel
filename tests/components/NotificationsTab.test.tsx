@@ -19,6 +19,9 @@ vi.mock("sonner", () => ({
   },
 }));
 
+// The languages the invite's themes are complete in.
+vi.mock("convex/react", () => ({ useQuery: () => ({ inviteeLanguages: ["es", "de"] }) }));
+
 vi.mock("@/app/notifications/hooks/useNotifications", () => ({
   useNotifications: () => useNotificationsMock(),
 }));
@@ -43,6 +46,7 @@ const challengeNotification = {
   payload: {
     challengeId: "challenge_1",
     themeName: "Test Theme",
+    languages: { challenger: "fr", opponent: "es" },
   },
   createdAt: Date.now(),
   status: "pending",
@@ -195,7 +199,7 @@ describe("NotificationsTab theme actions", () => {
     fireEvent.click(screen.getByTestId("notification-notif_1-accept-challenge"));
 
     await waitFor(() => {
-      expect(acceptChallenge).toHaveBeenCalledWith("notif_1");
+      expect(acceptChallenge).toHaveBeenCalledWith("notif_1", "es");
     });
     expect(toastErrorMock).toHaveBeenCalledWith("Challenge is no longer pending");
   });
@@ -273,9 +277,20 @@ describe("NotificationsTab theme actions", () => {
     useNotificationsMock.mockReturnValue({ notifications: [challengeNotification], isLoading: false, actions: makeActions({ acceptChallenge }) });
     render(<NotificationsTab onClose={close} />);
     await act(async () => fireEvent.click(screen.getByTestId("notification-notif_1-accept-challenge")));
-    expect(acceptChallenge).toHaveBeenCalledExactlyOnceWith("notif_1");
+    expect(acceptChallenge).toHaveBeenCalledExactlyOnceWith("notif_1", "es");
     expect(toastSuccessMock).toHaveBeenCalledWith("Challenge accepted!");
     expect(close).toHaveBeenCalledOnce(); expect(pushMock).toHaveBeenCalledExactlyOnceWith("/duel/duel_123");
+  });
+  it("lets the invited player answer in another language the themes are ready in", async () => {
+    const acceptChallenge = vi.fn().mockResolvedValue({ duelId: "duel_123" });
+    useNotificationsMock.mockReturnValue({ notifications: [challengeNotification], isLoading: false, actions: makeActions({ acceptChallenge }) });
+    render(<NotificationsTab onClose={vi.fn()} />);
+    expect(screen.getByTestId("notification-notif_1-languages")).toHaveTextContent("Alex answers in French");
+    expect(screen.getByTestId("notification-notif_1-language-es")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("notification-notif_1-language-fr")).toBeDisabled();
+    fireEvent.click(screen.getByTestId("notification-notif_1-language-de"));
+    await act(async () => fireEvent.click(screen.getByTestId("notification-notif_1-accept-challenge")));
+    expect(acceptChallenge).toHaveBeenCalledExactlyOnceWith("notif_1", "de");
   });
   it.each([
     ["acceptFriendRequest", "accept-friend", NOTIFICATION_TYPES.FRIEND_REQUEST, undefined, "Friend request accepted!"],

@@ -3,8 +3,9 @@
  * care about languages build everything in Spanish through these helpers.
  */
 
+import type { ThemeLanguageBarProps } from "@/app/themes/components/ThemeLanguageBar";
 import type { Doc } from "@/convex/_generated/dataModel";
-import { buildViewerSafeDuel, type ViewerSafeDuel } from "@/convex/helpers/viewerSafeDuel";
+import type { ViewerSafeDuel } from "@/convex/helpers/viewerSafeDuel";
 import type { PlayerLanguages } from "@/lib/duel/decks";
 import type { LearningLanguage } from "@/lib/languages";
 import {
@@ -59,12 +60,42 @@ export function sameLanguageDuel(
   };
 }
 
-/** A stored duel as one player's client receives it. */
-export function viewerSafeDuel(
-  duel: Doc<"duels">,
-  viewerRole: "challenger" | "opponent" = "challenger"
-): ViewerSafeDuel {
-  return buildViewerSafeDuel(duel, viewerRole);
+/**
+ * A duel as a player's client receives it. Defaults to both players learning
+ * Spanish; component tests fill in the round they need.
+ */
+export function viewerSafeDuel(fields: Partial<ViewerSafeDuel>): ViewerSafeDuel {
+  const defaults: Partial<ViewerSafeDuel> = {
+    viewerLanguage: "es",
+    partnerLanguage: "es",
+    partnerAnswers: null,
+    partnerLastAnswerCorrect: null,
+    hintRequesterQuestion: null,
+    sentenceProgress: [],
+    relayServedLanguage: null,
+    relayServedQuestion: null,
+    relayServedTtsStorageId: null,
+    relayRemainingPositions: [],
+    tbtPartnerBoard: null,
+  };
+  return { ...defaults, ...fields } as ViewerSafeDuel;
+}
+
+/** The language bar of an unsaved Spanish draft. */
+export function draftLanguageBar(itemLabel: ThemeLanguageBarProps["itemLabel"]): ThemeLanguageBarProps {
+  return {
+    language: "es",
+    progress: null,
+    hasUnsavedChanges: false,
+    canEdit: true,
+    itemLabel,
+    onSelectLanguage: () => {},
+    missingCount: 0,
+    isAddingLanguage: false,
+    addLanguageError: null,
+    creditsPerBatch: 1,
+    onAddNextBatch: () => {},
+  };
 }
 
 export const SPANISH_PLAYERS: PlayerLanguages = { challenger: "es", opponent: "es" };

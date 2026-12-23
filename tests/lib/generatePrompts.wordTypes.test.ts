@@ -23,7 +23,7 @@ describe("generate prompt word type rules", () => {
     expect(prompt).toContain("Spanish INFINITIVE form");
     expect(prompt).toContain("NO articles (el/la)");
     expect(prompt).toContain('end the Spanish infinitive with "(Irr)"');
-    expect(prompt).toContain('Wrong answers must NOT include the "(Irr)" or "*" markers');
+    expect(prompt).toContain('Wrong answers must NOT include the "(Irr)", "(m)", "(f)" or "*" markers');
   });
 
   it("requires masculine singular/base-form adjectives without articles or Irr markers", () => {
@@ -138,5 +138,5 @@ it.each([undefined, [], ["cat", "dog"]])("keeps existing word exclusions %j in a
 it.each([undefined, []])("omits empty rejected word lists %j", rejected => {
   const prompt = buildFieldSystemPrompt("word", "Movement", "go", "ir", [], "verbs", "es", undefined, [], rejected);
   expect(prompt).not.toContain("REJECTED SUGGESTIONS");
-  expect(prompt).toContain('Wrong answers must NOT include the "(Irr)" or "*" markers');
+  expect(prompt).toContain('Wrong answers must NOT include the "(Irr)", "(m)", "(f)" or "*" markers');
 });

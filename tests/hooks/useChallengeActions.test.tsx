@@ -65,6 +65,7 @@ describe("useChallengeActions.handleCreateSelfDuel", () => {
 
     expect(createSelfDuelMock).toHaveBeenCalledWith({
       themeIds: ["theme_1"],
+      language: "es",
       duelDifficultyPreset: "medium",
     });
     expect(createChallengeMock).not.toHaveBeenCalled();

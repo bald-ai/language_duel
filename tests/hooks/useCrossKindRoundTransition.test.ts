@@ -1,12 +1,12 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Doc } from "@/convex/_generated/dataModel";
 import { useCrossKindRoundTransition } from "@/app/duel/[duelId]/hooks/useCrossKindRoundTransition";
 import { TRANSITION_COUNTDOWN_SECONDS } from "@/lib/duelConstants";
-import { sameLanguageDuel } from "@/tests/testUtils/languageFixtures";
+import type { ViewerSafeDuel } from "@/convex/helpers/viewerSafeDuel";
+import { viewerSafeDuel } from "@/tests/testUtils/languageFixtures";
 
-function duel(kinds: ("word" | "sentence")[], overrides: Partial<Doc<"duels">> = {}): Doc<"duels"> {
-  return { duelDifficultyPreset: "easy", currentItemIndex: 0, status: "active", ...sameLanguageDuel({ duelQuestions: kinds.map(kind => ({ kind })) }), ...overrides } as Doc<"duels">;
+function duel(kinds: ("word" | "sentence")[], overrides: Partial<ViewerSafeDuel> = {}): ViewerSafeDuel {
+  return viewerSafeDuel({ duelDifficultyPreset: "easy", currentItemIndex: 0, status: "active", duelQuestions: kinds.map(kind => ({ kind }) as ViewerSafeDuel["duelQuestions"][number]), ...overrides });
 }
 function tick(seconds: number) {
   for (let i = 0; i < seconds; i++) act(() => vi.advanceTimersByTime(1000));
@@ -76,7 +76,7 @@ describe("cross-kind reveal transitions", () => {
   it("keeps a mutually skipped reveal held until shared pause is released", () => {
     const initial = duel(["sentence", "word"]);
     const { result, rerender } = renderHook(useCrossKindRoundTransition, { initialProps: initial });
-    const advanced: Doc<"duels"> = { ...initial, currentItemIndex: 1, countdownPausedBy: "opponent" as const, countdownSkipRequestedBy: ["challenger", "opponent"] };
+    const advanced: ViewerSafeDuel = { ...initial, currentItemIndex: 1, countdownPausedBy: "opponent" as const, countdownSkipRequestedBy: ["challenger", "opponent"] };
     rerender(advanced);
     expect(result.current?.secondsLeft).toBe(0);
     tick(10);

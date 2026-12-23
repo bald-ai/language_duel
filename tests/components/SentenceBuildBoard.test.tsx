@@ -11,8 +11,8 @@ import {
   TRAMPOLINE_SHAKE_MS,
 } from "@/lib/sabotage/constants";
 
-// "Quiero cafe leche pan" — slot 0 ("Quiero") placed, the rest unplaced.
-const TILE_POOL = ["Quiero", "cafe", "leche", "pan"];
+// The pool of "Quiero cafe" as the server deals it — slot 0 ("quiero") placed, the rest unplaced.
+const TILE_POOL = ["quiero", "cafe", "leche", "pan"];
 
 function renderBoard(props: Partial<Parameters<typeof SentenceBuildBoard>[0]> = {}) {
   return render(
@@ -42,8 +42,6 @@ describe("SentenceBuildBoard — PvP sabotage rendering", () => {
 
   it("renders no sabotage overlay when activeSabotage is null", () => {
     renderBoard({ activeSabotage: null });
-    // Tiles render their display text (sentence-initial caps are lowercased so
-    // position can't be guessed); the placed tile keeps its order badge.
     expect(screen.getByTestId("sentence-tile-0")).toHaveTextContent("quiero");
     expect(screen.getByTestId("sentence-badge-0")).toHaveTextContent("1");
   });
@@ -72,8 +70,7 @@ describe("SentenceBuildBoard — PvP sabotage rendering", () => {
       vi.advanceTimersByTime(REVERSE_HOLD_MS + REVERSE_SCRAMBLE_MS + 50);
     });
 
-    // Placed tile (slot 0) is part of the built sentence → never scrambled
-    // (display text lowercases the sentence-initial capital).
+    // Placed tile (slot 0) is part of the built sentence → never scrambled.
     expect(screen.getByTestId("sentence-tile-0")).toHaveTextContent("quiero");
     // Unplaced tiles are reversed ("cafe" → "efac", "pan" → "nap").
     expect(screen.getByTestId("sentence-tile-1")).toHaveTextContent("efac");

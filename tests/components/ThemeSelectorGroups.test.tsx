@@ -12,11 +12,11 @@ vi.mock("@/hooks/useWeeklyGoalThemeIds", () => ({
 }));
 
 function wordTheme(id: string, name: string): ModalTheme {
-  return { _id: id as Id<"themes">, name, contentType: "word", itemCount: 5 };
+  return { _id: id as Id<"themes">, name, contentType: "word", itemCount: 5, readyLanguages: ["es" as const] };
 }
 
 function sentenceTheme(id: string, name: string): ModalTheme {
-  return { _id: id as Id<"themes">, name, contentType: "sentence", itemCount: 7 };
+  return { _id: id as Id<"themes">, name, contentType: "sentence", itemCount: 7, readyLanguages: ["es" as const] };
 }
 
 describe("ThemeSelector grouped sections", () => {
@@ -27,7 +27,7 @@ describe("ThemeSelector grouped sections", () => {
 
   it("groups word and sentence themes under labelled headers (spacious)", () => {
     render(
-      <ThemeSelector
+      <ThemeSelector requiredLanguages={["es"]}
         themes={[
           wordTheme("theme_word", "Commonly Used"),
           sentenceTheme("theme_sentence", "Shopping Sentences"),
@@ -46,7 +46,7 @@ describe("ThemeSelector grouped sections", () => {
 
   it("omits a group header when no theme of that type exists", () => {
     render(
-      <ThemeSelector
+      <ThemeSelector requiredLanguages={["es"]}
         themes={[wordTheme("theme_word", "Commonly Used")]}
         selectedThemeIds={[]}
         onConfirmSelection={vi.fn()}
@@ -63,7 +63,7 @@ describe("ThemeSelector grouped sections", () => {
   it("shows grouped headers in the duel creation modal (compact)", () => {
     render(
       <ChallengeModal
-        users={[{ _id: "user_1" as Id<"users">, nickname: "Misha" }]}
+        users={[{ _id: "user_1" as Id<"users">, nickname: "Misha", learningLanguage: "es" as const }]}
         viewer={null}
         themes={[
           wordTheme("theme_word", "Commonly Used"),
@@ -93,13 +93,13 @@ describe("ThemeSelector grouped sections", () => {
   it.each([false, true])("renders loading and empty states in compact=%s", compact => {
     const create = vi.fn();
     const props = { compact, selectedThemeIds: [], onConfirmSelection: vi.fn(), onCreateTheme: create };
-    const view = render(<ThemeSelector {...props} themes={undefined} />);
+    const view = render(<ThemeSelector requiredLanguages={["es"]} {...props} themes={undefined} />);
     expect(screen.getByText("Loading themes...")).toBeInTheDocument();
-    view.rerender(<ThemeSelector {...props} themes={[]} emptyMessage="Build a library" />);
+    view.rerender(<ThemeSelector requiredLanguages={["es"]} {...props} themes={[]} emptyMessage="Build a library" />);
     expect(screen.getByText("Build a library")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("theme-selector-create"));
     expect(create).toHaveBeenCalledOnce();
-    view.rerender(<ThemeSelector {...props} themes={[]} hideCreateThemeButton />);
+    view.rerender(<ThemeSelector requiredLanguages={["es"]} {...props} themes={[]} hideCreateThemeButton />);
     expect(screen.queryByTestId("theme-selector-create")).toBeNull();
   });
   it("toggles local selections and confirms only the retained theme IDs", () => {
@@ -107,7 +107,7 @@ describe("ThemeSelector grouped sections", () => {
     const themes = [wordTheme("theme_word", "Words"), sentenceTheme("theme_sentence", "Sentences")];
     themes[0].itemCount = 1; themes[1].itemCount = 1;
     useWeeklyGoalThemeIdsMock.mockReturnValue(new Set(["theme_sentence"]));
-    render(<ThemeSelector themes={themes} selectedThemeIds={[]} onConfirmSelection={confirm} onCreateTheme={vi.fn()} confirmLabel="Start these themes" />);
+    render(<ThemeSelector requiredLanguages={["es"]} themes={themes} selectedThemeIds={[]} onConfirmSelection={confirm} onCreateTheme={vi.fn()} confirmLabel="Start these themes" />);
     const button = screen.getByTestId("theme-selector-confirm") as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     expect(screen.getByText("1 word")).toBeInTheDocument(); expect(screen.getByText("1 round")).toBeInTheDocument();
@@ -122,20 +122,20 @@ describe("ThemeSelector grouped sections", () => {
     const change = vi.fn();
     const themes = [wordTheme("theme_word", "Travel"), sentenceTheme("theme_sentence", "Trips")];
     const props = { themes, selectedThemeIds: [], draftThemeIds: [themes[0]._id], onDraftThemeIdsChange: change, onConfirmSelection: vi.fn(), onCreateTheme: vi.fn(), compact: true, fillHeight: true };
-    const view = render(<ThemeSelector {...props} />);
+    const view = render(<ThemeSelector requiredLanguages={["es"]} {...props} />);
     expect(screen.getByText("Selected:")).toHaveTextContent("Selected: Travel");
     fireEvent.click(screen.getByTestId("theme-selector-item-theme_sentence"));
     expect(change).toHaveBeenCalledExactlyOnceWith(["theme_word", "theme_sentence"]);
     expect(screen.getByText("Selected:")).toHaveTextContent("Selected: Travel");
-    view.rerender(<ThemeSelector {...props} draftThemeIds={themes.map(t => t._id)} />);
+    view.rerender(<ThemeSelector requiredLanguages={["es"]} {...props} draftThemeIds={themes.map(t => t._id)} />);
     expect(screen.getByText("2 themes")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("theme-selector-item-theme_word"));
     expect(change).toHaveBeenLastCalledWith(["theme_sentence"]);
-    view.rerender(<ThemeSelector {...props} draftThemeIds={[]} />);
+    view.rerender(<ThemeSelector requiredLanguages={["es"]} {...props} draftThemeIds={[]} />);
     expect(screen.queryByText("Selected:")).toBeNull();
   });
   it("can hide the standalone confirm action", () => {
-    render(<ThemeSelector themes={[wordTheme("theme_word", "Travel")]} selectedThemeIds={[]} onConfirmSelection={vi.fn()} onCreateTheme={vi.fn()} hideConfirmButton />);
+    render(<ThemeSelector requiredLanguages={["es"]} themes={[wordTheme("theme_word", "Travel")]} selectedThemeIds={[]} onConfirmSelection={vi.fn()} onCreateTheme={vi.fn()} hideConfirmButton />);
     expect(screen.queryByTestId("theme-selector-confirm")).toBeNull();
   });
 

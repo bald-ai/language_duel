@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseGenerateRequest } from "@/lib/generate/requestValidation";
-const theme = { type: "theme", themeName: " Animals " };
-const field = { type: "field", fieldType: "wrong", themeName: "Animals", currentWord: "cat", currentAnswer: "gato",
+const theme = { type: "theme", language: "es", themeName: " Animals " };
+const field = { type: "field", language: "es", fieldType: "wrong", themeName: "Animals", currentWord: "cat", currentAnswer: "gato",
   currentWrongAnswers: ["perro", "pez", "ave", "oso", "vaca", "caballo"], fieldIndex: 0 };
 
 describe("generation input boundaries", () => {
@@ -16,7 +16,7 @@ describe("generation input boundaries", () => {
   });
   it.each([5, 30])("accepts sentence theme count %s at the boundary", roundCount => {
     expect(parseGenerateRequest({ ...theme, type: "sentence-theme", roundCount })).toMatchObject({ ok: true,
-      data: { type: "sentence-theme", roundCount, themeName: "Animals" } });
+      data: { type: "sentence-theme", language: "es", roundCount, themeName: "Animals" } });
   });
   it.each([null, 1.5, Infinity, NaN, 0, 11])("rejects invalid generate-more sentence counts %s", roundCount => {
     expect(parseGenerateRequest({ ...theme, type: "generate-more-sentence-rounds", roundCount, existingTargetSentences: [] })).toMatchObject({ ok: false });

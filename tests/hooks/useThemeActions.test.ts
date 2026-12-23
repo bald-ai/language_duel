@@ -61,20 +61,22 @@ describe("useThemeActions", () => {
       let secondCall!: Promise<{ ok: boolean; error?: string; themeId?: Id<"themes"> }>;
 
       await act(async () => {
-        firstCall = result.current.create(
-          "ANIMALS",
-          "Generated theme for animals",
-          [{ word: "cat", answer: "kocka", wrongAnswers: ["strom", "auto", "more"] }],
-          "nouns",
-          "save-req-1"
-        );
-        secondCall = result.current.create(
-          "ANIMALS",
-          "Generated theme for animals",
-          [{ word: "cat", answer: "kocka", wrongAnswers: ["strom", "auto", "more"] }],
-          "nouns",
-          "save-req-1"
-        );
+        firstCall = result.current.create({
+          name: "ANIMALS",
+          description: "Generated theme for animals",
+          language: "es",
+          words: [{ word: "cat", answer: "kocka", wrongAnswers: ["strom", "auto", "more"] }],
+          wordType: "nouns",
+          saveRequestId: "save-req-1",
+        });
+        secondCall = result.current.create({
+          name: "ANIMALS",
+          description: "Generated theme for animals",
+          language: "es",
+          words: [{ word: "cat", answer: "kocka", wrongAnswers: ["strom", "auto", "more"] }],
+          wordType: "nouns",
+          saveRequestId: "save-req-1",
+        });
         await Promise.resolve();
       });
 
@@ -117,8 +119,8 @@ describe("useThemeActions", () => {
       let secondCall!: Promise<{ ok: boolean; error?: string }>;
 
       await act(async () => {
-        firstCall = result.current.update("theme_1" as Id<"themes">, "animals", words);
-        secondCall = result.current.update("theme_1" as Id<"themes">, "animals", words);
+        firstCall = result.current.update("theme_1" as Id<"themes">, { name: "animals", language: "es", words });
+        secondCall = result.current.update("theme_1" as Id<"themes">, { name: "animals", language: "es", words });
         await Promise.resolve();
       });
 
@@ -126,6 +128,7 @@ describe("useThemeActions", () => {
       expect(mocks.updateTheme).toHaveBeenCalledWith({
         themeId: "theme_1",
         name: "animals",
+        language: "es",
         words,
       });
 

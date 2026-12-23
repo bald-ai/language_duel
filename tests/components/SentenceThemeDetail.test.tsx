@@ -5,6 +5,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { SentenceThemeDetail } from "@/app/themes/components/SentenceThemeDetail";
 import { SentenceRoundCard } from "@/app/themes/components/SentenceRoundCard";
 import type { SentenceRoundInput } from "@/lib/themes/sentenceTypes";
+import { draftLanguageBar } from "@/tests/testUtils/languageFixtures";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }) }));
 
@@ -14,7 +15,7 @@ const round: SentenceRoundInput = {
 };
 function props(overrides: Partial<ComponentProps<typeof SentenceThemeDetail>> = {}): ComponentProps<typeof SentenceThemeDetail> {
   return { theme: { name: "COFFEE", description: "Cafe phrases", rounds: [round], canEdit: true, isOwner: true },
-    localRounds: [round], onThemeNameChange: vi.fn(), onDeleteRound: vi.fn(), onEditField: vi.fn(),
+    languageBar: draftLanguageBar("sentences"), localRounds: [round], onThemeNameChange: vi.fn(), onDeleteRound: vi.fn(), onEditField: vi.fn(),
     onToggleFreeWord: vi.fn(), onSave: vi.fn(), onCancel: vi.fn(), onOpenAddRound: vi.fn(),
     onOpenGenerateMore: vi.fn(), onPlaySentenceTTS: vi.fn(), ...overrides };
 }

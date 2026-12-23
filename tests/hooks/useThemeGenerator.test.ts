@@ -36,6 +36,7 @@ describe("useThemeGenerator", () => {
       themeName: "Animals",
       themePrompt: "home pets",
       wordType: "nouns",
+      language: "es",
       wordCount: 20,
     });
     expect(result.current.isGenerating).toBe(false);
@@ -61,6 +62,7 @@ describe("useThemeGenerator", () => {
       themeName: "Animals",
       themePrompt: undefined,
       wordType: "nouns",
+      language: "es",
       wordCount: 20,
     });
     act(() => result.current.reset());
@@ -84,7 +86,7 @@ describe("useThemeGenerator", () => {
     expect(result.current.error).toBe(failure instanceof Error ? "Offline" : "Generation failed. Please try again.");
     await act(async () => { await expect(result.current.generate("es")).resolves.toEqual([{ word: "run", answer: "correr", wrongAnswers: ["comer"] }]); });
     expect(result.current.error).toBeNull();
-    expect(generateThemeMock).toHaveBeenLastCalledWith({ themeName: "Actions", themePrompt: "everyday", wordType: "verbs", wordCount: 20 });
+    expect(generateThemeMock).toHaveBeenLastCalledWith({ themeName: "Actions", themePrompt: "everyday", wordType: "verbs", language: "es", wordCount: 20 });
   });
 
   it("preserves inputs and exposes error on generation failure", async () => {

@@ -16,7 +16,7 @@ describe("adding generated words", () => {
     let resolve!: (response: unknown) => void; addWord.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
     const { result } = renderHook(() => useAddWord()); act(() => result.current.setNewWordInput(" cat "));
     let pending!: Promise<WordEntry | null>; act(() => { pending = result.current.add("Animals", "nouns", "es", ["dog"]); });
-    expect(result.current.isAdding).toBe(true); expect(addWord).toHaveBeenCalledExactlyOnceWith({ themeName: "Animals", wordType: "nouns", newWord: "cat", existingWords: ["dog"] });
+    expect(result.current.isAdding).toBe(true); expect(addWord).toHaveBeenCalledExactlyOnceWith({ themeName: "Animals", wordType: "nouns", language: "es", newWord: "cat", existingWords: ["dog"] });
     await act(async () => { resolve({ success: true, data: word }); expect(await pending).toEqual(word); });
     expect(result.current.isAdding).toBe(false); expect(result.current.error).toBeNull(); expect(result.current.newWordInput).toBe(" cat ");
   });

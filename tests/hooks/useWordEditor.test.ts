@@ -85,7 +85,7 @@ describe("word editor generation state", () => {
     act(() => result.current.showRegenerateConfirm("dog"));
     mocks.regenerate.mockResolvedValue({ success: true, data: { answer: "el perro", wrongAnswers: word.wrongAnswers } });
     await act(async () => { await expect(result.current.regenerateAnswersForWord("Animals", "nouns", "es")).resolves.toEqual({ answer: "el perro", wrongAnswers: word.wrongAnswers }); });
-    expect(mocks.regenerate).toHaveBeenCalledWith({ themeName: "Animals", wordType: "nouns", newWord: "dog" });
+    expect(mocks.regenerate).toHaveBeenCalledWith({ themeName: "Animals", wordType: "nouns", language: "es", newWord: "dog" });
     expect(result.current.isRegenerating).toBe(false);
     mocks.regenerate.mockResolvedValue({ success: false, error: "Unavailable" });
     await act(async () => { await expect(result.current.regenerateAnswersForWord("Animals", "nouns", "es")).rejects.toThrow("Unavailable"); });

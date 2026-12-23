@@ -23,6 +23,10 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(queryMock),
 }));
 
+vi.mock("@/app/components/LearningLanguageSetting", () => ({
+  LearningLanguageSetting: () => null,
+}));
+
 vi.mock("@/hooks/useSyncUser", () => ({
   useSyncUser: vi.fn(),
 }));
@@ -41,6 +45,7 @@ vi.mock("@/hooks/useChallengeLobby", () => ({
     handleContinueSoloPractice: handleContinueSoloPracticeMock,
     navigateToThemes: navigateToThemesMock,
     themes: [],
+    viewer: { learningLanguage: "es" },
     showSoloPracticeModal: showSoloPracticeModalMock,
   }),
 }));

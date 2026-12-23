@@ -29,6 +29,7 @@ describe("useGenerateMore", () => {
     expect(generateMoreWordsMock).toHaveBeenCalledWith({
       themeName: "Animals",
       wordType: "nouns",
+      language: "es",
       count: 10,
       existingWords: ["cat"],
     });
@@ -63,6 +64,7 @@ describe("useGenerateMore", () => {
     expect(generateMoreWordsMock).toHaveBeenCalledWith({
       themeName: "Animals",
       wordType: "nouns",
+      language: "es",
       count: GENERATE_MORE_PICK_AND_PRUNE_WORD_COUNT,
       existingWords: ["cat"],
     });

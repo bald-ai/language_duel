@@ -16,12 +16,12 @@ describe("sentence editor repair projection", () => {
   it.each([
     ["empty English", { englishPrompt: " " }, "englishHasIssue", "English prompt issue"],
     ["long English", { englishPrompt: "a".repeat(201) }, "englishHasIssue", "English prompt issue"],
-    ["empty Spanish", { targetSentence: " " }, "targetSentenceHasIssue", "Spanish sentence missing"],
-    ["short Spanish", { targetSentence: "Yo" }, "targetSentenceHasIssue", "Spanish sentence issue"],
-    ["long Spanish", { targetSentence: "uno dos tres cuatro cinco seis siete ocho nueve" }, "targetSentenceHasIssue", "Spanish sentence issue"],
-    ["punctuation", { targetSentence: "Yo, como" }, "targetSentenceHasIssue", "Spanish sentence issue"],
-    ["long token", { targetSentence: `Yo ${"a".repeat(33)}` }, "targetSentenceHasIssue", "Spanish sentence issue"],
-    ["unaligned meanings", { wordMeanings: ["I"] }, "targetSentenceHasIssue", "Word meanings must match the Spanish words"],
+    ["empty target sentence", { targetSentence: " " }, "targetSentenceHasIssue", "Sentence missing"],
+    ["short target sentence", { targetSentence: "Yo" }, "targetSentenceHasIssue", "Sentence issue"],
+    ["long target sentence", { targetSentence: "uno dos tres cuatro cinco seis siete ocho nueve" }, "targetSentenceHasIssue", "Sentence issue"],
+    ["punctuation", { targetSentence: "Yo, como" }, "targetSentenceHasIssue", "Sentence issue"],
+    ["long token", { targetSentence: `Yo ${"a".repeat(33)}` }, "targetSentenceHasIssue", "Sentence issue"],
+    ["unaligned meanings", { wordMeanings: ["I"] }, "targetSentenceHasIssue", "Word meanings must match the sentence"],
     ["invalid free position", { freeWordPositions: [2] }, "targetSentenceHasIssue", "Invalid free word position"],
   ] satisfies Array<[string, Partial<SentenceRoundInput>, string, string]>)("highlights %s on the affected round only", (_name, changes, field, message) => {
     const result = analyzeSentenceThemeIssues([round({ targetSentence: "Tu bebes" }), round(changes)]);

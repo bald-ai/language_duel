@@ -9,11 +9,11 @@ import { GoalThemeList } from "@/app/goals/components/GoalThemeList";
 import { GoalTimingPanel } from "@/app/goals/components/GoalTimingPanel";
 
 function goal(changes: Partial<GoalWithUsers> = {}): GoalWithUsers {
-  return { goal: { _id: "goal" as Id<"weeklyGoals">, mode: "shared", themes: [
+  return { goal: { _id: "goal" as Id<"weeklyGoals">, creatorLanguage: "es", partnerLanguage: "fr", mode: "shared", themes: [
     { themeId: "a" as Id<"themes">, themeName: "Animals", creatorCompleted: true, partnerCompleted: false },
     { themeId: "b" as Id<"themes">, themeName: "Basics", creatorCompleted: true, partnerCompleted: true },
   ] }, mode: "shared", creator: { _id: "creator", name: "Alice" }, partner: { _id: "partner", name: "Bob" },
-    viewerRole: "creator", lockState: "none", effectiveStatus: "locked", miniBossStatus: "unavailable", bigBossStatus: "unavailable", completedThemeCount: 1, canEditEndDate: true, ...changes } as GoalWithUsers;
+    viewerRole: "creator", viewerLanguage: "es", lockState: "none", effectiveStatus: "locked", miniBossStatus: "unavailable", bigBossStatus: "unavailable", completedThemeCount: 1, canEditEndDate: true, ...changes } as GoalWithUsers;
 }
 
 describe("weekly goal panel presentation", () => {
@@ -75,7 +75,7 @@ describe("weekly goal panel presentation", () => {
   });
   it("renders shared progress relative to the viewer and marks completed themes", () => {
     const toggle = vi.fn();
-    render(<GoalThemeList themes={goal().goal.themes} mode="shared" viewerRole="partner" isEditing={false} canToggle={true} onToggle={toggle} onRemove={vi.fn()} />);
+    render(<GoalThemeList languageGaps={[]} themes={goal().goal.themes} mode="shared" viewerRole="partner" isEditing={false} canToggle={true} onToggle={toggle} onRemove={vi.fn()} />);
     expect(screen.getByTestId("goal-theme-a").textContent).toContain("You: —");
     expect(within(screen.getByTestId("goal-theme-a")).getByText("Partner: ✓")).toBeInTheDocument();
     expect(screen.getByText("Basics")).toHaveStyle({ textDecoration: "line-through" });

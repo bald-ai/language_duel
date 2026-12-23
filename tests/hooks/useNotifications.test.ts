@@ -42,7 +42,7 @@ describe("notification data and endpoint actions", () => {
     call.mockResolvedValue(response);
     const id = "notification_123" as Id<"notifications">;
     await expect(hook.result.current.actions[actionName](id, "es")).resolves.toEqual(expected);
-    expect(call).toHaveBeenCalledExactlyOnceWith({ notificationId: id });
+    expect(call).toHaveBeenCalledExactlyOnceWith({ notificationId: id, ...(actionName === "acceptChallenge" ? { language: "es" } : {}) });
     const error = new Error("Notification no longer available"); call.mockRejectedValue(error);
     await expect(hook.result.current.actions[actionName](id, "es")).rejects.toBe(error);
     expect(call).toHaveBeenCalledTimes(2);

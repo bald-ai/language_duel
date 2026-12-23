@@ -4,6 +4,7 @@ import type { ComponentProps } from "react";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { WordEntry } from "@/lib/types";
 import { ThemeDetail, type ThemeDetailTheme } from "@/app/themes/components/ThemeDetail";
+import { draftLanguageBar } from "@/tests/testUtils/languageFixtures";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
@@ -43,6 +44,7 @@ function makeProps(overrides?: Partial<ComponentProps<typeof ThemeDetail>>) {
 
   const props: ComponentProps<typeof ThemeDetail> = {
     theme: baseTheme as ThemeDetailTheme,
+    languageBar: draftLanguageBar("words"),
     localWords: [
       {
         word: "cat",

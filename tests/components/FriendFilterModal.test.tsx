@@ -6,7 +6,7 @@ import { FriendFilterModal } from "@/app/themes/components/FriendFilterModal";
 it("opens the filter choices, reports friend identity and supports an empty friend list", () => {
   const props = {
     isOpen: false,
-    friends: [{ friendshipId: "friendship" as Id<"friends">, friendId: "friend" as Id<"users">, nickname: "Bee", discriminator: 4321, createdAt: 1, isOnline: true }],
+    friends: [{ friendshipId: "friendship" as Id<"friends">, friendId: "friend" as Id<"users">, nickname: "Bee", discriminator: 4321, createdAt: 1, isOnline: true, learningLanguage: "es" as const }],
     onSelectFriend: vi.fn(), onShowAll: vi.fn(), onShowMyThemes: vi.fn(), onClose: vi.fn(),
   };
   const view = render(<FriendFilterModal {...props} />);

@@ -1,21 +1,23 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Doc, Id } from "@/convex/_generated/dataModel";
+import type { Id } from "@/convex/_generated/dataModel";
 import { useDuelPhaseState } from "@/app/duel/[duelId]/hooks/useDuelPhaseState";
 import { TRANSITION_COUNTDOWN_SECONDS } from "@/lib/duelConstants";
-import { sameLanguageDuel } from "@/tests/testUtils/languageFixtures";
+import type { ViewerSafeDuel } from "@/convex/helpers/viewerSafeDuel";
+import { viewerSafeDuel } from "@/tests/testUtils/languageFixtures";
 
-function duel(): Doc<"duels"> {
-  return { duelDifficultyPreset: "easy",
-    _id: "duel" as Id<"duels">, _creationTime: 1, challengerId: "viewer" as Id<"users">,
+function duel(): ViewerSafeDuel {
+  return viewerSafeDuel({ duelDifficultyPreset: "easy",
+    _id: "duel" as Id<"duels">, challengerId: "viewer" as Id<"users">,
     opponentId: "peer" as Id<"users">, themeIds: ["theme" as Id<"themes">], sourceType: "normal",
     duelMode: "pvp", status: "active", createdAt: 1, currentItemIndex: 0, itemOrder: [0, 1],
     challengerAnswered: false, opponentAnswered: false, challengerScore: 0, opponentScore: 0,
-    seed: 1, hintPoolUsed: [], sentenceHintPoolUsed: [], currentQuestionHintFired: false,
-    ...sameLanguageDuel({ sessionItems: ["cat", "dog"].map((word, index) => ({ kind: "word", word, answer: index ? "perro" : "gato",
-      wrongAnswers: ["casa", "mesa", "pan"], themeId: "theme" as Id<"themes">, themeName: "Animals" })), duelQuestions: ["gato", "perro"].map(answer => ({ kind: "word", options: [answer, "casa", "mesa", "pan"],
-      correctOption: answer, difficulty: "easy", points: 1 })) }),
-  };
+    hintPoolUsed: [], sentenceHintPoolUsed: [], currentQuestionHintFired: false,
+    sessionItems: ["cat", "dog"].map((word, index) => ({ kind: "word", word, answer: index ? "perro" : "gato",
+      wrongAnswers: ["casa", "mesa", "pan"], themeId: "theme" as Id<"themes">, themeName: "Animals" })),
+    duelQuestions: ["gato", "perro"].map(answer => ({ kind: "word", options: [answer, "casa", "mesa", "pan"],
+      correctOption: answer, difficulty: "easy", points: 1, answerRevealedToViewer: true })),
+  });
 }
 afterEach(() => vi.useRealTimers());
 
@@ -24,7 +26,7 @@ describe("duel answer phase transitions", () => {
     vi.useFakeTimers();
     const initial = duel();
     const { result, rerender } = renderHook(props => useDuelPhaseState(props), {
-      initialProps: { duel: initial, index: 0, theirLastAnswer: "casa" },
+      initialProps: { duel: initial, index: 0, theirLastAnswer: "casa", theirName: "Peer" },
     });
     expect(result.current.phase).toBe("answering");
     act(() => {
@@ -32,7 +34,7 @@ describe("duel answer phase transitions", () => {
       result.current.setIsLocked(true);
       result.current.lockedAnswerRef.current = "gato";
     });
-    rerender({ duel: { ...initial, currentItemIndex: 1 }, index: 1, theirLastAnswer: "casa" });
+    rerender({ duel: { ...initial, currentItemIndex: 1 }, index: 1, theirLastAnswer: "casa", theirName: "Peer" });
     expect(result.current.phase).toBe("transition");
     expect(result.current.frozenData).toMatchObject({ word: "cat", itemIndex: 0, selectedAnswer: "gato", opponentAnswer: "casa" });
     expect(result.current.countdown).toBe(TRANSITION_COUNTDOWN_SECONDS);
@@ -50,10 +52,10 @@ describe("duel answer phase transitions", () => {
   it("freezes a timed-out question even without an answer", () => {
     const initial = duel();
     const { result, rerender } = renderHook(props => useDuelPhaseState(props), {
-      initialProps: { duel: initial, index: 0, theirLastAnswer: null as string | null },
+      initialProps: { duel: initial, index: 0, theirLastAnswer: null as string | null, theirName: "Peer" },
     });
     result.current.hasTimedOutRef.current = true;
-    rerender({ duel: { ...initial, currentItemIndex: 1 }, index: 1, theirLastAnswer: null });
+    rerender({ duel: { ...initial, currentItemIndex: 1 }, index: 1, theirLastAnswer: null, theirName: "Peer" });
     expect(result.current.phase).toBe("transition");
     expect(result.current.frozenData).toMatchObject({ word: "cat", selectedAnswer: null, opponentAnswer: null });
   });
@@ -62,16 +64,16 @@ describe("duel answer phase transitions", () => {
     vi.useFakeTimers();
     const initial = duel();
     const { result, rerender } = renderHook(props => useDuelPhaseState(props), {
-      initialProps: { duel: initial, index: 0, theirLastAnswer: null },
+      initialProps: { duel: initial, index: 0, theirLastAnswer: null, theirName: "Peer" },
     });
     act(() => result.current.setSelectedAnswer("gato"));
     act(() => vi.advanceTimersByTime(3500));
-    rerender({ duel: { ...initial, currentItemIndex: 1 }, index: 1, theirLastAnswer: null });
+    rerender({ duel: { ...initial, currentItemIndex: 1 }, index: 1, theirLastAnswer: null, theirName: "Peer" });
     expect(result.current.phase).toBe("answering");
     expect(result.current.selectedAnswer).toBeNull();
     expect(result.current.frozenData).toBeNull();
     expect(result.current.countdown).toBeNull();
-    rerender({ duel: { ...initial, currentItemIndex: 1, status: "completed" }, index: 1, theirLastAnswer: null });
+    rerender({ duel: { ...initial, currentItemIndex: 1, status: "completed" }, index: 1, theirLastAnswer: null, theirName: "Peer" });
     expect(result.current.duelDuration).toBe(3);
   });
 });

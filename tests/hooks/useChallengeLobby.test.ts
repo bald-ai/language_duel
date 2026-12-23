@@ -18,14 +18,14 @@ vi.mock("convex/react", () => ({
   useQuery: (ref: Parameters<typeof getFunctionName>[0], args: unknown) => {
     const name = getFunctionName(ref); state.calls(name, args);
     if (args === "skip") return undefined;
-    if (name === "users:getCurrentUser") return { _id: "viewer", name: "Alice" };
-    if (name === "themes:getThemes") return [{ _id: "theme", name: "Animals", contentType: "word", words: [{ word: "cat" }] }];
+    if (name === "users:getCurrentUser") return { _id: "viewer", name: "Alice", learningLanguage: "es" };
+    if (name === "themes:getThemes") return [{ _id: "theme", name: "Animals", contentType: "word", words: [{ word: "cat", versions: { es: {} } }] }];
     if (name === "challenges:getChallenge") return null;
     return [];
   },
 }));
 beforeEach(() => { vi.clearAllMocks(); state.mutations.clear(); });
-const options = { opponentId: "viewer" as Id<"users">, themeIds: ["theme"] as Id<"themes">[], duelDifficultyPreset: "hard" as const, duelMode: "pvp" as const };
+const options = { opponentId: "viewer" as Id<"users">, themeIds: ["theme"] as Id<"themes">[], languages: { challenger: "es" as const, opponent: "fr" as const }, duelDifficultyPreset: "hard" as const, duelMode: "pvp" as const };
 
 it("loads on opening, launches a self duel, and exposes joining only while the request is pending", async () => {
   const h = renderHook(useChallengeLobby);
@@ -41,20 +41,20 @@ it("loads on opening, launches a self duel, and exposes joining only while the r
   expect(h.result.current.showChallengeModal).toBe(false);
   expect(state.push).not.toHaveBeenCalled();
   await act(async () => { finish({ duelId: "self_duel" }); await pending; });
-  expect(state.mutations.get("challenges:createSelfDuel")).toHaveBeenCalledExactlyOnceWith({ themeIds: ["theme"], duelDifficultyPreset: "hard" });
+  expect(state.mutations.get("challenges:createSelfDuel")).toHaveBeenCalledExactlyOnceWith({ themeIds: ["theme"], language: "es", duelDifficultyPreset: "hard" });
   expect(state.mutations.get("challenges:createChallenge")).not.toHaveBeenCalled();
   expect(state.push).toHaveBeenCalledExactlyOnceWith("/duel/self_duel");
   expect(h.result.current.isJoiningDuel).toBe(false);
 });
 
 it("reports failed self-duel creation and clears joining without navigating", async () => {
-  const failure = new Error("offline");
+  const failure = new Error("ANIMALS still needs French");
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   const h = renderHook(useChallengeLobby);
   act(() => h.result.current.openChallengeModal(options.opponentId));
   state.mutations.get("challenges:createSelfDuel")!.mockRejectedValueOnce(failure);
   await act(async () => h.result.current.handleCreateChallenge(options));
-  expect(state.error).toHaveBeenCalledWith("Failed to start duel. Please try again.");
+  expect(state.error).toHaveBeenCalledWith("ANIMALS still needs French");
   expect(log).toHaveBeenCalledWith("Failed to start self-duel:", failure);
   expect(h.result.current.isJoiningDuel).toBe(false);
   expect(state.push).not.toHaveBeenCalled();
@@ -90,9 +90,9 @@ it("launches solo practice or opens themes and closes the source modal", () => {
   const h = renderHook(useChallengeLobby);
   act(() => h.result.current.openSoloPracticeModal());
   expect(h.result.current.showSoloPracticeModal).toBe(true);
-  act(() => h.result.current.handleContinueSoloPractice(options.themeIds, "practice_only"));
+  act(() => h.result.current.handleContinueSoloPractice(options.themeIds, "practice_only", undefined, "fr"));
   expect(h.result.current.showSoloPracticeModal).toBe(false);
-  expect(state.push.mock.calls[0][0]).toMatch(/^\/solo\/[^/]+\?themeId=theme&themeIds=theme$/);
+  expect(state.push.mock.calls[0][0]).toMatch(/^\/solo\/[^/]+\?themeId=theme&themeIds=theme&language=fr$/);
   act(() => h.result.current.openChallengeModal());
   act(() => h.result.current.navigateToThemes());
   expect(h.result.current.showChallengeModal).toBe(false);

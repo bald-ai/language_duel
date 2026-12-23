@@ -3,14 +3,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useChallengeWizard } from "@/app/components/modals/useChallengeWizard";
 
-const viewer = { nickname: "Me", _id: "me" as Id<"users">, name: "Me" };
-const friend = { nickname: "Friend", _id: "friend" as Id<"users">, name: "Friend" };
+const viewer = { nickname: "Me", _id: "me" as Id<"users">, name: "Me", learningLanguage: "es" as const };
+const friend = { nickname: "Friend", _id: "friend" as Id<"users">, name: "Friend", learningLanguage: "es" as const };
 const wordId = "word" as Id<"themes">;
 const sentenceId = "sentence" as Id<"themes">;
 function input(overrides: Partial<Parameters<typeof useChallengeWizard>[0]> = {}) {
   return { viewer, users: [friend], themes: [
-    { _id: wordId, name: "Words", contentType: "word" as const, itemCount: 2 },
-    { _id: sentenceId, name: "Sentences", contentType: "sentence" as const, itemCount: 2 },
+    { _id: wordId, name: "Words", contentType: "word" as const, itemCount: 2, readyLanguages: ["es" as const] },
+    { _id: sentenceId, name: "Sentences", contentType: "sentence" as const, itemCount: 2, readyLanguages: ["es" as const] },
   ], onCreateChallenge: vi.fn(), isJoiningDuel: false, isCreatingChallenge: false, ...overrides };
 }
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
@@ -33,7 +33,7 @@ describe("challenge wizard selection and animation", () => {
     act(() => result.current.handleSelectMode("relay"));
     expect(result.current.steps).toEqual(["opponent", "theme", "mode", "confirm"]);
     act(() => result.current.handleCreateChallenge());
-    expect(props.onCreateChallenge).toHaveBeenCalledWith({ opponentId: friend._id, themeIds: [wordId, sentenceId], duelMode: "relay", duelDifficultyPreset: undefined });
+    expect(props.onCreateChallenge).toHaveBeenCalledWith({ opponentId: friend._id, themeIds: [wordId, sentenceId], languages: { challenger: "es", opponent: "es" }, duelMode: "relay", duelDifficultyPreset: undefined });
     act(() => result.current.handleBack());
     expect(result.current.activeStep).toBe("mode");
     act(() => result.current.handleNext());

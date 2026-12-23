@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { ThemeDetail, type ThemeDetailTheme } from "@/app/themes/components/ThemeDetail";
 import type { Id } from "@/convex/_generated/dataModel";
+import { draftLanguageBar } from "@/tests/testUtils/languageFixtures";
 
 const baseTheme = {
   _id: "theme_1" as Id<"themes">,
@@ -27,6 +28,7 @@ function renderThemeDetail(isSaving: boolean) {
   return render(
     <ThemeDetail
       theme={baseTheme as ThemeDetailTheme}
+      languageBar={draftLanguageBar("words")}
       localWords={[baseWord]}
       onThemeNameChange={vi.fn()}
       onDeleteWord={vi.fn()}

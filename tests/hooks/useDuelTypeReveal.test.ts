@@ -5,7 +5,7 @@ import type { FrozenData } from "@/app/duel/[duelId]/components/DuelView";
 
 const question: FrozenData = {
   word: "cat", correctAnswer: "gato", shuffledAnswers: ["perro", "mesa", "casa", "None"],
-  selectedAnswer: "None", opponentAnswer: null, itemIndex: 0, hasNoneOption: true,
+  selectedAnswer: "None", opponentAnswer: null, partnerAnswer: null, itemIndex: 0, hasNoneOption: true,
   difficulty: { level: "easy", points: 1 },
 };
 beforeEach(() => vi.useFakeTimers());

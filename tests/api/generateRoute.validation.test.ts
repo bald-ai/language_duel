@@ -36,6 +36,7 @@ describe("/api/generate request validation", () => {
     const response = await POST(
       createJsonRequest({
         type: "theme",
+        language: "es",
         themeName: "Animals",
         history: "not-an-array",
       })
@@ -51,6 +52,7 @@ describe("/api/generate request validation", () => {
     const response = await POST(
       createJsonRequest({
         type: "theme",
+        language: "es",
         themeName: "Animals",
         history: [],
       })
@@ -69,6 +71,7 @@ describe("/api/generate request validation", () => {
   it("parseGenerateRequest defaults wordCount to DEFAULT_THEME_WORD_COUNT when omitted", () => {
     const result = parseGenerateRequest({
       type: "theme",
+      language: "es",
       themeName: "Animals",
       history: [],
     });
@@ -82,6 +85,7 @@ describe("/api/generate request validation", () => {
   it("parseGenerateRequest rejects invalid wordType", () => {
     const result = parseGenerateRequest({
       type: "theme",
+      language: "es",
       themeName: "Animals",
       wordType: "prepositions",
       history: [],
@@ -94,6 +98,7 @@ describe("/api/generate request validation", () => {
   it("parseGenerateRequest accepts adjective wordType", () => {
     const result = parseGenerateRequest({
       type: "theme",
+      language: "es",
       themeName: "Feelings",
       wordType: "adjectives",
       history: [],
@@ -108,6 +113,7 @@ describe("/api/generate request validation", () => {
   it("parseGenerateRequest accepts adverb wordType", () => {
     const result = parseGenerateRequest({
       type: "theme",
+      language: "es",
       themeName: "Routines",
       wordType: "adverbs",
       history: [],
@@ -122,6 +128,7 @@ describe("/api/generate request validation", () => {
   it("parseGenerateRequest accepts add-sentence-round payloads", () => {
     const result = parseGenerateRequest({
       type: "add-sentence-round",
+      language: "es",
       themeName: "Animals",
       englishPrompt: " The cat sleeps ",
       existingEnglishPrompts: ["The dog runs"],
@@ -138,6 +145,7 @@ describe("/api/generate request validation", () => {
     const response = await POST(
       createJsonRequest({
         type: "theme",
+        language: "es",
         themeName: "Animals",
         wordCount: 21,
       })
@@ -153,6 +161,7 @@ describe("/api/generate request validation", () => {
     const response = await POST(
       createJsonRequest({
         type: "theme",
+        language: "es",
         themeName: "Animals",
         wordCount: 3,
       })
@@ -168,6 +177,7 @@ describe("/api/generate request validation", () => {
     const response = await POST(
       createJsonRequest({
         type: "theme",
+        language: "es",
         themeName: "Animals",
         wordCount: 2.5,
       })
@@ -183,6 +193,7 @@ describe("/api/generate request validation", () => {
     const response = await POST(
       createJsonRequest({
         type: "generate-more-words",
+        language: "es",
         themeName: "Animals",
         count: 999,
         existingWords: ["cat"],
@@ -199,6 +210,7 @@ describe("/api/generate request validation", () => {
     const response = await POST(
       createJsonRequest({
         type: "field",
+        language: "es",
         fieldType: "wrong",
         themeName: "Animals",
         currentWord: "cat",

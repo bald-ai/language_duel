@@ -61,6 +61,7 @@ function setupController(initialLocalWords: WordEntry[]) {
     useThemeGenerationController({
       language: "es",
       selectedTheme: existingTheme,
+      selectedThemeState: null,
       selectedWordType: "nouns",
       localWords,
       setLocalWords,
@@ -112,6 +113,7 @@ describe("useThemeGenerationController existing-theme Pick & Prune flow", () => 
       themeName: "Animals",
       themePrompt: undefined,
       wordType: "nouns",
+      language: "es",
       wordCount: PICK_AND_PRUNE_WORD_COUNT,
     });
     expect(setViewMode).toHaveBeenLastCalledWith(VIEW_MODES.PICK_AND_PRUNE_REVIEW);

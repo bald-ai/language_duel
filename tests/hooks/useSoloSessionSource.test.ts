@@ -155,13 +155,13 @@ describe("solo source entry gates and query precedence", () => {
     [undefined, "loading", "Preparing lesson"],
     [[], "invalid", "Theme not found"],
   ])("handles an ad-hoc list of %j", (themes, status, statusMessage) => {
-    searchParams = { themeId: "theme_1" };
+    searchParams = { themeId: "theme_1", language: "es" };
     const { result } = sourceWith({ getThemes: themes });
     expect(result.current).toMatchObject({ status, statusMessage, isSessionReady: false, sessionItems: [] });
   });
 
   it("retains requested order for mixed content and filters empty theme ids", () => {
-    searchParams = { themeId: "ignored", themeIds: ",theme_2,,theme_1,", confidence: "1,2", duration: "30", returnTo: "/goals", returnLabel: "My goals" };
+    searchParams = { language: "es", themeId: "ignored", themeIds: ",theme_2,,theme_1,", confidence: "1,2", duration: "30", returnTo: "/goals", returnLabel: "My goals" };
     const { result } = sourceWith({ getThemes: [sentenceTheme, wordTheme] });
     expect(result.current).toMatchObject({ status: "ready", statusMessage: "", isSessionReady: true,
       requestedThemeIds: ["theme_2", "theme_1"], returnTo: "/goals", returnLabel: "My goals", confidenceParam: "1,2", durationParam: "30" });
@@ -172,7 +172,7 @@ describe("solo source entry gates and query precedence", () => {
   });
 
   it("rejects partial theme resolution and sanitizes external return routes", () => {
-    searchParams = { themeIds: "theme_1,missing", returnTo: "https://outside.test", returnLabel: "" };
+    searchParams = { language: "es", themeIds: "theme_1,missing", returnTo: "https://outside.test", returnLabel: "" };
     const { result } = sourceWith({ getThemes: [sentenceTheme] });
     expect(result.current).toMatchObject({ status: "invalid", statusMessage: "Theme not found", isSessionReady: false, returnTo: "/", returnLabel: "Back to Home" });
   });

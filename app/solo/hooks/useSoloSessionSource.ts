@@ -18,7 +18,7 @@ import {
   isLearningLanguage,
   type LearningLanguage,
 } from "@/lib/languages";
-import { isThemeReadyForLanguage, type ThemeItems } from "@/lib/themes/languageVersions";
+import { countItemsWithLanguage, getThemeItems, type ThemeItems } from "@/lib/themes/languageVersions";
 
 /**
  * Ad-hoc Solo Practice, weekly-goal practice, persisted boss sessions, and
@@ -205,7 +205,9 @@ function resolveSoloSourceState(
   if (!requestedLanguage) return sourceState("invalid", "No language selected");
   if (input.allThemes === undefined) return sourceState("loading", loadingMessage);
   if (themes.length !== input.requestedThemeIds.length) return sourceState("invalid", "Theme not found");
-  const unreadyTheme = themes.find((theme) => !isThemeReadyForLanguage(theme, requestedLanguage));
+  const unreadyTheme = themes.find(
+    (theme) => countItemsWithLanguage(theme, requestedLanguage) < getThemeItems(theme).length
+  );
   if (unreadyTheme) {
     return sourceState("invalid", `"${unreadyTheme.name}" still needs ${getLanguageName(requestedLanguage)}`);
   }

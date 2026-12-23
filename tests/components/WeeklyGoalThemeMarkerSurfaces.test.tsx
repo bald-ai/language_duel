@@ -27,7 +27,7 @@ function pickerTheme(id: string, name: string) {
     _id: id as Id<"themes">,
     name,
     contentType: "word" as const,
-    itemCount: 1,
+    itemCount: 1, readyLanguages: ["es" as const],
   };
 }
 
@@ -59,7 +59,7 @@ describe("weekly goal theme markers", () => {
 
   it("marks weekly-goal themes in the solo theme selector", () => {
     render(
-      <ThemeSelector
+      <ThemeSelector requiredLanguages={["es"]}
         themes={[
           pickerTheme("theme_1", "Animals"),
           pickerTheme("theme_2", "Travel"),
@@ -78,7 +78,7 @@ describe("weekly goal theme markers", () => {
   it("marks weekly-goal themes in the duel theme selector", () => {
     render(
       <ChallengeModal
-        users={[{ _id: "user_1" as Id<"users">, nickname: "Misha" }]}
+        users={[{ _id: "user_1" as Id<"users">, nickname: "Misha", learningLanguage: "es" as const }]}
         viewer={null}
         themes={[
           pickerTheme("theme_1", "Animals"),

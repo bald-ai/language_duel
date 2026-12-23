@@ -54,6 +54,7 @@ vi.mock("sonner", () => ({
 }));
 
 import { useSentenceThemeController } from "@/app/themes/hooks/useSentenceThemeController";
+import { toEditedRows } from "@/lib/themes/languageVersions";
 import { themeSentence } from "@/tests/testUtils/languageFixtures";
 
 function resetMockFns() {
@@ -88,6 +89,9 @@ const sentenceRounds: (SentenceRoundInput & { wordMeanings: string[]; freeWordPo
   },
 ];
 
+/** The saved rounds as editor rows, which remember the English they came from. */
+const editorRounds = toEditedRows(sentenceRounds);
+
 function makeSavedSentenceTheme(overrides: Partial<ThemeWithOwner> = {}): ThemeWithOwner {
   return {
     _id: "theme_1" as Id<"themes">,
@@ -95,7 +99,7 @@ function makeSavedSentenceTheme(overrides: Partial<ThemeWithOwner> = {}): ThemeW
     name: "ANIMALS",
     description: "Sentence practice",
     contentType: "sentence",
-    sentenceRounds,
+    sentenceRounds: sentenceRounds.map((round) => themeSentence(round)),
     createdAt: 1,
     ownerId: "user_1" as Id<"users">,
     visibility: "private",
@@ -303,6 +307,7 @@ describe("useSentenceThemeController add sentence", () => {
 
     expect(mocks.addSentenceRound).toHaveBeenCalledWith({
       themeName: "ANIMALS",
+      language: "es",
       englishPrompt: "The dog runs",
       existingEnglishPrompts: ["The cat sleeps"],
       existingTargetSentences: ["El gato duerme"],
@@ -406,6 +411,7 @@ describe("useSentenceThemeController generate-more Pick & Prune review", () => {
 
     expect(mocks.generateMoreSentenceRounds).toHaveBeenCalledWith({
       themeName: "ANIMALS",
+      language: "es",
       roundCount: SENTENCE_GENERATE_MORE_PICK_AND_PRUNE_ROUND_COUNT,
       existingTargetSentences: ["El gato duerme"],
     });
@@ -482,6 +488,7 @@ describe("useSentenceThemeController generate-more Pick & Prune review", () => {
 
     expect(mocks.generateMoreSentenceRounds).toHaveBeenCalledWith({
       themeName: "ANIMALS",
+      language: "es",
       roundCount: SENTENCE_GENERATE_MORE_PICK_AND_PRUNE_ROUND_COUNT,
       existingTargetSentences: ["El gato duerme", "Leo libros"],
     });
@@ -601,13 +608,13 @@ describe("sentence field editing and audio refresh", () => {
     act(() => result.current.handleEditField(0, field));
     expect(result.current.editField?.initialValue).toBe(field === "english" ? sentenceRounds[0].englishPrompt : sentenceRounds[0].targetSentence);
     act(() => result.current.handleEditFieldSave(result.current.editField!.initialValue));
-    expect(result.current.localRounds).toEqual(sentenceRounds); expect(result.current.editField).toBeNull();
+    expect(result.current.localRounds).toEqual(editorRounds); expect(result.current.editField).toBeNull();
   });
   it("resets meanings and audio after an English edit but preserves the free Spanish words", () => {
     const { result } = setup();
     act(() => result.current.handleEditField(0, "english"));
     act(() => result.current.handleEditFieldSave("A sleeping cat"));
-    expect(result.current.localRounds[0]).toEqual({ englishPrompt: "A sleeping cat", targetSentence: "El gato duerme", wordMeanings: ["placeholder", "placeholder", "placeholder"], freeWordPositions: [1], distractors: sentenceRounds[0].distractors });
+    expect(result.current.localRounds[0]).toEqual({ englishPrompt: "A sleeping cat", targetSentence: "El gato duerme", wordMeanings: ["placeholder", "placeholder", "placeholder"], freeWordPositions: [1], distractors: sentenceRounds[0].distractors, sourcePrompt: "The cat sleeps" });
     expect(sentenceRounds[0].ttsStorageId).toBe("storage_1");
   });
   it("keeps free words when only Spanish whitespace changes but invalidates the old audio", () => {
@@ -623,11 +630,11 @@ describe("sentence field editing and audio refresh", () => {
     expect(result.current.editField?.initialValue).toBe(sentenceRounds[0].distractors[index ?? 0]);
     act(() => result.current.handleEditFieldSave("nuevo"));
     const expected = [...sentenceRounds[0].distractors]; expected[index ?? 0] = "nuevo";
-    expect(result.current.localRounds[0]).toEqual({ ...sentenceRounds[0], distractors: expected });
+    expect(result.current.localRounds[0]).toEqual({ ...editorRounds[0], distractors: expected });
   });
   it("allows editing a round before it has generated audio", () => {
     const { ttsStorageId: _audio, ...round } = sentenceRounds[0];
-    const { result } = setup(makeSavedSentenceTheme({ sentenceRounds: [round] }));
+    const { result } = setup(makeSavedSentenceTheme({ sentenceRounds: [themeSentence(round)] }));
     act(() => result.current.handleEditField(0, "english"));
     act(() => result.current.handleEditFieldSave("Changed prompt"));
     expect(result.current.localRounds[0].englishPrompt).toBe("Changed prompt");
@@ -642,11 +649,11 @@ describe("sentence field editing and audio refresh", () => {
   ] as const)("refreshes saved audio and reports %j", async (response, severity, message) => {
     mocks.generateThemeTTS.mockResolvedValue(response);
     const refreshedRounds = [{ ...sentenceRounds[0], ttsStorageId: "fresh" as Id<"_storage"> }];
-    mocks.convexQuery.mockResolvedValue(makeSavedSentenceTheme({ sentenceRounds: refreshedRounds }));
+    mocks.convexQuery.mockResolvedValue(makeSavedSentenceTheme({ sentenceRounds: refreshedRounds.map((round) => themeSentence(round)) }));
     const { result } = setup();
     await act(async () => result.current.handleGenerateSentenceTTS());
-    expect(mocks.generateThemeTTS).toHaveBeenCalledExactlyOnceWith({ themeId: "theme_1" });
-    expect(result.current.localRounds).toEqual(refreshedRounds);
+    expect(mocks.generateThemeTTS).toHaveBeenCalledExactlyOnceWith({ themeId: "theme_1", language: "es" });
+    expect(result.current.localRounds).toEqual(toEditedRows(refreshedRounds));
     expect(result.current.isTTSUpToDate).toBe(true); expect(result.current.isGeneratingTTS).toBe(false);
     expect(severity === "success" ? mocks.toastSuccess : mocks.toastWarning).toHaveBeenCalledWith(message);
     act(() => result.current.handlePlaySentenceTTS(0, "El gato duerme", "fresh" as Id<"_storage">));
@@ -656,7 +663,7 @@ describe("sentence field editing and audio refresh", () => {
     mocks.generateThemeTTS.mockRejectedValue(new Error("Audio unavailable"));
     const { result } = setup();
     await act(async () => result.current.handleGenerateSentenceTTS());
-    expect(result.current.isGeneratingTTS).toBe(false); expect(result.current.localRounds).toEqual(sentenceRounds);
+    expect(result.current.isGeneratingTTS).toBe(false); expect(result.current.localRounds).toEqual(editorRounds);
     expect(mocks.toastError).toHaveBeenCalledWith("Audio unavailable"); expect(mocks.convexQuery).not.toHaveBeenCalled();
   });
   it("keeps the editor open after a failed save and closes only when retry succeeds", async () => {
@@ -667,7 +674,7 @@ describe("sentence field editing and audio refresh", () => {
     expect(result.current.selectedTheme?.name).toBe("RENAMED"); expect(result.current.isSaving).toBe(false);
     expect(onAfterSave).not.toHaveBeenCalled(); expect(mocks.toastError).toHaveBeenCalledWith("Save unavailable");
     await act(async () => result.current.handleSave());
-    expect(mocks.mutation).toHaveBeenLastCalledWith({ themeId: "theme_1", name: "RENAMED", sentenceRounds });
+    expect(mocks.mutation).toHaveBeenLastCalledWith({ themeId: "theme_1", name: "RENAMED", language: "es", sentenceRounds: editorRounds });
     expect(result.current.selectedState).toBeNull(); expect(onAfterSave).toHaveBeenCalledOnce();
   });
 });
@@ -688,8 +695,8 @@ describe("sentence audio responses after the editor changes", () => {
     const other = makeSavedSentenceTheme({ _id: "other" as Id<"themes">, name: "OTHER" });
     act(() => { result.current.handleCancel(); result.current.openSavedTheme(other); });
     await act(async () => { finish(stage === "generation" ? response : makeSavedSentenceTheme()); await work; });
-    expect(result.current.selectedState).toEqual({ kind: "saved", theme: other });
-    expect(result.current.localRounds).toEqual(sentenceRounds);
+    expect(result.current.selectedState).toEqual({ kind: "saved", theme: other, language: "es" });
+    expect(result.current.localRounds).toEqual(editorRounds);
     expect(mocks.toastSuccess).not.toHaveBeenCalled();
     expect(result.current.isGeneratingTTS).toBe(false);
   });

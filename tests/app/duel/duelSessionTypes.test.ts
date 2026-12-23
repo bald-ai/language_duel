@@ -19,6 +19,7 @@ const wordQuestion = {
   correctOption: "a",
   difficulty: "easy" as const,
   points: 1,
+  answerRevealedToViewer: true as const,
 };
 
 const sentenceQuestion = {
@@ -27,6 +28,7 @@ const sentenceQuestion = {
   targetSentence: "Hola",
   tilePool: ["Hola", "x", "y", "z"],
   tileMeanings: [null, null, null, null],
+  answerRevealedToViewer: true as const,
 };
 
 const wordItem = {

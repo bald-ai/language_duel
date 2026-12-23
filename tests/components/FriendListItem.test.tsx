@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { FriendListItem } from "@/app/notifications/components/FriendListItem";
 import type { FriendWithDetails } from "@/convex/friends";
 import type { Id } from "@/convex/_generated/dataModel";
-const friend: FriendWithDetails = { friendId: "friend" as Id<"users">, friendshipId: "friendship" as Id<"friends">, name: "Alice Example", nickname: "Al", discriminator: 12, createdAt: 1, isOnline: true };
+const friend: FriendWithDetails = { friendId: "friend" as Id<"users">, friendshipId: "friendship" as Id<"friends">, name: "Alice Example", nickname: "Al", discriminator: 12, createdAt: 1, isOnline: true, learningLanguage: "es" as const };
 function mount(overrides: Partial<FriendWithDetails> = {}, hasExistingGoal = false) {
   const onQuickDuel = vi.fn(), onRemoveFriend = vi.fn();
   const view = render(<FriendListItem friend={{ ...friend, ...overrides }} hasExistingGoal={hasExistingGoal} onQuickDuel={onQuickDuel} onRemoveFriend={onRemoveFriend} />);

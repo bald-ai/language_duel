@@ -1,10 +1,11 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getFunctionName } from "convex/server";
-import type { Doc, Id } from "@/convex/_generated/dataModel";
+import type { Id } from "@/convex/_generated/dataModel";
 import { SentenceBoard } from "@/app/duel/[duelId]/components/SentenceBoard";
 import { SENTENCE_TIMER_SECONDS } from "@/lib/themes/sentenceConstants";
-import { sameLanguageDuel } from "@/tests/testUtils/languageFixtures";
+import type { ViewerSafeDuel } from "@/convex/helpers/viewerSafeDuel";
+import { viewerSafeDuel } from "@/tests/testUtils/languageFixtures";
 const state = vi.hoisted(() => ({ mutations: new Map<string, ReturnType<typeof vi.fn>>(), error: vi.fn(), play: vi.fn(), playing: false }));
 vi.mock("convex/react", () => ({ useMutation: (ref: Parameters<typeof getFunctionName>[0]) => state.mutations.get(getFunctionName(ref)) }));
 vi.mock("sonner", () => ({ toast: { error: state.error } }));
@@ -13,13 +14,14 @@ const names = ["gameplay:answerSentenceRound", "gameplay:tapSentenceTile", "game
 const mutation = (name: string) => state.mutations.get(name)!;
 const sessionItem = { kind: "sentence" as const, englishPrompt: "I want coffee", tilePool: ["Quiero", "cafe", "pan"], themeId: "theme_1" as Id<"themes">, themeName: "Cafe", targetSentence: "Quiero cafe", wordMeanings: ["I want", "coffee"], freeWordPositions: [], distractors: ["pan"], ttsStorageId: "audio_1" as Id<"_storage"> };
 const question = { kind: "sentence" as const, englishPrompt: "I want coffee", tilePool: sessionItem.tilePool, answerRevealedToViewer: false };
-function progress(placedTileIndices: number[], completed = false): NonNullable<Doc<"duels">["sentenceProgress"]> {
+function progress(placedTileIndices: number[], completed = false): NonNullable<ViewerSafeDuel["sentenceProgress"]> {
   return [{ questionIndex: 0, role: "challenger", placedTileIndices, completed, mistakes: 0, finalized: false, failedConfirms: 0 }];
 }
-function duel(overrides: Partial<Doc<"duels">> = {}): Doc<"duels"> {
-  return { duelDifficultyPreset: "easy", _id: "duel_1" as Id<"duels">, _creationTime: 1, challengerId: "user_1" as Id<"users">, opponentId: "user_2" as Id<"users">, themeIds: [sessionItem.themeId], ...sameLanguageDuel({ sessionItems: [sessionItem], duelQuestions: [] }), itemOrder: [0], sourceType: "normal", duelMode: "pve", status: "active", currentItemIndex: 0, challengerAnswered: false, opponentAnswered: false, challengerScore: 0, opponentScore: 0, createdAt: 1, hintPoolUsed: [], sentenceHintPoolUsed: [], currentQuestionHintFired: false, questionStartTime: 10_000, ...overrides } as Doc<"duels">;
+function duel(overrides: Partial<ViewerSafeDuel> = {}): ViewerSafeDuel {
+  return viewerSafeDuel({ duelDifficultyPreset: "easy", _id: "duel_1" as Id<"duels">, challengerId: "user_1" as Id<"users">, opponentId: "user_2" as Id<"users">, themeIds: [sessionItem.themeId], sessionItems: [sessionItem],
+    duelQuestions: [], itemOrder: [0], sourceType: "normal", duelMode: "pve", status: "active", currentItemIndex: 0, challengerAnswered: false, opponentAnswered: false, challengerScore: 0, opponentScore: 0, createdAt: 1, hintPoolUsed: [], sentenceHintPoolUsed: [], currentQuestionHintFired: false, questionStartTime: 10_000, ...overrides });
 }
-function board(value: Doc<"duels">, other: Partial<Parameters<typeof SentenceBoard>[0]> = {}) {
+function board(value: ViewerSafeDuel, other: Partial<Parameters<typeof SentenceBoard>[0]> = {}) {
   return <SentenceBoard duel={value} sessionItem={sessionItem} question={question} viewerRole="challenger" {...other} />;
 }
 beforeEach(() => {

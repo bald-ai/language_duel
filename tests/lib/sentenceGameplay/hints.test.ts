@@ -51,14 +51,6 @@ describe("resolveSentenceHint", () => {
     expect(effect.revealedTiles).toEqual([]);
   });
 
-  it("remove_distractor skips already-eliminated indices", () => {
-    const effect = resolveSentenceHint("remove_distractor", {
-      ...baseArgs,
-      alreadyEliminated: [4],
-    });
-    expect(effect.eliminatedTileIndices).toEqual([]);
-  });
-
   it("reveal_tiles reveals min(2, tokenCount-1) slots, each carrying its valid tiles, +10s", () => {
     const effect = resolveSentenceHint("reveal_tiles", baseArgs);
     expect(effect.timerBonusSeconds).toBe(10);
@@ -77,7 +69,6 @@ describe("resolveSentenceHint", () => {
     const effect = resolveSentenceHint("reveal_tiles", {
       tilePool: ["Quiero", "cafe.", "leche"],
       targetSentence: "Quiero cafe.",
-      alreadyEliminated: [],
       seed: 7,
     });
     expect(effect.revealedTiles).toHaveLength(1);

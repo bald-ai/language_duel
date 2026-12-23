@@ -2,7 +2,8 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Id } from "@/convex/_generated/dataModel";
 import { RelayDuelView } from "@/app/duel/[duelId]/components/RelayDuelView";
-import type { RelaySafeDuel } from "@/app/duel/[duelId]/hooks/relaySessionTypes";
+import type { ViewerSafeDuel } from "@/convex/helpers/viewerSafeDuel";
+import { viewerSafeDuel } from "@/tests/testUtils/languageFixtures";
 
 const routerMocks = vi.hoisted(() => ({ push: vi.fn() }));
 const mutationMocks = vi.hoisted(() => ({
@@ -73,15 +74,15 @@ vi.mock("@/convex/_generated/api", () => ({
   },
 }));
 
-type ServedQuestion = RelaySafeDuel["relayServedQuestion"];
+type ServedQuestion = ViewerSafeDuel["relayServedQuestion"];
 
 const challenger = { _id: "user_1" as Id<"users">, name: "Alice", nickname: "Alice", discriminator: undefined, imageUrl: undefined };
 const opponent = { _id: "user_2" as Id<"users">, name: "Bob", nickname: "Bob", discriminator: undefined, imageUrl: undefined };
 
-function relayDuel(overrides: Partial<RelaySafeDuel> = {}): RelaySafeDuel {
-  return { duelQuestions: [],
+function relayDuel(overrides: Partial<ViewerSafeDuel> = {}): ViewerSafeDuel {
+  return viewerSafeDuel({
+    duelQuestions: [],
     _id: "duel_1" as Id<"duels">,
-    _creationTime: 1,
     challengerId: "user_1" as Id<"users">,
     opponentId: "user_2" as Id<"users">,
     themeIds: ["theme_1" as Id<"themes">],
@@ -103,7 +104,6 @@ function relayDuel(overrides: Partial<RelaySafeDuel> = {}): RelaySafeDuel {
     hintPoolUsed: [],
     sentenceHintPoolUsed: [],
     currentQuestionHintFired: false,
-    seed: 1,
     relayPicker: "challenger",
     relayPhase: "pick",
     relayResolvedIndices: [],
@@ -112,7 +112,7 @@ function relayDuel(overrides: Partial<RelaySafeDuel> = {}): RelaySafeDuel {
     relayServedQuestion: null,
     relayRemainingPositions: [0, 1],
     ...overrides,
-  } as RelaySafeDuel;
+  });
 }
 
 function maskedQuestion(): ServedQuestion {
@@ -136,11 +136,11 @@ function revealedQuestion(): ServedQuestion {
   } as ServedQuestion;
 }
 
-function sentenceDuel(overrides: Partial<RelaySafeDuel> = {}): RelaySafeDuel {
+function sentenceDuel(overrides: Partial<ViewerSafeDuel> = {}): ViewerSafeDuel {
   return relayDuel({
     sessionItems: [{ kind: "sentence", englishPrompt: "I eat", targetSentence: "Yo como", wordMeanings: ["I", "eat"], freeWordPositions: [], distractors: ["bebo", "leo", "duermo"], themeId: "theme_1" as Id<"themes">, themeName: "Basics" }],
     itemOrder: [0], relayPhase: "answer", relayAssignedIndex: 0,
-    relayServedQuestion: { kind: "sentence", englishPrompt: "I eat", tilePool: ["Yo", "como", "bebo"], answerRevealedToViewer: false } as ServedQuestion,
+    relayServedQuestion: { kind: "sentence", englishPrompt: "I eat", tilePool: ["yo", "como", "bebo"], answerRevealedToViewer: false } as ServedQuestion,
     sentenceProgress: [{ questionIndex: 0, role: "opponent", placedTileIndices: [0, 1], completed: false, finalized: false, mistakes: 0, failedConfirms: 0 }],
     ...overrides,
   });
@@ -284,7 +284,6 @@ describe("RelayDuelView", () => {
           wordMeanings: ["I", "eat"],
           freeWordPositions: [],
           distractors: ["bebo", "leo", "duermo"],
-          ttsStorageId: "storage_sentence_1" as Id<"_storage">,
           themeId: "theme_1" as Id<"themes">,
           themeName: "Basics",
         },
@@ -298,10 +297,11 @@ describe("RelayDuelView", () => {
         kind: "sentence",
         englishPrompt: "I eat",
         targetSentence: "Yo como",
-        tilePool: ["Yo", "como", "bebo"],
+        tilePool: ["yo", "como", "bebo"],
         tileMeanings: [null, null, null],
         answerRevealedToViewer: true,
       } as ServedQuestion,
+      relayServedTtsStorageId: "storage_sentence_1" as Id<"_storage">,
       relayRemainingPositions: [],
       relayLastResult: { position: 0, chosen: "Yo como", correct: true, scorer: "opponent" },
     });

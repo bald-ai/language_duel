@@ -4,13 +4,14 @@ import { getFunctionName } from "convex/server";
 import type { ComponentProps } from "react";
 import { TurnByTurnView } from "@/app/duel/[duelId]/components/TurnByTurnView";
 import type { SentenceBuildBoard } from "@/app/duel/[duelId]/components/SentenceBuildBoard";
-import type { Doc, Id } from "@/convex/_generated/dataModel";
+import type { Id } from "@/convex/_generated/dataModel";
 import {
   TBT_QUESTION_TIMEOUT_MS,
   TBT_QUESTION_TIMEOUT_SECONDS,
   TRANSITION_COUNTDOWN_SECONDS,
 } from "@/lib/duelConstants";
-import { sameLanguageDuel } from "@/tests/testUtils/languageFixtures";
+import type { ViewerSafeDuel } from "@/convex/helpers/viewerSafeDuel";
+import { viewerSafeDuel } from "@/tests/testUtils/languageFixtures";
 const state = vi.hoisted(() => ({
   tap: vi.fn(),
   timeout: vi.fn(),
@@ -32,7 +33,8 @@ vi.mock("convex/react", () => ({
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: state.push }) }));
 vi.mock("sonner", () => ({ toast: { error: state.error } }));
-vi.mock("@/app/game/components/duel/Scoreboard", () => ({
+vi.mock("@/app/game/components/duel/Scoreboard", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/game/components/duel/Scoreboard")>()),
   Scoreboard: (props: unknown) => {
     state.scores(props);
     return <div data-testid="scoreboard" />;
@@ -52,7 +54,7 @@ vi.mock("@/app/duel/[duelId]/components/SentenceBuildBoard", () => ({
   },
 }));
 const now = 2_000_000_000_000;
-function duel(overrides: Partial<Doc<"duels">> = {}): Doc<"duels"> {
+function duel(overrides: Partial<ViewerSafeDuel> = {}): ViewerSafeDuel {
   const item = {
     kind: "sentence" as const,
     englishPrompt: "I eat bread",
@@ -69,15 +71,16 @@ function duel(overrides: Partial<Doc<"duels">> = {}): Doc<"duels"> {
     targetSentence: item.targetSentence,
     tilePool: ["Yo", "como", "pan", "Tu"],
     tileMeanings: ["I", "eat", "bread", null],
+    answerRevealedToViewer: true as const,
   };
-  return { duelDifficultyPreset: "easy",
+  return viewerSafeDuel({ duelDifficultyPreset: "easy",
     _id: "duel" as Id<"duels">,
-    _creationTime: 1,
     createdAt: now,
     challengerId: "alice" as Id<"users">,
     opponentId: "bob" as Id<"users">,
     themeIds: [item.themeId],
-    ...sameLanguageDuel({ sessionItems: [item, { ...item, themeName: "Food Two" }], duelQuestions: [question, question] }),
+    sessionItems: [item, { ...item, themeName: "Food Two" }],
+    duelQuestions: [question, question],
     sourceType: "normal",
     status: "active",
     currentItemIndex: 0,
@@ -91,7 +94,6 @@ function duel(overrides: Partial<Doc<"duels">> = {}): Doc<"duels"> {
     hintPoolUsed: [],
     sentenceHintPoolUsed: [],
     currentQuestionHintFired: false,
-    seed: 1,
     tbtTurn: "challenger",
     sentenceProgress: [
       {
@@ -104,7 +106,7 @@ function duel(overrides: Partial<Doc<"duels">> = {}): Doc<"duels"> {
       },
     ],
     ...overrides,
-  };
+  });
 }
 const people = {
   challenger: { nickname: "Alice", _id: "alice" as Id<"users">, name: "Alice" },
@@ -151,6 +153,7 @@ describe("Tag Team view and shared clock", () => {
       myScore: 2,
       theirScore: 2,
       livesRemaining: 2,
+      languages: null,
     });
     expect(
       screen.getByText("Your turn — place the next tile"),
@@ -201,7 +204,7 @@ describe("Tag Team view and shared clock", () => {
     );
     h.rerender(
       <TurnByTurnView
-        duel={duel({ sentenceProgress: undefined })}
+        duel={duel({ sentenceProgress: [] })}
         viewerRole="challenger"
         {...people}
       />,
@@ -262,7 +265,7 @@ describe("Tag Team view and shared clock", () => {
   it("waits when the selected round is not a sentence question", () => {
     render(
       <TurnByTurnView
-        duel={duel({ ...sameLanguageDuel({ duelQuestions: [{ kind: "word", options: [], correctOption: "", difficulty: "easy", points: 1 }] }) })}
+        duel={duel({ duelQuestions: [{ kind: "word", options: [], difficulty: "easy", points: 1, answerRevealedToViewer: false }] })}
         viewerRole="challenger"
         {...people}
       />,

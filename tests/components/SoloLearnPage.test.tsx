@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import LearnPhasePage from "@/app/solo/learn/[sessionId]/page";
+import type { Id } from "@/convex/_generated/dataModel";
+import { themeSentence, themeWord } from "@/tests/testUtils/languageFixtures";
 
 const pushMock = vi.fn();
 const useQueryMock = vi.fn();
@@ -54,16 +56,8 @@ const themes = [
     name: "Basics",
     contentType: "word",
     words: [
-      {
-        word: "cat",
-        answer: "gato",
-        wrongAnswers: ["perro", "casa", "mesa"],
-      },
-      {
-        word: "house",
-        answer: "casa",
-        wrongAnswers: ["gato", "perro", "mesa"],
-      },
+      themeWord({ word: "cat", answer: "gato", wrongAnswers: ["perro", "casa", "mesa"] }),
+      themeWord({ word: "house", answer: "casa", wrongAnswers: ["gato", "perro", "mesa"] }),
     ],
   },
 ];
@@ -74,14 +68,14 @@ const sentenceThemes = [
     name: "Sentences",
     contentType: "sentence",
     sentenceRounds: [
-      {
+      themeSentence({
         englishPrompt: "I drink water",
         targetSentence: "Yo bebo agua",
         wordMeanings: ["I", "drink", "water"],
         freeWordPositions: [2],
         distractors: ["pan", "leche", "cafe"],
-        ttsStorageId: "storage_sentence_1",
-      },
+        ttsStorageId: "storage_sentence_1" as Id<"_storage">,
+      }),
     ],
   },
 ];
@@ -104,7 +98,7 @@ describe("SoloLearnPage", () => {
     useQueryMock.mockReset();
     playTTSMock.mockReset();
     playingWordKeyMock = null;
-    searchParamsMock = { themeId: "theme_1", duration: "600" };
+    searchParamsMock = { themeId: "theme_1", language: "es", duration: "600" };
     sessionStorage.clear();
     useQueryMock.mockImplementation((query: unknown) => {
       if (query === "getThemes") {

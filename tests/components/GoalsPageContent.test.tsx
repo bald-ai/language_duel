@@ -15,10 +15,10 @@ vi.mock("convex/react", () => ({
 }));
 
 function goal(changes: Partial<GoalWithUsers> = {}): GoalWithUsers {
-  return { goal: { creatorLanguage: "es",  _id: "goal" as Id<"weeklyGoals">, _creationTime: 1, createdAt: Date.now(), creatorId: "creator" as Id<"users">,
+  return { goal: { creatorLanguage: "es", _id: "goal" as Id<"weeklyGoals">, _creationTime: 1, createdAt: Date.now(), creatorId: "creator" as Id<"users">,
     mode: "solo", themes: [1, 2].map(i => ({ themeId: `theme${i}` as Id<"themes">, themeName: `Theme ${i}`, creatorCompleted: false })),
     creatorLocked: false, status: "draft", miniBossStatus: "unavailable", bigBossStatus: "unavailable", endDate: new Date(2030, 0, 20).getTime() },
-    mode: "solo", creator: { nickname: "Creator", _id: "creator" as Id<"users">, name: "Creator" }, partner: null, viewerRole: "creator",
+    mode: "solo", creator: { nickname: "Creator", _id: "creator" as Id<"users">, name: "Creator" }, partner: null, viewerRole: "creator", viewerLanguage: "es",
     lockState: "none", effectiveStatus: "draft", miniBossStatus: "unavailable", bigBossStatus: "unavailable", completedThemeCount: 0, canEditEndDate: true, ...changes };
 }
 function select(current: GoalWithUsers | null) {

@@ -94,7 +94,6 @@ describe("usePickAndPrune", () => {
 
     act(() => {
       result.current.initialize({
-        language: "es",
         kind: "existing-theme",
         words,
       });

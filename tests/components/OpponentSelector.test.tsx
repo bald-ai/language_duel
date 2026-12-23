@@ -2,8 +2,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { Id } from "@/convex/_generated/dataModel";
 import { OpponentSelector } from "@/app/components/modals/OpponentSelector";
-const viewer = { _id: "user_me" as Id<"users">, nickname: "Me" };
-const friend = { _id: "user_friend" as Id<"users">, nickname: "Sam" };
+const viewer = { _id: "user_me" as Id<"users">, nickname: "Me", learningLanguage: "es" as const };
+const friend = { _id: "user_friend" as Id<"users">, nickname: "Sam", learningLanguage: "es" as const };
 describe("opponent selector", () => {
   it("shows loading and empty friend lists and omits solo selection without a viewer", () => {
     const props = { viewer: null, selectedOpponentId: null, selectedOpponent: null, onSelect: vi.fn() };

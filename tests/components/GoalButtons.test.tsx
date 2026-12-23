@@ -59,6 +59,7 @@ describe("Goal buttons", () => {
             partnerCompleted: false,
           },
         ]}
+        languageGaps={[]}
         viewerRole="creator"
         isEditing
         canToggle
@@ -86,6 +87,7 @@ describe("Goal buttons", () => {
             partnerCompleted: false,
           },
         ]}
+        languageGaps={[]}
         viewerRole="creator"
         isEditing={false}
         canToggle={false}

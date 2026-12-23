@@ -22,7 +22,7 @@ describe("buildSentenceQuestionSnapshot", () => {
     // 2 correct + 3 distractors = 5 tiles, identical-text tiles allowed
     expect(snapshot.tilePool).toHaveLength(5);
     expect(snapshot.tileMeanings).toHaveLength(5);
-    expect(snapshot.tilePool).toEqual(expect.arrayContaining(["Quiero", "cafe.", "Tengo", "agua", "pan"]));
+    expect(snapshot.tilePool).toEqual(expect.arrayContaining(["quiero", "cafe.", "tengo", "agua", "pan"]));
   });
 
   it("is deterministic for the same sentence + questionIndex seed", () => {
@@ -55,8 +55,8 @@ describe("buildSentenceQuestionSnapshot", () => {
     });
 
     const cafeIndex = snapshot.tilePool.findIndex((tile) => tile === "cafe.");
-    const quieroIndex = snapshot.tilePool.findIndex((tile) => tile === "Quiero");
-    const distractorIndex = snapshot.tilePool.findIndex((tile) => tile === "Tengo");
+    const quieroIndex = snapshot.tilePool.findIndex((tile) => tile === "quiero");
+    const distractorIndex = snapshot.tilePool.findIndex((tile) => tile === "tengo");
 
     expect(snapshot.tileMeanings[cafeIndex]).toBe("coffee");
     expect(snapshot.tileMeanings[quieroIndex]).toBeNull();
@@ -81,11 +81,12 @@ describe("buildSentenceQuestionSnapshot", () => {
 });
 
 describe("buildSentenceQuestionSnapshot distractorCount (sentence difficulty)", () => {
-  // 2 correct tokens ("Quiero", "cafe.") + 3 stored decoys.
+  // 2 correct tokens ("quiero", "cafe.") + 3 stored decoys.
   const baseArgs = {
+    language: "es" as const,
     englishPrompt: "I want coffee",
     targetSentence: "Quiero cafe.",
-    distractors: ["Tengo", "agua", "pan"],
+    distractors: ["tengo", "agua", "pan"],
     questionIndex: 0,
   };
   const correctTokenCount = 2;
@@ -103,7 +104,7 @@ describe("buildSentenceQuestionSnapshot distractorCount (sentence difficulty)", 
     ["medium", SENTENCE_DISTRACTOR_COUNT_BY_LEVEL.medium],
     ["hard", SENTENCE_DISTRACTOR_COUNT_BY_LEVEL.hard],
   ] as const)("shows %s → %i decoy(s): tokens + N tiles", (_level, distractorCount) => {
-    const snapshot = buildSentenceQuestionSnapshot({ language: "es", ...baseArgs, distractorCount });
+    const snapshot = buildSentenceQuestionSnapshot({ ...baseArgs, distractorCount });
     expect(snapshot.tilePool).toHaveLength(correctTokenCount + distractorCount);
     expect(countDistractors(snapshot.tilePool)).toBe(distractorCount);
     // Every shown decoy comes from the stored set — no correct token leaks in.
@@ -112,18 +113,18 @@ describe("buildSentenceQuestionSnapshot distractorCount (sentence difficulty)", 
   });
 
   it("always keeps every correct token regardless of how few decoys show", () => {
-    const snapshot = buildSentenceQuestionSnapshot({ language: "es", ...baseArgs, distractorCount: 1 });
-    expect(snapshot.tilePool).toEqual(expect.arrayContaining(["Quiero", "cafe."]));
+    const snapshot = buildSentenceQuestionSnapshot({ ...baseArgs, distractorCount: 1 });
+    expect(snapshot.tilePool).toEqual(expect.arrayContaining(["quiero", "cafe."]));
   });
 
   it("clamps distractorCount above the stored count to what exists", () => {
-    const snapshot = buildSentenceQuestionSnapshot({ language: "es", ...baseArgs, distractorCount: 99 });
+    const snapshot = buildSentenceQuestionSnapshot({ ...baseArgs, distractorCount: 99 });
     expect(snapshot.tilePool).toHaveLength(correctTokenCount + baseArgs.distractors.length);
   });
 
   it("is deterministic for the same seed + distractorCount", () => {
-    const a = buildSentenceQuestionSnapshot({ language: "es", ...baseArgs, distractorCount: 2 });
-    const b = buildSentenceQuestionSnapshot({ language: "es", ...baseArgs, distractorCount: 2 });
+    const a = buildSentenceQuestionSnapshot({ ...baseArgs, distractorCount: 2 });
+    const b = buildSentenceQuestionSnapshot({ ...baseArgs, distractorCount: 2 });
     expect(b.tilePool).toEqual(a.tilePool);
   });
 });

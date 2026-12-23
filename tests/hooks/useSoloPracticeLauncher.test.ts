@@ -20,14 +20,15 @@ describe("solo practice launcher", () => {
     expect(url.pathname).toMatch(/^\/solo\/learn\/[0-9a-f-]{36}$/);
     expect(url.searchParams.get("themeIds")).toBe("theme_a,theme_b");
     expect(url.searchParams.get("duration")).toBe("300");
+    expect(url.searchParams.get("language")).toBe("es");
     expect(launched).toHaveBeenCalledOnce();
     expect(push.mock.invocationCallOrder[0]).toBeLessThan(launched.mock.invocationCallOrder[0]);
   });
 
   it("launches practice directly with a fresh session and supports a caller without a completion callback", () => {
     const { result } = renderHook(() => useSoloPracticeLauncher());
-    act(() => result.current([themes[0]], "practice_only"));
-    act(() => result.current([themes[0]], "practice_only"));
+    act(() => result.current([themes[0]], "practice_only", undefined, "es"));
+    act(() => result.current([themes[0]], "practice_only", undefined, "es"));
     const urls = push.mock.calls.map(([path]) => new URL(path, "https://example.test"));
     expect(urls[0].pathname).toMatch(/^\/solo\/[0-9a-f-]{36}$/);
     expect(urls[0].pathname).not.toBe(urls[1].pathname);

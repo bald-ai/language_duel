@@ -1,8 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import DuelPage from "@/app/duel/[duelId]/page";
-import type { Doc, Id } from "@/convex/_generated/dataModel";
-import { sameLanguageDuel } from "@/tests/testUtils/languageFixtures";
+import type { Id } from "@/convex/_generated/dataModel";
+import type { ViewerSafeDuel } from "@/convex/helpers/viewerSafeDuel";
+import { viewerSafeDuel } from "@/tests/testUtils/languageFixtures";
 const state = vi.hoisted(() => ({
   params: { duelId: "duel" } as { duelId?: string | string[] },
   user: { id: "clerk" } as { id: string } | null,
@@ -33,10 +34,9 @@ vi.mock("@/app/duel/[duelId]/DuelSession", () => ({
     return <div data-testid="duel-session" />;
   },
 }));
-function data(overrides: Partial<Doc<"duels">> = {}) {
-  const duel: Doc<"duels"> = { duelDifficultyPreset: "easy",
+function data(overrides: Partial<ViewerSafeDuel> = {}) {
+  const duel: ViewerSafeDuel = viewerSafeDuel({ duelDifficultyPreset: "easy",
     _id: "duel" as Id<"duels">,
-    _creationTime: 1,
     challengerId: "user" as Id<"users">,
     opponentId: "peer" as Id<"users">,
     themeIds: [],
@@ -50,11 +50,10 @@ function data(overrides: Partial<Doc<"duels">> = {}) {
     opponentAnswered: false,
     challengerScore: 0,
     opponentScore: 0,
-    seed: 1,
     hintPoolUsed: [],
     sentenceHintPoolUsed: [],
     currentQuestionHintFired: false,
-    ...sameLanguageDuel({ sessionItems: [
+    sessionItems: [
       {
         kind: "word",
         word: "cat",
@@ -63,11 +62,12 @@ function data(overrides: Partial<Doc<"duels">> = {}) {
         themeId: "theme" as Id<"themes">,
         themeName: "Animals",
       },
-    ], duelQuestions: [
-      { kind: "word", options: ["gato"], correctOption: "", difficulty: "easy", points: 1 },
-    ] }),
+    ],
+    duelQuestions: [
+      { kind: "word", options: ["gato"], difficulty: "easy", points: 1, answerRevealedToViewer: false },
+    ],
     ...overrides,
-  };
+  });
   return {
     duel,
     challenger: { nickname: "Viewer", _id: duel.challengerId, name: "Viewer" },
@@ -116,7 +116,7 @@ describe("duel page routing and access states", () => {
   it.each([
     [{ sessionItems: [] }, "Missing session content."],
   ])("reports incomplete session data %j", (override, message) => {
-    state.data = data(override as Partial<Doc<"duels">>);
+    state.data = data(override as Partial<ViewerSafeDuel>);
     render(<DuelPage />);
     expect(
       screen.getByText(`Duel data is incomplete. ${message}`),

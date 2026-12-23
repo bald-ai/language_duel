@@ -64,7 +64,8 @@ describe("soloSentenceRuntime", () => {
     );
 
     expect(cloze.bank.map((chip) => chip.text).sort()).toEqual(
-      [...blankTokens].sort()
+      // Chips are cased like tiles, so the opening word does not stand out.
+      [...blankTokens].map((token) => token?.toLowerCase()).sort()
     );
     expect(cloze.bank).toHaveLength(cloze.blankPositions.length);
     expect(cloze.bank.find((chip) => chip.tokenIndex === 2)?.meaning).toBe("water");

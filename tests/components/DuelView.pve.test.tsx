@@ -49,6 +49,7 @@ function baseProps(overrides: DuelViewOverrides = {}): DuelViewProps {
       selectedAnswer: null,
       correctAnswer: "gato",
       hasNoneOption: false,
+      boardCaption: null,
       eliminatedOptions: [],
       opponentLastAnswer: null,
       isRevealing: false,
@@ -85,6 +86,8 @@ function baseProps(overrides: DuelViewOverrides = {}): DuelViewProps {
       theirName: "Maria",
       myScore: 0,
       theirScore: 0,
+      languages: null,
+      comparison: null,
     },
     actions: {
       onPauseCountdown: vi.fn(),
@@ -144,6 +147,7 @@ describe("DuelView PvE mode", () => {
               shuffledAnswers: ["gato", "perro", "mesa", "casa"],
               selectedAnswer: "gato",
               opponentAnswer: "perro",
+              partnerAnswer: null,
               itemIndex: 0,
               hasNoneOption: false,
               difficulty: { level: "easy", points: 1 },
@@ -208,7 +212,7 @@ describe("DuelView PvE mode", () => {
 
 const frozenRound: NonNullable<DuelViewProps["round"]["frozenData"]> = {
   word: "cat", correctAnswer: "gato", shuffledAnswers: ["gato", "perro", "mesa", "casa"],
-  selectedAnswer: "gato", opponentAnswer: "perro", itemIndex: 0, hasNoneOption: false,
+  selectedAnswer: "gato", opponentAnswer: "perro", partnerAnswer: null, itemIndex: 0, hasNoneOption: false,
   difficulty: { level: "easy", points: 1 },
 };
 
