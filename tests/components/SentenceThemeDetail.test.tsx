@@ -17,7 +17,8 @@ function props(overrides: Partial<ComponentProps<typeof SentenceThemeDetail>> = 
     localRounds: [round], onThemeNameChange: vi.fn(), onDeleteRound: vi.fn(), onEditField: vi.fn(),
     onToggleFreeWord: vi.fn(), onSave: vi.fn(), onCancel: vi.fn(), onOpenAddRound: vi.fn(),
     onOpenGenerateMore: vi.fn(), onPlaySentenceTTS: vi.fn(), playingIndex: null, isUpdatingVisibility: false, onVisibilityChange: vi.fn(),
-    isUpdatingFriendsCanEdit: false, onFriendsCanEditChange: vi.fn(), ...overrides };
+    isUpdatingFriendsCanEdit: false, onFriendsCanEditChange: vi.fn(),
+    isSaving: false, isGeneratingTTS: false, isTTSUpToDate: true, onGenerateTTS: vi.fn(), ...overrides };
 }
 
 describe("sentence theme detail", () => {
@@ -97,12 +98,11 @@ describe("sentence theme detail", () => {
     expect(screen.getByTestId("sentence-round-0-issue-message").textContent).toBe("Distractor issue");
   });
 
-  it("handles unavailable audio callback and missing translations in a manual card", () => {
+  it("shows a placeholder for missing translations in a manual card", () => {
     const p = { round: { ...round, wordMeanings: undefined }, index: 2, canEdit: true, isPlaying: false,
       issues: { isDuplicate: false, englishHasIssue: false, spanishHasIssue: false, distractorHasIssue: new Set<number>(), issueMessage: null },
-      onEditField: vi.fn(), onToggleFreeWord: vi.fn(), onDeleteRound: vi.fn() };
+      onEditField: vi.fn(), onToggleFreeWord: vi.fn(), onDeleteRound: vi.fn(), onPlaySentenceTTS: vi.fn() };
     const { rerender } = render(<SentenceRoundCard {...p} />);
-    fireEvent.click(screen.getByTestId("sentence-round-2-play-tts"));
     expect(screen.getByTestId("sentence-round-2-free-word-1-meaning").textContent).toBe("placeholder");
     rerender(<SentenceRoundCard {...p} canEdit={false} round={{ ...round, spanishSentence: "" }} />);
     expect(screen.queryByTestId("sentence-round-2-free-word-0")).toBeNull();

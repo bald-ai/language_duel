@@ -56,8 +56,6 @@ export async function scheduleNotificationEmail(
     fromUserId?: Id<"users">;
     challengeId?: Id<"challenges">;
     weeklyGoalId?: Id<"weeklyGoals">;
-    reminderOffsetMinutes?: number;
-    dedupeKey?: string;
   }
 ) {
   await ctx.scheduler.runAfter(0, internal.emails.notificationEmails.sendNotificationEmail, args);

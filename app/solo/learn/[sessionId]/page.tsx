@@ -67,15 +67,12 @@ export default function LearnPhasePage() {
       themeIds: requestedThemeIds,
       returnTo,
       returnLabel,
-    });
-    urlParams.set(
-      "confidence",
-      encodeConfidenceParam(
+      confidence: encodeConfidenceParam(
         Object.fromEntries(
           sessionItems.map((_, index) => [index, confidenceByItem[getItemKey(index)] ?? 0])
         )
-      )
-    );
+      ),
+    });
     router.push(`/solo/${sessionId}?${urlParams.toString()}`);
   }, [
     confidenceByItem,

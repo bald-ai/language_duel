@@ -25,14 +25,15 @@ export interface ThemeDetailHeaderProps {
   contentType: "word" | "sentence";
   onOpenAddItem: () => void;
   onOpenGenerateMore: () => void;
-  visibility?: "private" | "shared";
-  isUpdatingVisibility?: boolean;
-  onVisibilityChange?: (visibility: "private" | "shared") => void;
+  visibility: "private" | "shared";
+  isUpdatingVisibility: boolean;
+  onVisibilityChange: (visibility: "private" | "shared") => void;
   friendsCanEdit?: boolean;
-  isUpdatingFriendsCanEdit?: boolean;
-  onFriendsCanEditChange?: (canEdit: boolean) => void;
-  isGeneratingTTS?: boolean;
-  isTTSUpToDate?: boolean;
+  isUpdatingFriendsCanEdit: boolean;
+  onFriendsCanEditChange: (canEdit: boolean) => void;
+  isGeneratingTTS: boolean;
+  isTTSUpToDate: boolean;
+  /** Absent while there is nothing stored to generate audio for. */
   onGenerateTTS?: () => void;
 }
 
@@ -51,8 +52,8 @@ export function ThemeDetailHeader({
   friendsCanEdit,
   isUpdatingFriendsCanEdit,
   onFriendsCanEditChange,
-  isGeneratingTTS = false,
-  isTTSUpToDate = true,
+  isGeneratingTTS,
+  isTTSUpToDate,
   onGenerateTTS,
 }: ThemeDetailHeaderProps) {
   const colors = useAppearanceColors();
@@ -240,7 +241,7 @@ function ThemeVisibilityControls({
           backgroundColor: colors.background.DEFAULT,
           color: colors.text.muted,
         };
-  if (!isOwner || !onVisibilityChange) return null;
+  if (!isOwner) return null;
   return (
     <div
       className="inline-flex rounded-xl overflow-hidden border-2"
@@ -295,8 +296,7 @@ function ThemeFriendEditingControl({
         color: colors.text.muted,
       };
 
-  if (!isOwner || visibility !== "shared" || !onFriendsCanEditChange)
-    return null;
+  if (!isOwner || visibility !== "shared") return null;
   return (
     <button
       onClick={() => onFriendsCanEditChange(!friendsCanEdit)}

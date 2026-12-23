@@ -26,19 +26,13 @@ export const revealablePositions = (answer: string): number[] =>
  * Shared normalization for answer-style comparisons.
  * Removes accents, lowercases, trims, and collapses internal whitespace.
  */
-export const normalizeForComparison = (
-  str: string,
-  options?: { stripIrregularMarker?: boolean }
-): string => {
-  const baseValue = options?.stripIrregularMarker === false ? str : stripIrr(str);
-
-  return baseValue
+export const normalizeForComparison = (str: string): string =>
+  stripIrr(str)
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .trim()
     .replace(/\s+/g, " ");
-};
 
 export interface LetterSlot {
   char: string;

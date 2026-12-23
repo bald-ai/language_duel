@@ -25,26 +25,6 @@ describe("Level0Input", () => {
     expect(onNotYet).toHaveBeenCalledTimes(1);
   });
 
-  it("works without dataTestIdBase", () => {
-    const onGotIt = vi.fn();
-    const onNotYet = vi.fn();
-
-    render(
-      <Level0Input
-        word="hola"
-        answer="hello"
-        onGotIt={onGotIt}
-        onNotYet={onNotYet}
-      />
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: /got it/i }));
-    fireEvent.click(screen.getByRole("button", { name: /not yet/i }));
-
-    expect(onGotIt).toHaveBeenCalledTimes(1);
-    expect(onNotYet).toHaveBeenCalledTimes(1);
-  });
-
   it("pre-focuses Got it and submits with Enter", async () => {
     const onGotIt = vi.fn();
     const onNotYet = vi.fn();

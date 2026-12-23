@@ -11,7 +11,7 @@ interface LevelActionsProps {
   onSkip: () => void;
   onConfirm: () => void;
   confirmDisabled: boolean;
-  dataTestIdBase?: string;
+  dataTestIdBase: string;
   /** Suffix for the confirm button's testid (some levels use "submit"). */
   confirmTestId?: string;
 }
@@ -35,7 +35,7 @@ export function LevelActions({
         onClick={onSkip}
         className="px-4 py-2 rounded-xl border-2 text-xs font-bold uppercase tracking-widest transition hover:brightness-110"
         style={getLevelSecondaryActionStyle(colors)}
-        data-testid={dataTestIdBase ? `${dataTestIdBase}-skip` : undefined}
+        data-testid={`${dataTestIdBase}-skip`}
       >
         Don&apos;t Know
       </button>
@@ -44,7 +44,7 @@ export function LevelActions({
         disabled={confirmDisabled}
         className={levelActionButtonClassName}
         style={getLevelPrimaryActionStyle(colors)}
-        data-testid={dataTestIdBase ? `${dataTestIdBase}-${confirmTestId}` : undefined}
+        data-testid={`${dataTestIdBase}-${confirmTestId}`}
       >
         Confirm
       </button>

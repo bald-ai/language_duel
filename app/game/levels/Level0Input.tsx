@@ -73,7 +73,7 @@ export function Level0Input({ word, answer, onGotIt, onNotYet, dataTestIdBase }:
           }}
           className={`${actionButtonClassName} ${selectedOption === "not_yet" ? defaultKeyboardActionClassName : ""}`}
           style={secondaryActionStyle}
-          data-testid={dataTestIdBase ? `${dataTestIdBase}-not-yet` : undefined}
+          data-testid={`${dataTestIdBase}-not-yet`}
         >
           Not yet
         </button>
@@ -86,7 +86,7 @@ export function Level0Input({ word, answer, onGotIt, onNotYet, dataTestIdBase }:
           className={`${actionButtonClassName} ${selectedOption === "got_it" ? defaultKeyboardActionClassName : ""}`}
           style={primaryActionStyle}
           autoFocus
-          data-testid={dataTestIdBase ? `${dataTestIdBase}-got-it` : undefined}
+          data-testid={`${dataTestIdBase}-got-it`}
         >
           Got it
         </button>

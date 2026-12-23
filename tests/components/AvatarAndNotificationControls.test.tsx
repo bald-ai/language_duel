@@ -6,11 +6,11 @@ import { NotificationToggle } from "@/app/settings/notifications/components/Noti
 
 describe("avatar display", () => {
   it.each([["Ada Lovelace", "AL"], ["  Ada   Byron Lovelace  ", "AB"], ["", "?"]])("shows initials for %s", (name, initials) => {
-    render(<Avatar name={name} />); expect(screen.getByText(initials)).toBeInTheDocument(); expect(screen.queryByRole("img")).toBeNull();
+    render(<Avatar name={name} size={48} borderColor="red" />); expect(screen.getByText(initials)).toBeInTheDocument(); expect(screen.queryByRole("img")).toBeNull();
   });
-  it("renders custom image dimensions and switches to initials after a failed load", () => {
-    render(<Avatar name="Ada Lovelace" src="/avatar.png" size={64} borderColor="red" className="custom-avatar" />);
-    const image = screen.getByRole("img", { name: "Ada Lovelace" }); expect(image).toHaveAttribute("width", "64"); expect(image).toHaveClass("custom-avatar");
+  it("renders the image at the requested size and switches to initials after a failed load", () => {
+    render(<Avatar name="Ada Lovelace" src="/avatar.png" size={64} borderColor="red" />);
+    const image = screen.getByRole("img", { name: "Ada Lovelace" }); expect(image).toHaveAttribute("width", "64");
     fireEvent.error(image); expect(screen.queryByRole("img")).toBeNull(); const initials = screen.getByText("AL"); expect(initials.parentElement).toHaveStyle({ width: "64px", height: "64px", borderColor: "red" });
   });
 });

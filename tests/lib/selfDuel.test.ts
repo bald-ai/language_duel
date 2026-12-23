@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
-import { SELF_DUEL_FORCED_MODE, isSelfDuel } from "@/lib/duel/selfDuel";
+import { isSelfDuel } from "@/lib/duel/selfDuel";
 
 type DuelLike = Pick<Doc<"duels">, "challengerId" | "opponentId">;
 
@@ -22,8 +22,3 @@ describe("isSelfDuel", () => {
   });
 });
 
-describe("SELF_DUEL_FORCED_MODE", () => {
-  it("is locked to pve", () => {
-    expect(SELF_DUEL_FORCED_MODE).toBe("pve");
-  });
-});

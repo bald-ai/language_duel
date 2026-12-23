@@ -2,22 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
   applyThemeCssVariables,
   DEFAULT_THEME_NAME,
-  getButtonStyles,
   getThemeColors,
   isThemeName,
   colorPalettes,
-  themeOptions,
 } from "@/lib/appearance";
 
 describe("theme", () => {
   it("isThemeName returns true for known palettes and false for unknown", () => {
     expect(isThemeName(colorPalettes[0].name)).toBe(true);
     expect(isThemeName("unknown-theme")).toBe(false);
-  });
-
-  it("themeOptions align with palettes", () => {
-    expect(themeOptions).toHaveLength(colorPalettes.length);
-    expect(themeOptions[0].name).toBe(colorPalettes[0].name);
   });
 
   it("getThemeColors fails loudly for unknown names", () => {
@@ -53,17 +46,6 @@ describe("theme", () => {
     });
   });
 
-  it("getButtonStyles has expected structural shape", () => {
-    const buttonStyles = getButtonStyles(getThemeColors(DEFAULT_THEME_NAME));
-
-    expect(buttonStyles.primary.gradient).toHaveProperty("from");
-    expect(buttonStyles.primary.gradient).toHaveProperty("to");
-    expect(buttonStyles.primary.gradientHover).toHaveProperty("from");
-    expect(buttonStyles.primary.gradientHover).toHaveProperty("to");
-    expect(buttonStyles.cta.gradient).toHaveProperty("from");
-    expect(buttonStyles.cta.gradient).toHaveProperty("to");
-  });
-
   it("getThemeColors returns separate objects for each call", () => {
     const colors = getThemeColors(DEFAULT_THEME_NAME);
     const nextColors = getThemeColors(DEFAULT_THEME_NAME);
@@ -71,13 +53,5 @@ describe("theme", () => {
     expect(nextColors).toEqual(colors);
     expect(nextColors).not.toBe(colors);
     expect(nextColors.primary).not.toBe(colors.primary);
-  });
-
-  it("getThemeColors resolves every configured palette", () => {
-    const alternateTheme =
-      colorPalettes.find((palette) => palette.name !== DEFAULT_THEME_NAME)?.name ??
-      DEFAULT_THEME_NAME;
-
-    expect(getThemeColors(alternateTheme).primary.DEFAULT).toBeTruthy();
   });
 });

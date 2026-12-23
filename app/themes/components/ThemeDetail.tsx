@@ -20,7 +20,7 @@ interface ThemeDetailProps extends ThemeEditorProps {
   onEditWord: (wordIndex: number, field: FieldType, wrongIndex?: number) => void;
   onOpenAddWord: () => void;
   playingIndex: number | null;
-  onPlayWordTTS?: (wordIndex: number, answer: string, storageId?: WordEntry["ttsStorageId"]) => void;
+  onPlayWordTTS: (wordIndex: number, answer: string, storageId?: WordEntry["ttsStorageId"]) => void;
 }
 
 export function ThemeDetail({

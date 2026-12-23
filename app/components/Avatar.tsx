@@ -7,9 +7,8 @@ import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 interface AvatarProps {
   src?: string;
   name: string;
-  size?: number;
-  className?: string;
-  borderColor?: string;
+  size: number;
+  borderColor: string;
 }
 
 /**
@@ -19,12 +18,10 @@ interface AvatarProps {
 export function Avatar({
   src,
   name,
-  size = 48,
-  className = "",
+  size,
   borderColor,
 }: AvatarProps) {
   const colors = useAppearanceColors();
-  const effectiveBorder = borderColor ?? colors.neutral.DEFAULT;
   const [error, setError] = useState(false);
 
   // Fallback initials (max 2 characters)
@@ -44,22 +41,20 @@ export function Avatar({
         width={size}
         height={size}
         onError={() => setError(true)}
-        className={`rounded-full border-2 object-cover shrink-0 ${className}`}
-        style={{
-          borderColor: effectiveBorder,
-        }}
+        className="rounded-full border-2 object-cover shrink-0"
+        style={{ borderColor }}
       />
     );
   }
 
   return (
     <div
-      className={`rounded-full border-2 flex items-center justify-center shrink-0 ${className}`}
+      className="rounded-full border-2 flex items-center justify-center shrink-0"
       style={{
         width: size,
         height: size,
         backgroundColor: colors.primary.dark,
-        borderColor: effectiveBorder,
+        borderColor,
       }}
     >
       <span

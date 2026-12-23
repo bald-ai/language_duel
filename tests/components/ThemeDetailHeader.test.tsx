@@ -17,9 +17,13 @@ function props(
     onOpenAddItem: vi.fn(),
     onOpenGenerateMore: vi.fn(),
     visibility: "private",
+    isUpdatingVisibility: false,
     onVisibilityChange: vi.fn(),
     friendsCanEdit: false,
+    isUpdatingFriendsCanEdit: false,
     onFriendsCanEditChange: vi.fn(),
+    isGeneratingTTS: false,
+    isTTSUpToDate: true,
     onGenerateTTS: vi.fn(),
     ...overrides,
   };
@@ -154,21 +158,9 @@ describe("shared theme header", () => {
     expect(p.onGenerateTTS).not.toHaveBeenCalled();
   });
 
-  it("omits controls whose optional actions are unavailable", () => {
-    render(
-      <ThemeDetailHeader
-        {...props({
-          visibility: "shared",
-          onVisibilityChange: undefined,
-          onFriendsCanEditChange: undefined,
-          onGenerateTTS: undefined,
-          isOwner: true,
-        })}
-      />,
-    );
-    expect(screen.queryByTestId("theme-visibility-private")).toBeNull();
-    expect(screen.queryByTestId("theme-friends-can-edit")).toBeNull();
+  it("hides audio generation for a theme that is not stored yet", () => {
+    render(<ThemeDetailHeader {...props({ onGenerateTTS: undefined })} />);
     expect(screen.queryByTestId("theme-generate-tts")).toBeNull();
-    expect(screen.queryByText(/^by /)).toBeNull();
+    expect(screen.queryByTestId("theme-tts-status")).toBeNull();
   });
 });

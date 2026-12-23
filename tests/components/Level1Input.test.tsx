@@ -165,13 +165,13 @@ describe("guided typing hints", () => {
   });
   it("accepts typed punctuation that is part of the answer", () => {
     vi.useFakeTimers(); const onCorrect = vi.fn();
-    render(<Level1Input answer="¿qué?" onCorrect={onCorrect} onSkip={vi.fn()} />);
+    render(<Level1Input answer="¿qué?" onCorrect={onCorrect} onSkip={vi.fn()} dataTestIdBase="guided" />);
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "¿qué?" } });
     act(() => vi.advanceTimersByTime(AUTO_COMPLETE_DELAY_MS)); expect(onCorrect).toHaveBeenCalledExactlyOnceWith("¿qué?");
   });
   it("ignores punctuation-only input and accepts pasted Spanish letters across word boundaries", () => {
     vi.useFakeTimers(); const onCorrect = vi.fn();
-    render(<Level1Input answer="el niño" onCorrect={onCorrect} onSkip={vi.fn()} />);
+    render(<Level1Input answer="el niño" onCorrect={onCorrect} onSkip={vi.fn()} dataTestIdBase="guided" />);
     const input = screen.getByRole("textbox");
     fireEvent.change(input, { target: { value: "12!?" } });
     act(() => vi.advanceTimersByTime(AUTO_COMPLETE_DELAY_MS)); expect(onCorrect).not.toHaveBeenCalled();

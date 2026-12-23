@@ -30,7 +30,7 @@ interface ThemeWordCardProps {
   isPlaying: boolean;
   onEditWord: (wordIndex: number, field: FieldType, wrongIndex?: number) => void;
   onDeleteWord: (index: number) => void;
-  onPlayWordTTS?: (wordIndex: number, answer: string, storageId?: WordEntry["ttsStorageId"]) => void;
+  onPlayWordTTS: (wordIndex: number, answer: string, storageId?: WordEntry["ttsStorageId"]) => void;
 }
 
 export function ThemeWordCard({
@@ -56,7 +56,7 @@ export function ThemeWordCard({
       canEdit={canEdit}
       hasAudio={!!word.ttsStorageId}
       isPlaying={isPlaying}
-      onPlay={() => onPlayWordTTS?.(index, word.answer, word.ttsStorageId)}
+      onPlay={() => onPlayWordTTS(index, word.answer, word.ttsStorageId)}
       onDelete={() => onDeleteWord(index)}
       dataTestId={`theme-word-card-${index}`}
       dataTestIdBase={dataTestIdBase}

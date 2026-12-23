@@ -89,15 +89,15 @@ describe("reminder offset units", () => {
   });
   it("switches display units without changing saved minutes and converts subsequent edits", () => {
     const change = vi.fn();
-    render(<ReminderOffsetInput label="Before deadline" valueMinutes={120} disabled={false} onChange={change} data-testid="offset" />);
-    fireEvent.change(screen.getByTestId("offset"), { target: { value: "3" } });
+    render(<ReminderOffsetInput label="Before deadline" valueMinutes={120} disabled={false} onChange={change} />);
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "3" } });
     expect(change).toHaveBeenLastCalledWith(180);
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "minutes" } });
     expect(change).toHaveBeenCalledOnce();
-    expect(screen.getByTestId("offset")).toHaveValue(120);
-    fireEvent.change(screen.getByTestId("offset"), { target: { value: "45" } });
+    expect(screen.getByRole("spinbutton")).toHaveValue(120);
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "45" } });
     expect(change).toHaveBeenLastCalledWith(45);
-    fireEvent.change(screen.getByTestId("offset"), { target: { value: "" } });
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "" } });
     expect(change).toHaveBeenLastCalledWith(1);
   });
   it("keeps showing what is typed until the field is left, however late the saved value arrives", () => {

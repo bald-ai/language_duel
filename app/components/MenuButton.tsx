@@ -1,24 +1,16 @@
 "use client";
 
 import { ReactNode } from "react";
-import type { ButtonVariant } from "@/lib/appearance";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { getGradientButtonStyle } from "@/app/components/gradientButtonStyle";
 
 interface MenuButtonProps {
   onClick: () => void;
   children: ReactNode;
-  badge?: number;
-  variant?: ButtonVariant;
-  dataTestId?: string;
+  dataTestId: string;
 }
 
-/**
- * Design System:
- * - primary: Standard menu buttons - used for most actions
- * - cta: Call-to-action for the MOST important action - use sparingly, ideally only once per screen
- */
-export function MenuButton({ onClick, children, badge, variant = "primary", dataTestId }: MenuButtonProps) {
+export function MenuButton({ onClick, children, dataTestId }: MenuButtonProps) {
   const colors = useAppearanceColors();
 
   return (
@@ -38,7 +30,7 @@ export function MenuButton({ onClick, children, badge, variant = "primary", data
           backdrop-blur-sm
         "
         style={{
-          ...getGradientButtonStyle(colors, variant),
+          ...getGradientButtonStyle(colors, "primary"),
           color: "white",
           letterSpacing: "0.15em",
         }}
@@ -47,17 +39,6 @@ export function MenuButton({ onClick, children, badge, variant = "primary", data
           {children}
         </span>
       </button>
-      {badge !== undefined && badge > 0 && (
-        <div
-          className="absolute -top-2 -right-2 text-white rounded-full w-7 h-7 flex items-center justify-center text-sm font-bold leading-none shadow-lg border-2"
-          style={{
-            backgroundColor: colors.cta.DEFAULT,
-            borderColor: colors.cta.light,
-          }}
-        >
-          {badge}
-        </div>
-      )}
     </div>
   );
 }

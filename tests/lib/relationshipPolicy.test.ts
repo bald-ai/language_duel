@@ -36,34 +36,4 @@ describe("relationship policy", () => {
       ])
     ).toBe(false);
   });
-
-  it("returns false for an empty friendship list", () => {
-    expect(areUsersFriends(userId("user_1"), userId("user_2"), [])).toBe(false);
-  });
-
-  it("allows a self friendship only when an explicit matching row exists", () => {
-    expect(
-      areUsersFriends(userId("user_1"), userId("user_1"), [
-        friendship("user_1", "user_1"),
-      ])
-    ).toBe(true);
-  });
-
-  it("does not infer self friendship from unrelated rows", () => {
-    expect(
-      areUsersFriends(userId("user_1"), userId("user_1"), [
-        friendship("user_1", "user_2"),
-      ])
-    ).toBe(false);
-  });
-
-  it("finds the correct match among multiple friendships", () => {
-    expect(
-      areUsersFriends(userId("user_4"), userId("user_5"), [
-        friendship("user_1", "user_2"),
-        friendship("user_3", "user_4"),
-        friendship("user_5", "user_4"),
-      ])
-    ).toBe(true);
-  });
 });

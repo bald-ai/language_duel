@@ -43,15 +43,12 @@ export function formatVisibleUser(
   return formatEmailLabel(user?.email) ?? fallback;
 }
 
-export function getVisibleUserInitials(
-  user: VisibleUser | null | undefined,
-  fallback = "?"
-): string {
-  const label = formatVisibleUser(user, fallback);
+export function getVisibleUserInitials(user: VisibleUser | null | undefined): string {
+  const label = formatVisibleUser(user, "?");
   const base = label.includes("#") ? label.split("#")[0] : label;
   const words = base.split(/\s+/).filter(Boolean);
   const initials = words.length > 1
     ? words.map((word) => word[0]).join("")
     : base.slice(0, 1);
-  return initials.toUpperCase() || fallback;
+  return initials.toUpperCase() || "?";
 }

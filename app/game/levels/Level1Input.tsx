@@ -227,7 +227,7 @@ export function Level1Input({
               disabled={isRevealed}
               className={`text-[10px] px-1.5 py-0.5 rounded mb-1 transition border-2 uppercase tracking-widest font-bold ${isRevealed ? "cursor-not-allowed" : "hover:brightness-110"
                 }`}
-              data-testid={dataTestIdBase ? `${dataTestIdBase}-letter-${currentSlotIdx}-hint` : undefined}
+              data-testid={`${dataTestIdBase}-letter-${currentSlotIdx}-hint`}
               style={hintButtonStyle}
             >
               H
@@ -235,12 +235,12 @@ export function Level1Input({
             <div
               onClick={() => handleSlotClick(currentSlotIdx)}
               className="w-8 h-10 flex items-center justify-center border-b-[3px] cursor-text"
-              data-testid={dataTestIdBase ? `${dataTestIdBase}-letter-${currentSlotIdx}-slot` : undefined}
+              data-testid={`${dataTestIdBase}-letter-${currentSlotIdx}-slot`}
               style={{ borderColor: underlineColor }}
             >
               <div
                 className="w-7 h-7 rounded-md border flex items-center justify-center transition"
-                data-testid={dataTestIdBase ? `${dataTestIdBase}-letter-${currentSlotIdx}-box` : undefined}
+                data-testid={`${dataTestIdBase}-letter-${currentSlotIdx}-box`}
                 style={selectedLetterBoxStyle}
               >
                 <span className="text-xl font-bold" style={letterStyle}>
@@ -295,7 +295,7 @@ export function Level1Input({
           borderColor: colors.primary.dark,
           color: colors.text.DEFAULT,
         }}
-        data-testid={dataTestIdBase ? `${dataTestIdBase}-skip` : undefined}
+        data-testid={`${dataTestIdBase}-skip`}
       >
         Don&apos;t Know
       </button>

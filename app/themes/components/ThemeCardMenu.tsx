@@ -21,8 +21,8 @@ interface ThemeCardMenuProps {
   isDuplicating: boolean;
   onDuplicate: (themeId: Id<"themes">) => void;
   onDelete: (themeId: Id<"themes">, themeName: string) => void;
-  isArchived?: boolean;
-  onToggleArchive?: (themeId: Id<"themes">) => void;
+  isArchived: boolean;
+  onToggleArchive: (themeId: Id<"themes">) => void;
 }
 
 interface DropdownPosition {
@@ -238,31 +238,29 @@ function ThemeMenuActions({
       >
         {isDuplicating ? "Duplicating..." : "Duplicate"}
       </button>
-      {onToggleArchive && (
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleArchive(themeId);
-            onClose();
-          }}
-          disabled={isMutating}
-          className="w-full text-left px-4 py-3 rounded-xl font-medium text-base transition disabled:opacity-50 disabled:cursor-not-allowed"
-          style={{
-            backgroundColor: "transparent",
-            color: colors.text.muted,
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.backgroundColor = `${colors.secondary.DEFAULT}15`;
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = "transparent";
-          }}
-          role="menuitem"
-          data-testid={`theme-archive-toggle-${themeId}`}
-        >
-          {isArchived ? "Unarchive" : "Archive"}
-        </button>
-      )}
+      <button
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggleArchive(themeId);
+          onClose();
+        }}
+        disabled={isMutating}
+        className="w-full text-left px-4 py-3 rounded-xl font-medium text-base transition disabled:opacity-50 disabled:cursor-not-allowed"
+        style={{
+          backgroundColor: "transparent",
+          color: colors.text.muted,
+        }}
+        onMouseEnter={(e) => {
+          e.currentTarget.style.backgroundColor = `${colors.secondary.DEFAULT}15`;
+        }}
+        onMouseLeave={(e) => {
+          e.currentTarget.style.backgroundColor = "transparent";
+        }}
+        role="menuitem"
+        data-testid={`theme-archive-toggle-${themeId}`}
+      >
+        {isArchived ? "Unarchive" : "Archive"}
+      </button>
       {isOwner && (
         <button
           onClick={onDeleteClick}

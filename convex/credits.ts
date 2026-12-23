@@ -49,12 +49,11 @@ export type ConsumedCreditTransaction = CreditBalances & {
 export function computeCreditConsumption(
   user: Doc<"users">,
   creditType: CreditType,
-  cost: number,
-  now = Date.now()
+  cost: number
 ): CreditBalances | null {
   validateCreditCost(creditType, cost);
 
-  const normalized = normalizeCreditState(user, now);
+  const normalized = normalizeCreditState(user);
   let nextLlmCredits = normalized.llmCreditsRemaining;
   let nextTtsGenerations = normalized.ttsGenerationsRemaining;
 

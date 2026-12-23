@@ -3,7 +3,7 @@
 interface LevelProps {
   answer: string;
   onSkip: () => void;
-  dataTestIdBase?: string;
+  dataTestIdBase: string;
 }
 
 /** Levels that check one submitted answer. */
@@ -17,7 +17,7 @@ export interface Level0Props {
   answer: string;
   onGotIt: () => void;
   onNotYet: () => void;
-  dataTestIdBase?: string;
+  dataTestIdBase: string;
 }
 
 export interface Level1Props extends LevelProps {

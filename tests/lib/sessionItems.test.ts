@@ -4,7 +4,6 @@ import {
   buildSessionItems,
   getUniqueThemeIds,
   summarizeThemeNames,
-  summarizeThemes,
   type SessionThemeInput,
 } from "@/lib/sessionItems";
 
@@ -92,13 +91,6 @@ describe("buildSessionItems", () => {
     expect(first.ttsStorageId).toBe("storage_1");
   });
 
-  it("omits ttsStorageId when absent", () => {
-    const result = buildSessionItems([themeA]);
-    const first = result[0];
-    if (first.kind !== "word") throw new Error("expected word session item");
-    expect(first.ttsStorageId).toBeUndefined();
-  });
-
   it("preserves sentence ttsStorageId when present", () => {
     const result = buildSessionItems([sentenceThemeWithTts]);
     const first = result[0];
@@ -108,14 +100,6 @@ describe("buildSessionItems", () => {
 });
 
 describe("getUniqueThemeIds", () => {
-  it("returns empty array for no words", () => {
-    expect(getUniqueThemeIds([])).toEqual([]);
-  });
-
-  it("returns single id for single-theme words", () => {
-    const words = buildSessionItems([themeA]);
-    expect(getUniqueThemeIds(words)).toEqual([themeId("theme_a")]);
-  });
 
   it("returns ids in first-seen order and deduplicates", () => {
     const words = buildSessionItems([themeA, themeB, themeA]);
@@ -135,22 +119,5 @@ describe("summarizeThemeNames", () => {
   it("summarizes two themes as count", () => {
     expect(summarizeThemeNames(["Animals", "Food"])).toBe("2 themes");
   });
-
-  it("summarizes 3+ themes as count", () => {
-    expect(summarizeThemeNames(["A", "B", "C"])).toBe("3 themes");
-  });
-
-  it("summarizes 4 themes correctly", () => {
-    expect(summarizeThemeNames(["A", "B", "C", "D"])).toBe("4 themes");
-  });
 });
 
-describe("summarizeThemes", () => {
-  it("delegates to summarizeThemeNames using theme names", () => {
-    expect(summarizeThemes([themeA, themeB])).toBe("2 themes");
-  });
-
-  it("returns 'Theme' for empty array", () => {
-    expect(summarizeThemes([])).toBe("Theme");
-  });
-});

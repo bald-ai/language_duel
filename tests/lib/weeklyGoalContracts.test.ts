@@ -45,6 +45,10 @@ describe("weekly goal contracts", () => {
     expect(planWeeklyGoalLock({ goal: second, role, now })).toEqual({ kind: "activate_goal", role, otherRole,
       updates: { ...updates, status: "locked", lockedAt: now } });
   });
+  it("activates a solo goal with the creator's lock alone", () => {
+    expect(planWeeklyGoalLock({ goal: solo(), role: "creator", now })).toEqual({ kind: "activate_goal", role: "creator",
+      updates: { creatorLocked: true, status: "locked", lockedAt: now } });
+  });
   it.each([
     [goal({ status: "locked" }), "creator", "Goal already locked"],
     [goal({ creatorLocked: true }), "creator", "You already locked this goal"],
@@ -64,6 +68,7 @@ describe("weekly goal contracts", () => {
     const locked = goal({ status: "locked", endDate: now });
     expect(getEffectiveGoalStatus(locked, now)).toBe("locked");
     expect(getEffectiveGoalStatus(locked, now + 1)).toBe("grace_period");
+    expect(getEffectiveGoalStatus(locked, now + 2 * day + 1)).toBe("grace_period");
     expect(isGoalPlayable(locked, now + 2 * day - 1)).toBe(true);
     expect(isGoalPlayable(locked, now + 2 * day)).toBe(false);
     expect(isGoalPlayable(goal({ status: "grace_period", endDate: undefined }), now)).toBe(false);

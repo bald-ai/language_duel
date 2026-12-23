@@ -24,7 +24,7 @@ export const WEEKLY_GOAL_REMINDER_1_DEFAULT_OFFSET_MINUTES = 3 * 24 * 60;
 export const WEEKLY_GOAL_REMINDER_2_DEFAULT_OFFSET_MINUTES = 24 * 60;
 export const WEEKLY_GOAL_REMINDER_MIN_OFFSET_MINUTES = 1;
 export const WEEKLY_GOAL_REMINDER_MAX_OFFSET_MINUTES = 7 * 24 * 60;
-export const WEEKLY_GOAL_REMINDER_WINDOW_MS = 2 * 60 * 60 * 1000;
+const WEEKLY_GOAL_REMINDER_WINDOW_MS = 2 * 60 * 60 * 1000;
 
 export const DEFAULT_NOTIFICATION_PREFS: NotificationPreferences = {
   challengeInviteEmailsEnabled: true,
@@ -105,8 +105,7 @@ export function isNotificationEnabled(
 export function shouldSendWeeklyGoalReminder(
   goal: { endDate?: number; status: string; bigBossStatus?: string },
   now: number,
-  reminderOffsetMinutes: number,
-  windowMs = WEEKLY_GOAL_REMINDER_WINDOW_MS
+  reminderOffsetMinutes: number
 ): boolean {
   if (goal.status !== "locked") return false;
   if (goal.bigBossStatus === "defeated") return false;
@@ -115,5 +114,5 @@ export function shouldSendWeeklyGoalReminder(
 
   const offsetMs = reminderOffsetMinutes * 60 * 1000;
   const reminderTime = goal.endDate - offsetMs;
-  return reminderTime <= now && reminderTime >= now - windowMs;
+  return reminderTime <= now && reminderTime >= now - WEEKLY_GOAL_REMINDER_WINDOW_MS;
 }

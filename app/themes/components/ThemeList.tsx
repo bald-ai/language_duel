@@ -25,15 +25,15 @@ interface ThemeListProps {
   onGenerateNew: () => void;
   onBack: () => void;
   // Filter props
-  filter?: ListFilter;
-  selectedFriend?: FriendWithDetails | null;
-  onOpenFriendFilter?: () => void;
-  onClearFriendFilter?: () => void;
-  onToggleShowArchived?: () => void;
-  onToggleArchive?: (themeId: Id<"themes">) => void;
+  filter: ListFilter;
+  selectedFriend: FriendWithDetails | null;
+  onOpenFriendFilter: () => void;
+  onClearFriendFilter: () => void;
+  onToggleShowArchived: () => void;
+  onToggleArchive: (themeId: Id<"themes">) => void;
   // Content-type tabs (sentence-themes addition)
-  contentTypeTab?: ContentTypeTab;
-  onContentTypeTabChange?: (tab: ContentTypeTab) => void;
+  contentTypeTab: ContentTypeTab;
+  onContentTypeTabChange: (tab: ContentTypeTab) => void;
 }
 
 export function ThemeList({
@@ -45,13 +45,13 @@ export function ThemeList({
   onDuplicateTheme,
   onGenerateNew,
   onBack,
-  filter = { kind: "all" },
+  filter,
   selectedFriend,
   onOpenFriendFilter,
   onClearFriendFilter,
   onToggleShowArchived,
   onToggleArchive,
-  contentTypeTab = "all",
+  contentTypeTab,
   onContentTypeTabChange,
 }: ThemeListProps) {
   const colors = useAppearanceColors();
@@ -250,37 +250,33 @@ function ThemeListHeader({
               {subtitle}
             </p>
           </div>
-          {onOpenFriendFilter && (
-            <button
-              onClick={onOpenFriendFilter}
-              className="p-1.5 rounded-lg border-2 transition hover:brightness-110"
-              style={filterButtonStyle}
-              title="Filter themes"
-              data-testid="themes-filter"
+          <button
+            onClick={onOpenFriendFilter}
+            className="p-1.5 rounded-lg border-2 transition hover:brightness-110"
+            style={filterButtonStyle}
+            title="Filter themes"
+            data-testid="themes-filter"
+          >
+            <svg
+              className="w-4 h-4"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
             >
-              <svg
-                className="w-4 h-4"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"
-                />
-              </svg>
-            </button>
-          )}
-          {onToggleShowArchived && (
-            <ArchiveFilterButton
-              showArchived={showArchived}
-              onToggle={onToggleShowArchived}
-            />
-          )}
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"
+              />
+            </svg>
+          </button>
+          <ArchiveFilterButton
+            showArchived={showArchived}
+            onToggle={onToggleShowArchived}
+          />
         </div>
-        {isFiltering && onClearFriendFilter && (
+        {isFiltering && (
           <button
             onClick={onClearFriendFilter}
             className="w-full py-1 text-xs uppercase tracking-widest transition"
@@ -303,13 +299,11 @@ function ThemeListHeader({
         </button>
       </div>
 
-      {onContentTypeTabChange && (
-        <ContentTypeTabBar
-          value={contentTypeTab}
-          onChange={onContentTypeTabChange}
-          colors={colors}
-        />
-      )}
+      <ContentTypeTabBar
+        value={contentTypeTab}
+        onChange={onContentTypeTabChange}
+        colors={colors}
+      />
     </header>
   );
 }

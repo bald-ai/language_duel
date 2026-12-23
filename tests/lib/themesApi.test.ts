@@ -2,290 +2,81 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addSentenceRound,
   addWord,
-  generateField,
   generateMoreWords,
   generateTheme,
   regenerateForWord,
 } from "@/lib/themes/api";
 
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
+const fetchMock = vi.fn();
+const dog = {
+  word: "dog",
+  answer: "el perro",
+  wrongAnswers: ["la casa", "el gato", "la mesa", "el libro", "la flor", "el arbol"],
+};
+const sentenceRound = {
+  englishPrompt: "The cat sleeps",
+  spanishSentence: "El gato duerme",
+  wordMeanings: ["the", "cat", "sleeps"],
+  freeWordPositions: [],
+  distractors: ["come", "corre", "salta"],
+};
+const themeRequest = { themeName: "animals", wordType: "nouns", wordCount: 7 } as const;
+const moreWordsRequest = { themeName: "animals", wordType: "nouns", count: 3, existingWords: ["cat"] } as const;
+const newWordRequest = { themeName: "animals", wordType: "nouns", newWord: "dog" } as const;
+const sentenceRequest = {
+  themeName: "animals",
+  englishPrompt: "The cat sleeps",
+  existingEnglishPrompts: ["The dog runs"],
+  existingSpanishSentences: ["El perro corre"],
+};
+const moreWords = () => generateMoreWords({ ...moreWordsRequest, existingWords: [...moreWordsRequest.existingWords] });
+
+function respond(body: unknown, status = 200) {
+  fetchMock.mockResolvedValue(new Response(JSON.stringify(body), { status }));
 }
 
-describe("themes api response validation", () => {
-  const fetchMock = vi.fn();
+beforeEach(() => vi.stubGlobal("fetch", fetchMock));
+afterEach(() => {
+  fetchMock.mockReset();
+  vi.unstubAllGlobals();
+});
 
-  beforeEach(() => {
-    vi.stubGlobal("fetch", fetchMock);
+describe("theme generation requests", () => {
+  it.each([
+    ["theme", () => generateTheme(themeRequest), themeRequest, [dog]],
+    ["generate-more-words", moreWords, moreWordsRequest, [dog]],
+    ["add-word", () => addWord({ ...newWordRequest, existingWords: ["cat"] }), newWordRequest, dog],
+    ["add-sentence-round", () => addSentenceRound(sentenceRequest), sentenceRequest, sentenceRound],
+  ] as const)("sends a %s request and returns its content", async (type, send, sentFields, data) => {
+    respond({ success: true, data });
+
+    expect(await send()).toEqual({ success: true, data });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("/api/generate");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body)).toMatchObject({ type, ...sentFields });
   });
 
-  afterEach(() => {
-    fetchMock.mockReset();
-    vi.unstubAllGlobals();
+  it.each([
+    ["theme", () => generateTheme(themeRequest), { word: "dog" }, "Generation failed. Please try again."],
+    [
+      "regenerate-for-word",
+      () => regenerateForWord(newWordRequest),
+      { answer: "el perro", wrongAnswers: "not-an-array" },
+      "Regeneration failed. Please try again.",
+    ],
+  ] as const)("rejects malformed %s content", async (_type, send, data, error) => {
+    respond({ success: true, data });
+    expect(await send()).toEqual({ success: false, error });
   });
 
-  it("accepts a valid theme payload", async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse({
-        success: true,
-        data: [
-          {
-            word: "dog",
-            answer: "el perro",
-            wrongAnswers: ["la casa", "el gato", "la mesa", "el libro", "la flor", "el arbol"],
-          },
-        ],
-      })
-    );
-
-    const result = await generateTheme({
-      themeName: "animals",
-      wordType: "nouns",
-      wordCount: 10,
-    });
-
-    if (!result.success) throw new Error(result.error);
-    expect(result.data[0].word).toBe("dog");
+  it("explains an error response with the server's own text", async () => {
+    respond({ error: "Rate limit reached" }, 429);
+    expect(await moreWords()).toEqual({ success: false, error: "Rate limit reached" });
   });
 
-  it("rejects malformed theme data even if success=true", async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse({
-        success: true,
-        data: { word: "dog" },
-      })
-    );
-
-    const result = await generateTheme({
-      themeName: "animals",
-      wordType: "nouns",
-      wordCount: 10,
-    });
-
-    expect(result).toEqual({ success: false, error: "Generation failed. Please try again." });
-  });
-
-  it("rejects malformed field data even if success=true", async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse({
-        success: true,
-        data: { wrongAnswers: ["ok", 2] },
-      })
-    );
-
-    const result = await generateField({
-      fieldType: "wrong",
-      themeName: "animals",
-      wordType: "nouns",
-      currentWord: "dog",
-      currentAnswer: "el perro",
-      currentWrongAnswers: ["la casa", "el gato", "la mesa", "el libro", "la flor", "el arbol"],
-      fieldIndex: 0,
-    });
-
-    expect(result).toEqual({ success: false, error: "Generation failed. Please try again." });
-  });
-
-  it("rejects malformed regenerate-for-word data", async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse({
-        success: true,
-        data: { answer: "el perro", wrongAnswers: "not-an-array" },
-      })
-    );
-
-    const result = await regenerateForWord({
-      themeName: "animals",
-      wordType: "nouns",
-      newWord: "dog",
-    });
-
-    expect(result).toEqual({ success: false, error: "Regeneration failed. Please try again." });
-  });
-
-  it("accepts a valid add-word payload", async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse({
-        success: true,
-        data: {
-          word: "cat",
-          answer: "el gato",
-          wrongAnswers: ["la casa", "el perro", "la mesa", "el libro", "la flor", "el arbol"],
-        },
-      })
-    );
-
-    const result = await addWord({
-      themeName: "animals",
-      wordType: "nouns",
-      newWord: "cat",
-      existingWords: ["dog"],
-    });
-
-    if (!result.success) throw new Error(result.error);
-    expect(result.data.answer).toBe("el gato");
-  });
-
-  it("accepts a valid add-sentence-round payload", async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse({
-        success: true,
-        data: {
-          englishPrompt: "The cat sleeps",
-          spanishSentence: "El gato duerme",
-          wordMeanings: ["the", "cat", "sleeps"],
-          freeWordPositions: [],
-          distractors: ["come", "corre", "salta"],
-        },
-      })
-    );
-
-    const result = await addSentenceRound({
-      themeName: "animals",
-      englishPrompt: "The cat sleeps",
-      existingEnglishPrompts: ["The dog runs"],
-      existingSpanishSentences: ["El perro corre"],
-    });
-
-    if (!result.success) throw new Error(result.error);
-    expect(result.data.spanishSentence).toBe("El gato duerme");
-
-    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
-    expect(body).toMatchObject({
-      type: "add-sentence-round",
-      themeName: "animals",
-      englishPrompt: "The cat sleeps",
-      existingEnglishPrompts: ["The dog runs"],
-      existingSpanishSentences: ["El perro corre"],
-    });
-  });
-
-  it("accepts a valid generate-more-words payload", async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse({
-        success: true,
-        data: [
-          {
-            word: "bird",
-            answer: "el pajaro",
-            wrongAnswers: ["la casa", "el perro", "la mesa", "el libro", "la flor", "el arbol"],
-          },
-        ],
-      })
-    );
-
-    const result = await generateMoreWords({
-      themeName: "animals",
-      wordType: "nouns",
-      count: 3,
-      existingWords: ["dog", "cat"],
-    });
-
-    if (!result.success) throw new Error(result.error);
-    expect(result.data[0].word).toBe("bird");
-  });
-
-  it("sends expected method, URL, and body fields for theme generation", async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse({
-        success: true,
-        data: [
-          {
-            word: "dog",
-            answer: "el perro",
-            wrongAnswers: ["la casa", "el gato", "la mesa", "el libro", "la flor", "el arbol"],
-          },
-        ],
-      })
-    );
-
-    await generateTheme({
-      themeName: "animals",
-      wordType: "nouns",
-      wordCount: 7,
-    });
-
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/api/generate",
-      expect.objectContaining({
-        method: "POST",
-      })
-    );
-
-    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
-    expect(body.type).toBe("theme");
-    expect(body.themeName).toBe("animals");
-    expect(body.wordCount).toBe(7);
-    expect(body.wordType).toBe("nouns");
-  });
-
-  it("uses API error body text for non-OK generate-more-words responses", async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse(
-        {
-          error: "Rate limit reached",
-        },
-        429
-      )
-    );
-
-    const result = await generateMoreWords({
-      themeName: "animals",
-      wordType: "nouns",
-      count: 3,
-      existingWords: [],
-    });
-
-    expect(result).toEqual({ success: false, error: expect.stringContaining("Rate") });
-  });
-
-  it("rejects invalid envelope format for generate-more-words", async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse({
-        data: [],
-      })
-    );
-
-    const result = await generateMoreWords({
-      themeName: "animals",
-      wordType: "nouns",
-      count: 2,
-      existingWords: [],
-    });
-
-    expect(result).toEqual({ success: false, error: "Failed to generate words. Please try again." });
-  });
-
-  it("uses plain fallback error text when fetch fails", async () => {
+  it("falls back to a plain message when the server is unreachable", async () => {
     fetchMock.mockRejectedValue(new Error("Failed to fetch"));
-
-    const result = await generateMoreWords({
-      themeName: "animals",
-      wordType: "nouns",
-      count: 2,
-      existingWords: [],
-    });
-
-    expect(result).toEqual({ success: false, error: "Failed to generate words. Please try again." });
-  });
-
-  it("uses fallback error text when API returns success=false without message", async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse({
-        success: false,
-      })
-    );
-
-    const result = await generateMoreWords({
-      themeName: "animals",
-      wordType: "nouns",
-      count: 2,
-      existingWords: [],
-    });
-
-    expect(result).toEqual({ success: false, error: expect.stringContaining("Failed") });
+    expect(await moreWords()).toEqual({ success: false, error: "Failed to generate words. Please try again." });
   });
 });

@@ -41,7 +41,7 @@ interface SentenceRoundCardProps {
   onEditField: (roundIndex: number, field: SentenceRoundField, distractorIndex?: number) => void;
   onToggleFreeWord: (roundIndex: number, tokenIndex: number) => void;
   onDeleteRound: (index: number) => void;
-  onPlaySentenceTTS?: (
+  onPlaySentenceTTS: (
     roundIndex: number,
     spanishSentence: string,
     storageId?: SentenceRoundInput["ttsStorageId"],
@@ -70,7 +70,7 @@ export function SentenceRoundCard({
       canEdit={canEdit}
       hasAudio={!!round.ttsStorageId}
       isPlaying={isPlaying}
-      onPlay={() => onPlaySentenceTTS?.(index, round.spanishSentence, round.ttsStorageId)}
+      onPlay={() => onPlaySentenceTTS(index, round.spanishSentence, round.ttsStorageId)}
       onDelete={() => onDeleteRound(index)}
       dataTestId={`sentence-round-card-${index}`}
       dataTestIdBase={dataTestIdBase}

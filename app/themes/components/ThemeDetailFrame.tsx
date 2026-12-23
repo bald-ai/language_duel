@@ -20,7 +20,7 @@ export interface EditableTheme {
 interface ThemeDetailFrameProps
   extends Omit<ThemeDetailHeaderProps, keyof EditableTheme | "themeName" | "ownerDisplay"> {
   theme: EditableTheme;
-  isSaving?: boolean;
+  isSaving: boolean;
   isSaveDisabled: boolean;
   hasIssues: boolean;
   onSave: () => void;
@@ -37,7 +37,7 @@ export type ThemeEditorProps = Omit<
 /** Theme editor layout: header with the theme settings, scrolling item cards, save and cancel. */
 export function ThemeDetailFrame({
   theme,
-  isSaving = false,
+  isSaving,
   isSaveDisabled,
   hasIssues,
   onSave,

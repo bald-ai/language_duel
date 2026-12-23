@@ -33,7 +33,6 @@ function setPracticeSourceParams(params: URLSearchParams, source: SoloNavigation
     }
     params.set("themeIds", source.themeIds.map(String).join(","));
   }
-
 }
 
 export function buildSoloSearchParams(source: SoloNavigationSource): URLSearchParams {

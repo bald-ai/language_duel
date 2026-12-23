@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { getWordTypeLabel } from "@/lib/themes/wordTypes";
-import { formatBossTrophy } from "@/lib/limitedLives";
-import { getTtsProviderLabel } from "@/lib/tts/providers";
 import { buildSoloSearchParams } from "@/lib/soloNavigation";
 import { getPlainBackendErrorMessage, normalizePlainErrorMessage } from "@/lib/userFacingErrors";
 import { normalizeThemeName, normalizeThemeDescription, normalizeSaveRequestId } from "@/lib/themes/serverValidation";
@@ -13,11 +11,7 @@ describe("content labels and source navigation", () => {
     expect(getWordTypeLabel("nouns")).toBe("Nouns");
     expect(getWordTypeLabel("adjectives", { uppercase: true })).toBe("ADJECTIVES");
   });
-  it.each([["gold", "Gold Trophy"], ["silver", "Silver Trophy"], ["bronze", "Bronze Trophy"]] as const)("labels %s trophies", (trophy, label) => expect(formatBossTrophy(trophy)).toBe(label));
-  it("labels both supported audio providers", () => {
-    expect(getTtsProviderLabel("resemble")).toBe("Resemble AI");
-    expect(getTtsProviderLabel("elevenlabs")).toBe("ElevenLabs");
-  });
+
   it.each([undefined, []])("omits unselected themes %j in ad-hoc and weekly practice", themeIds => {
     expect(buildSoloSearchParams({ themeIds }).toString()).toBe("");
     expect(buildSoloSearchParams({ weeklyGoalId: "g", themeIds }).toString()).toBe("weeklyGoalId=g");

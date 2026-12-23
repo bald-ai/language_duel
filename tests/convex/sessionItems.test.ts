@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Id } from "@/convex/_generated/dataModel";
-import {
-  getSessionItems,
-  summarizeSessionItems,
-} from "@/convex/helpers/sessionItems";
+import { getSessionItems, summarizeSessionItems } from "@/convex/helpers/sessionItems";
 import type { SessionWordItem } from "@/lib/sessionItems";
 
 const themeId = (id: string) => id as Id<"themes">;
@@ -33,17 +30,7 @@ describe("getSessionItems", () => {
   });
 });
 
-describe("summarizeSessionItems", () => {
-  it("summarizes single-theme words", () => {
-    const words = sampleWords.filter((w) => w.themeName === "Animals");
-    expect(summarizeSessionItems(words)).toBe("Animals");
-  });
-
-  it("summarizes multi-theme words", () => {
-    expect(summarizeSessionItems(sampleWords)).toBe("2 themes");
-  });
-
-  it("returns 'Theme' for empty array", () => {
-    expect(summarizeSessionItems([])).toBe("Theme");
-  });
+it("summarizes a session by its distinct themes, however many words each has", () => {
+  expect(summarizeSessionItems(sampleWords.filter((word) => word.themeName === "Animals"))).toBe("Animals");
+  expect(summarizeSessionItems(sampleWords)).toBe("2 themes");
 });

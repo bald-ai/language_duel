@@ -133,4 +133,19 @@ describe("ThemeSelector grouped sections", () => {
     view.rerender(<ThemeSelector {...props} selectedThemeIds={[]} />);
     expect(screen.queryByText("Selected:")).toBeNull();
   });
+
+  it.each([true, false])("marks only the themes of the weekly goal in compact=%s", (compact) => {
+    useWeeklyGoalThemeIdsMock.mockReturnValue(new Set(["theme_goal" as Id<"themes">]));
+    render(
+      <ThemeSelector
+        themes={[wordTheme("theme_goal", "Animals"), wordTheme("theme_other", "Travel")]}
+        selectedThemeIds={[]}
+        onThemeIdsChange={vi.fn()}
+        onCreateTheme={vi.fn()}
+        compact={compact}
+      />
+    );
+
+    expect(screen.getByTestId("weekly-goal-theme-marker")).toHaveAccessibleName("In your weekly goal");
+  });
 });

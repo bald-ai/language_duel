@@ -9,7 +9,6 @@ type ReminderOffsetInputProps = {
   valueMinutes: number;
   disabled: boolean;
   onChange: (minutes: number) => void;
-  "data-testid"?: string;
 };
 
 export function ReminderOffsetInput({
@@ -17,7 +16,6 @@ export function ReminderOffsetInput({
   valueMinutes,
   disabled,
   onChange,
-  "data-testid": testId,
 }: ReminderOffsetInputProps) {
   const colors = useAppearanceColors();
   const [unit, setUnit] = useState<"minutes" | "hours">(
@@ -53,7 +51,6 @@ export function ReminderOffsetInput({
           disabled={disabled}
           onChange={(e) => handleValueChange(e.target.value)}
           onBlur={() => setTypedValue(null)}
-          data-testid={testId}
           className="w-16 px-2 py-1 text-sm text-right rounded border-2"
           style={{
             backgroundColor: colors.background.DEFAULT,

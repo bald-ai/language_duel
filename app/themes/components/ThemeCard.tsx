@@ -16,8 +16,8 @@ interface ThemeCardProps {
   onDeleteTheme: (themeId: Id<"themes">, themeName: string) => void;
   onDuplicateTheme: (themeId: Id<"themes">) => void;
   isInWeeklyGoal: boolean;
-  isArchived?: boolean;
-  onToggleArchive?: (themeId: Id<"themes">) => void;
+  isArchived: boolean;
+  onToggleArchive: (themeId: Id<"themes">) => void;
 }
 
 export const ThemeCard = memo(function ThemeCard({

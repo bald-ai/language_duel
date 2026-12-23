@@ -15,7 +15,9 @@ function sentenceTheme(): ThemeWithOwner {
   return { _id: "sentence" as Id<"themes">, _creationTime: 1, createdAt: 1, ownerId: "friend" as Id<"users">, name: "Food", description: "Food sentences", contentType: "sentence", sentenceRounds: [round, { ...round, englishPrompt: "You eat bread", spanishSentence: "Tu comes pan" }], visibility: "shared", isOwner: false, canEdit: false, ownerNickname: "Friend" };
 }
 function props(overrides: Partial<ComponentProps<typeof ThemeList>> = {}): ComponentProps<typeof ThemeList> {
-  return { themes: [wordTheme(), sentenceTheme()], deletingThemeId: null, duplicatingThemeId: null, onOpenTheme: vi.fn(), onDeleteTheme: vi.fn(), onDuplicateTheme: vi.fn(), onGenerateNew: vi.fn(), onBack: vi.fn(), ...overrides };
+  return { themes: [wordTheme(), sentenceTheme()], deletingThemeId: null, duplicatingThemeId: null, onOpenTheme: vi.fn(), onDeleteTheme: vi.fn(), onDuplicateTheme: vi.fn(), onGenerateNew: vi.fn(), onBack: vi.fn(),
+    filter: { kind: "all" }, selectedFriend: null, onOpenFriendFilter: vi.fn(), onClearFriendFilter: vi.fn(), onToggleShowArchived: vi.fn(),
+    onToggleArchive: vi.fn(), contentTypeTab: "all", onContentTypeTabChange: vi.fn(), ...overrides };
 }
 beforeEach(() => { state.goals = undefined; });
 describe("theme lists and card menus", () => {
@@ -92,7 +94,7 @@ describe("theme lists and card menus", () => {
     fireEvent.click(screen.getByTestId("theme-archive-toggle-word")); expect(toggle).toHaveBeenCalledExactlyOnceWith("word"); expect(screen.queryByTestId("theme-menu-word")).not.toBeInTheDocument();
   });
   it.each(["deletingThemeId", "duplicatingThemeId"] as const)("disables actions during %s", field => {
-    const p = props({ onToggleArchive: vi.fn() }); const h = render(<ThemeList {...p} />);
+    const p = props(); const h = render(<ThemeList {...p} />);
     fireEvent.click(screen.getByTestId("theme-menu-button-word"));
     h.rerender(<ThemeList {...p} {...{ [field]: "word" as Id<"themes"> }} />);
     expect(screen.getByTestId("theme-open-word")).toBeDisabled(); expect(screen.getByTestId("theme-menu-button-word")).toBeDisabled();

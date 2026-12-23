@@ -60,7 +60,7 @@ export function TypedAnswerForm({
         }}
         placeholder="Type your answer..."
         autoFocus
-        data-testid={dataTestIdBase ? `${dataTestIdBase}-input` : undefined}
+        data-testid={`${dataTestIdBase}-input`}
       />
       {!submitted && (
         <LevelActions

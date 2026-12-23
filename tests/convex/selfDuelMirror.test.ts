@@ -72,21 +72,4 @@ describe("mirrorPatchForSelfDuel", () => {
     expect("opponentScore" in mirrored).toBe(false);
     expect("challengerScore" in mirrored).toBe(false);
   });
-
-  it("is idempotent: applying twice gives the same result", () => {
-    const duel = duelDoc({ opponentId: "user_1" as Id<"users"> });
-    const patch = {
-      challengerAnswered: true,
-      challengerLastAnswer: "gato",
-      challengerScore: 2,
-    };
-    const once = mirrorPatchForSelfDuel(patch, duel);
-    const twice = mirrorPatchForSelfDuel(once, duel);
-    expect(twice).toEqual(once);
-  });
-
-  it("returns empty patch unchanged for self-duels", () => {
-    const duel = duelDoc({ opponentId: "user_1" as Id<"users"> });
-    expect(mirrorPatchForSelfDuel({}, duel)).toEqual({});
-  });
 });

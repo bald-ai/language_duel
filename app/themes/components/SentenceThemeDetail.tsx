@@ -18,7 +18,7 @@ interface SentenceThemeDetailProps extends ThemeEditorProps {
   onToggleFreeWord: (roundIndex: number, tokenIndex: number) => void;
   onOpenAddRound: () => void;
   playingIndex: number | null;
-  onPlaySentenceTTS?: (
+  onPlaySentenceTTS: (
     roundIndex: number,
     spanishSentence: string,
     storageId?: SentenceRoundInput["ttsStorageId"],

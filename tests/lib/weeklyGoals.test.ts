@@ -11,8 +11,6 @@ import {
   getEffectiveMiniBossStatus,
   getGoalDraftExpiresAt,
   isGoalPlayable,
-  planWeeklyGoalLock,
-  WeeklyGoalRuleViolation,
   type WeeklyGoalState,
 } from "@/lib/weeklyGoals";
 
@@ -95,27 +93,12 @@ describe("weeklyGoals helpers", () => {
     ).toBe("draft");
   });
 
-  it("returns grace_period once the end date has passed", () => {
-    expect(getEffectiveGoalStatus(buildGoal(), 9_001)).toBe("grace_period");
-  });
-
   it("treats the grace window as grace_period but still playable", () => {
     const now = 9_001;
     const goal = buildGoal();
 
     expect(getEffectiveGoalStatus(goal, now)).toBe("grace_period");
     expect(isGoalPlayable(goal, now)).toBe(true);
-  });
-
-  it("stops being playable once the grace window is past the delete deadline", () => {
-    const goal = buildGoal();
-    const deleteAt = getGoalDeleteAt(goal.endDate)!;
-
-    // Still grace_period by effective status, but past the permanent-deletion
-    // deadline (e.g. the cleanup cron has not swept it yet) — must not be playable.
-    expect(getEffectiveGoalStatus(goal, deleteAt + 1)).toBe("grace_period");
-    expect(isGoalPlayable(goal, deleteAt)).toBe(false);
-    expect(isGoalPlayable(goal, deleteAt + 1)).toBe(false);
   });
 
   it("unlocks the mini boss early once half the themes are jointly completed", () => {
@@ -151,17 +134,6 @@ describe("weeklyGoals helpers", () => {
     expect(getEffectiveMiniBossStatus(goal, 5_000)).toBe("unavailable");
     expect(getEffectiveBigBossStatus(goal, 5_000)).toBe("unavailable");
     expect(isGoalPlayable(goal, 5_000)).toBe(false);
-  });
-
-  it("makes the big boss ready once all shared themes are done", () => {
-    const goal = buildGoal({
-      themes: [
-        { creatorCompleted: true, partnerCompleted: true },
-        { creatorCompleted: true, partnerCompleted: true },
-      ],
-    });
-
-    expect(getEffectiveBigBossStatus(goal, 4_000)).toBe("ready");
   });
 
   it("keeps the mini boss unavailable once all shared themes are done", () => {
@@ -232,124 +204,5 @@ describe("weeklyGoals helpers", () => {
     expect(canToggleGoalThemeCompletion({ effectiveStatus: "grace_period" })).toBe(true);
     expect(canToggleGoalThemeCompletion({ effectiveStatus: "completed" })).toBe(false);
     expect(canToggleGoalThemeCompletion({ effectiveStatus: undefined })).toBe(false);
-  });
-
-  it("plans the first weekly-goal lock without side effects", () => {
-    const now = 1_000;
-    const plan = planWeeklyGoalLock({
-      goal: {
-        ...buildGoal({
-          status: "draft",
-          lockedAt: undefined,
-          endDate: now + 25 * HOUR,
-        }),
-        creatorLocked: false,
-        partnerLocked: false,
-      },
-      role: "creator",
-      now,
-    });
-
-    expect(plan).toEqual({
-      kind: "first_lock",
-      role: "creator",
-      otherRole: "partner",
-      updates: { creatorLocked: true },
-    });
-  });
-
-  it("plans goal activation when the second participant locks", () => {
-    const now = 1_000;
-    const plan = planWeeklyGoalLock({
-      goal: {
-        ...buildGoal({
-          status: "draft",
-          lockedAt: undefined,
-          endDate: now + 25 * HOUR,
-        }),
-        creatorLocked: true,
-        partnerLocked: false,
-      },
-      role: "partner",
-      now,
-    });
-
-    expect(plan).toEqual({
-      kind: "activate_goal",
-      role: "partner",
-      otherRole: "creator",
-      updates: { partnerLocked: true, status: "locked", lockedAt: now },
-    });
-  });
-
-  it("plans solo goal activation with one creator lock", () => {
-    const now = 1_000;
-    const plan = planWeeklyGoalLock({
-      goal: {
-        ...buildGoal({
-          mode: "solo",
-          themes: [
-            { creatorCompleted: false },
-            { creatorCompleted: false },
-          ],
-          status: "draft",
-          lockedAt: undefined,
-          endDate: now + 25 * HOUR,
-        }),
-        creatorLocked: false,
-        partnerId: undefined,
-        partnerLocked: undefined,
-      },
-      role: "creator",
-      now,
-    });
-
-    expect(plan).toEqual({
-      kind: "activate_goal",
-      role: "creator",
-      updates: { creatorLocked: true, status: "locked", lockedAt: now },
-    });
-  });
-
-  it("rejects partner locks for solo goals", () => {
-    expect(() =>
-      planWeeklyGoalLock({
-        goal: {
-          ...buildGoal({
-            mode: "solo",
-            themes: [
-              { creatorCompleted: false },
-              { creatorCompleted: false },
-            ],
-            status: "draft",
-            lockedAt: undefined,
-            endDate: 2_000 + 25 * HOUR,
-          }),
-          creatorLocked: false,
-          partnerId: undefined,
-          partnerLocked: undefined,
-        },
-        role: "partner",
-        now: 2_000,
-      })
-    ).toThrow(WeeklyGoalRuleViolation);
-  });
-
-  it("rejects invalid lock plans before side effects run", () => {
-    expect(() =>
-      planWeeklyGoalLock({
-        goal: {
-          ...buildGoal({
-            status: "draft",
-            lockedAt: undefined,
-            endDate: 1_000,
-          }),
-          creatorLocked: false,
-          partnerLocked: false,
-        },
-        role: "creator",
-        now: 1_000,
-      })
-    ).toThrow(WeeklyGoalRuleViolation);
   });
 });

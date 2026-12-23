@@ -92,7 +92,7 @@ export function Level2MultipleChoice({
               disabled={submitted}
               className={`p-4 rounded-2xl text-base sm:text-lg ${buttonClass}`}
               style={buttonStyle}
-              data-testid={dataTestIdBase ? `${dataTestIdBase}-option-${idx}` : undefined}
+              data-testid={`${dataTestIdBase}-option-${idx}`}
             >
               {stripIrr(option)}
             </button>
