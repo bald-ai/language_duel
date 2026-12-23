@@ -1,28 +1,34 @@
 // JSON schemas for structured output from OpenAI (responses API json_schema format)
 
 import { WRONG_ANSWER_COUNT } from "@/lib/generate/constants";
+import { SENTENCE_DISTRACTOR_COUNT } from "@/lib/themes/sentenceConstants";
 
-export function buildThemeSchema(wordCount: number) {
+const wrongAnswersSchema = {
+  type: "array" as const,
+  items: { type: "string" as const },
+  minItems: WRONG_ANSWER_COUNT,
+  maxItems: WRONG_ANSWER_COUNT,
+};
+
+export const wordSchema = {
+  type: "object" as const,
+  properties: {
+    word: { type: "string" as const },
+    answer: { type: "string" as const },
+    wrongAnswers: wrongAnswersSchema,
+  },
+  required: ["word", "answer", "wrongAnswers"],
+  additionalProperties: false,
+};
+
+/** Exactly `wordCount` word entries: a new theme, or more words for an existing one. */
+export function buildWordListSchema(wordCount: number) {
   return {
     type: "object" as const,
     properties: {
       words: {
         type: "array" as const,
-        items: {
-          type: "object" as const,
-          properties: {
-            word: { type: "string" as const },
-            answer: { type: "string" as const },
-            wrongAnswers: {
-              type: "array" as const,
-              items: { type: "string" as const },
-              minItems: WRONG_ANSWER_COUNT,
-              maxItems: WRONG_ANSWER_COUNT,
-            },
-          },
-          required: ["word", "answer", "wrongAnswers"],
-          additionalProperties: false,
-        },
+        items: wordSchema,
         minItems: wordCount,
         maxItems: wordCount,
       },
@@ -31,22 +37,6 @@ export function buildThemeSchema(wordCount: number) {
     additionalProperties: false,
   };
 }
-
-export const wordSchema = {
-  type: "object" as const,
-  properties: {
-    word: { type: "string" as const },
-    answer: { type: "string" as const },
-    wrongAnswers: {
-      type: "array" as const,
-      items: { type: "string" as const },
-      minItems: WRONG_ANSWER_COUNT,
-      maxItems: WRONG_ANSWER_COUNT,
-    },
-  },
-  required: ["word", "answer", "wrongAnswers"],
-  additionalProperties: false,
-};
 
 export const answerSchema = {
   type: "object" as const,
@@ -71,82 +61,40 @@ export const answerAndWrongsSchema = {
   type: "object" as const,
   properties: {
     answer: { type: "string" as const },
-    wrongAnswers: {
-      type: "array" as const,
-      items: { type: "string" as const },
-      minItems: WRONG_ANSWER_COUNT,
-      maxItems: WRONG_ANSWER_COUNT,
-    },
+    wrongAnswers: wrongAnswersSchema,
   },
   required: ["answer", "wrongAnswers"],
   additionalProperties: false,
 };
 
-export function createGenerateMoreWordsSchema(count: number) {
-  return {
-    type: "object" as const,
-    properties: {
-      words: {
-        type: "array" as const,
-        items: {
-          type: "object" as const,
-          properties: {
-            word: { type: "string" as const },
-            answer: { type: "string" as const },
-            wrongAnswers: {
-              type: "array" as const,
-              items: { type: "string" as const },
-              minItems: WRONG_ANSWER_COUNT,
-              maxItems: WRONG_ANSWER_COUNT,
-            },
-          },
-          required: ["word", "answer", "wrongAnswers"],
-          additionalProperties: false,
-        },
-        minItems: count,
-        maxItems: count,
-      },
+const sentenceRoundSchema = {
+  type: "object" as const,
+  properties: {
+    englishPrompt: { type: "string" as const },
+    spanishSentence: { type: "string" as const },
+    wordMeanings: {
+      type: "array" as const,
+      items: { type: "string" as const },
     },
-    required: ["words"],
-    additionalProperties: false,
-  };
-}
-
-// ============================================================================
-// Sentence Theme Generation Schemas
-// ============================================================================
-
-import { SENTENCE_DISTRACTOR_COUNT } from "@/lib/themes/sentenceConstants";
-
-function sentenceRoundItemSchema() {
-  return {
-    type: "object" as const,
-    properties: {
-      englishPrompt: { type: "string" as const },
-      spanishSentence: { type: "string" as const },
-      wordMeanings: {
-        type: "array" as const,
-        items: { type: "string" as const },
-      },
-      distractors: {
-        type: "array" as const,
-        items: { type: "string" as const },
-        minItems: SENTENCE_DISTRACTOR_COUNT,
-        maxItems: SENTENCE_DISTRACTOR_COUNT,
-      },
+    distractors: {
+      type: "array" as const,
+      items: { type: "string" as const },
+      minItems: SENTENCE_DISTRACTOR_COUNT,
+      maxItems: SENTENCE_DISTRACTOR_COUNT,
     },
-    required: ["englishPrompt", "spanishSentence", "wordMeanings", "distractors"],
-    additionalProperties: false,
-  };
-}
+  },
+  required: ["englishPrompt", "spanishSentence", "wordMeanings", "distractors"],
+  additionalProperties: false,
+};
 
-export function buildSentenceThemeSchema(roundCount: number) {
+/** Exactly `roundCount` sentence rounds: a new theme, more rounds, or a single added round. */
+export function buildSentenceRoundsSchema(roundCount: number) {
   return {
     type: "object" as const,
     properties: {
       rounds: {
         type: "array" as const,
-        items: sentenceRoundItemSchema(),
+        items: sentenceRoundSchema,
         minItems: roundCount,
         maxItems: roundCount,
       },
@@ -154,8 +102,4 @@ export function buildSentenceThemeSchema(roundCount: number) {
     required: ["rounds"],
     additionalProperties: false,
   };
-}
-
-export function buildGenerateMoreSentenceRoundsSchema(roundCount: number) {
-  return buildSentenceThemeSchema(roundCount);
 }

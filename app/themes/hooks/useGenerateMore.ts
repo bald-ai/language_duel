@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
-import { generateMoreWords, type WordType } from "@/lib/themes/api";
+import { generateMoreWords } from "@/lib/themes/api";
+import type { WordType } from "@/lib/themes/wordTypes";
 import type { WordEntry } from "@/lib/types";
 import { normalizePlainErrorMessage } from "@/lib/userFacingErrors";
 import { GENERATE_MORE_PICK_AND_PRUNE_WORD_COUNT } from "../constants";

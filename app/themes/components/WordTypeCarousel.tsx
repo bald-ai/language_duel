@@ -1,6 +1,6 @@
 "use client";
 
-import type { WordType } from "@/lib/themes/api";
+import type { WordType } from "@/lib/themes/wordTypes";
 import { WORD_TYPE_OPTIONS } from "../constants";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 

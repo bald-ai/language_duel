@@ -1,3 +1,6 @@
+/** Which part of a word entry is being generated or edited. */
+export type FieldType = "word" | "answer" | "wrong";
+
 export const DEFAULT_WORD_TYPE = "nouns" as const;
 
 export const WORD_TYPE_CONFIG = {
@@ -15,10 +18,7 @@ export const WORD_TYPE_CONFIG = {
     wrongAnswerShortLabel: "Spanish answers",
     wrongAnswerExampleLabel: "Spanish translations",
     commonFocus: "practical, commonly used vocabulary",
-    requiresDefiniteArticles: true,
     allowsCorrectAnswerMarker: false,
-    wrongAnswersAllowMarkers: false,
-    markerRule: "",
     formatRules: [
       "- The answer must be the correct Spanish translation",
       '- ANSWER AND MULTIPLE CHOICES MUST CONTAIN DEFINITE ARTICLE (e.g., "el libro", "la casa")',
@@ -49,10 +49,7 @@ export const WORD_TYPE_CONFIG = {
     wrongAnswerShortLabel: "Spanish infinitives",
     wrongAnswerExampleLabel: "Spanish infinitives (WITHOUT ANY MARKERS)",
     commonFocus: "practical, commonly used verbs",
-    requiresDefiniteArticles: false,
     allowsCorrectAnswerMarker: true,
-    wrongAnswersAllowMarkers: false,
-    markerRule: 'If a verb is IRREGULAR in Spanish, end the Spanish infinitive with "(Irr)" (e.g., "ir(Irr)", "ser(Irr)", "tener(Irr)"). Regular verbs should NOT have the "(Irr)" marker.',
     formatRules: [
       "- The answer must be the Spanish INFINITIVE form (e.g., hablar, comer, vivir)",
       "- NO articles (el/la) - verbs in infinitive form don't use articles",
@@ -87,10 +84,7 @@ export const WORD_TYPE_CONFIG = {
     wrongAnswerShortLabel: "Spanish adjectives",
     wrongAnswerExampleLabel: "Spanish adjectives in masculine singular/base form",
     commonFocus: "practical, commonly used adjectives",
-    requiresDefiniteArticles: false,
     allowsCorrectAnswerMarker: false,
-    wrongAnswersAllowMarkers: false,
-    markerRule: "",
     formatRules: [
       "- Generate English adjectives with Spanish adjective translations in masculine singular/base form.",
       "- The answer must be the Spanish adjective in masculine singular/base form",
@@ -128,10 +122,7 @@ export const WORD_TYPE_CONFIG = {
     wrongAnswerShortLabel: "Spanish adverbs",
     wrongAnswerExampleLabel: "Spanish adverbs",
     commonFocus: "practical, commonly used adverbs",
-    requiresDefiniteArticles: false,
     allowsCorrectAnswerMarker: false,
-    wrongAnswersAllowMarkers: false,
-    markerRule: "",
     formatRules: [
       "- Generate English adverbs with their Spanish adverb translations.",
       "- The answer must be a Spanish adverb in its canonical form",

@@ -1,4 +1,4 @@
-import type { FieldType } from "@/lib/themes/api";
+import type { FieldType } from "@/lib/themes/wordTypes";
 import type { WordEntry } from "@/lib/types";
 
 import { arraysEqual, scalarArraysEqual } from "./arrayEquality";

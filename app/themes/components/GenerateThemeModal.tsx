@@ -1,6 +1,6 @@
 "use client";
 
-import type { WordType } from "@/lib/themes/api";
+import type { WordType } from "@/lib/themes/wordTypes";
 import { FormError } from "@/app/components/FormError";
 import {
   PICK_AND_PRUNE_WORD_COUNT,

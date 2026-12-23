@@ -3,27 +3,34 @@
 
 import { WRONG_ANSWER_COUNT } from "@/lib/generate/constants";
 import {
+  SENTENCE_DISTRACTOR_COUNT,
+  SENTENCE_FORBIDDEN_PUNCTUATION,
+  SENTENCE_MAX_TOKENS,
+  SENTENCE_MIN_TOKENS,
+} from "@/lib/themes/sentenceConstants";
+import {
   getWordTypeConfig,
+  type FieldType,
   type WordType,
   type WordTypeConfig,
 } from "@/lib/themes/wordTypes";
-import type { FieldType } from "@/lib/themes/api";
 
 function formatRules(rules: readonly string[]): string {
   return rules.join("\n");
 }
 
-function buildWrongAnswerRequirements(config: WordTypeConfig): string {
-  const markerRule = config.wrongAnswersAllowMarkers
-    ? ""
-    : '\n  * Wrong answers must NOT include the "(Irr)" or "*" markers';
+function listOrNone(items: readonly string[] | undefined, separator: string): string {
+  return items?.length ? items.join(separator) : "(none)";
+}
 
+function buildWrongAnswerRequirements(config: WordTypeConfig): string {
   return `- Wrong answers must be CHALLENGING and tricky:
   ${config.wrongAnswerStrategyRules.join("\n  ")}
   * NEVER use obviously wrong answers
   * All ${WRONG_ANSWER_COUNT} wrong answers for each word MUST be unique - NO DUPLICATES allowed
   * Every wrong answer must be strictly incorrect; ensure no wrong answer is identical to the correct ${config.answerLabel} provided in the 'answer' field
-  * Wrong answers must NOT differ from the correct answer or from each other only by accents, diacritics, casing, spacing, or an "(Irr)" marker${markerRule}`;
+  * Wrong answers must NOT differ from the correct answer or from each other only by accents, diacritics, casing, spacing, or an "(Irr)" marker
+  * Wrong answers must NOT include the "(Irr)" or "*" markers`;
 }
 
 function buildWordOutputFormat(config: WordTypeConfig): string {
@@ -58,17 +65,13 @@ function buildAnswerAndWrongsOutputFormat(config: WordTypeConfig): string {
 - wrongAnswers: Array of exactly ${WRONG_ANSWER_COUNT} unique challenging wrong ${config.wrongAnswerExampleLabel}`;
 }
 
-function buildThemeUserMessage(themeName: string, count: number, wordType: WordType): string {
-  const config = getWordTypeConfig(wordType);
-  return `Generate ${count} ${config.themeSubject} for the theme "${themeName}".`;
-}
-
 export function buildGenerateThemeUserMessage(
   themeName: string,
   wordCount: number,
   wordType: WordType
 ): string {
-  return buildThemeUserMessage(themeName, wordCount, wordType);
+  const config = getWordTypeConfig(wordType);
+  return `Generate ${wordCount} ${config.themeSubject} for the theme "${themeName}".`;
 }
 
 export function buildGenerateMoreWordsUserMessage(
@@ -155,7 +158,6 @@ function buildWordFieldPrompt(
   rejectedWords: string[] | undefined,
   config: WordTypeConfig
 ): string {
-  const existingWordsList = existingWords?.length ? existingWords.join(", ") : "(none)";
   const rejectedWordsList = rejectedWords?.length
     ? `\n\nREJECTED SUGGESTIONS (DO NOT REPEAT): ${rejectedWords.join(", ")}`
     : "";
@@ -164,14 +166,15 @@ function buildWordFieldPrompt(
 
 TASK: Replace "${currentWord}" with a NEW ${config.englishWordLabel} for the theme "${themeName}".
 
-EXISTING WORDS (DO NOT DUPLICATE): ${existingWordsList}${rejectedWordsList}
+EXISTING WORDS (DO NOT DUPLICATE): ${listOrNone(existingWords, ", ")}${rejectedWordsList}
 
 REQUIREMENTS:
 - New word must be a different ${config.englishWordLabel} fitting the theme
 - Must NOT duplicate any existing word or rejected suggestion
 ${formatRules(config.formatRules)}
 - Include ${WRONG_ANSWER_COUNT} tricky wrong ${config.wrongAnswerShortLabel} (similar-sounding, subtle differences, plausible mistakes)
-${config.wrongAnswersAllowMarkers ? "" : '- Wrong answers must NOT include the "(Irr)" or "*" markers\n'}- All ${WRONG_ANSWER_COUNT} wrong answers MUST be unique - NO DUPLICATES allowed
+- Wrong answers must NOT include the "(Irr)" or "*" markers
+- All ${WRONG_ANSWER_COUNT} wrong answers MUST be unique - NO DUPLICATES allowed
 
 ${buildWordOutputFormat(config)}`;
 }
@@ -252,13 +255,12 @@ export function buildAddWordPrompt(
   wordType: WordType
 ): string {
   const config = getWordTypeConfig(wordType);
-  const existingWordsList = existingWords.length > 0 ? existingWords.join(", ") : "(none)";
 
   return `You are a Spanish language tutor creating vocabulary flashcards for English speakers learning Spanish.
 
 TASK: Generate the correct ${config.answerLabel} and ${WRONG_ANSWER_COUNT} challenging wrong ${config.wrongAnswerShortLabel} for the ${config.englishWordLabel} "${newWord}" to add to the theme "${themeName}".
 
-EXISTING WORDS IN THEME (for context): ${existingWordsList}
+EXISTING WORDS IN THEME (for context): ${listOrNone(existingWords, ", ")}
 
 REQUIREMENTS:
 ${formatRules(config.formatRules)}
@@ -306,13 +308,6 @@ export function buildFieldSummary(
 // ============================================================================
 // Sentence Theme Generation Prompts
 // ============================================================================
-
-import {
-  SENTENCE_DISTRACTOR_COUNT,
-  SENTENCE_FORBIDDEN_PUNCTUATION,
-  SENTENCE_MAX_TOKENS,
-  SENTENCE_MIN_TOKENS,
-} from "@/lib/themes/sentenceConstants";
 
 const SENTENCE_PUNCTUATION_RULE = `Do NOT use any of these characters in the Spanish sentence: ${SENTENCE_FORBIDDEN_PUNCTUATION.join(" ")}`;
 
@@ -364,15 +359,11 @@ export function buildGenerateMoreSentenceRoundsPrompt(
   roundCount: number,
   existingSpanishSentences: string[]
 ): string {
-  const existingList =
-    existingSpanishSentences.length > 0
-      ? existingSpanishSentences.join(" | ")
-      : "(none)";
   return `You are a Spanish language tutor creating sentence-building rounds for English speakers learning Spanish.
 
 TASK: Generate exactly ${roundCount} NEW sentence rounds for the theme "${themeName}".
 
-EXISTING SPANISH SENTENCES IN THE THEME (DO NOT DUPLICATE): ${existingList}
+EXISTING SPANISH SENTENCES IN THE THEME (DO NOT DUPLICATE): ${listOrNone(existingSpanishSentences, " | ")}
 
 REQUIREMENTS:
 ${buildSentenceRoundRules()}
@@ -397,18 +388,13 @@ export function buildAddSentenceRoundPrompt(
   englishPrompt: string,
   existingSpanishSentences: string[]
 ): string {
-  const existingList =
-    existingSpanishSentences.length > 0
-      ? existingSpanishSentences.join(" | ")
-      : "(none)";
-
   return `You are a Spanish language tutor creating one sentence-building round for English speakers learning Spanish.
 
 TASK: Generate the Spanish sentence, word meanings, and distractor tiles for this English prompt in the theme "${themeName}".
 
 ENGLISH PROMPT TO TRANSLATE: ${englishPrompt}
 
-EXISTING SPANISH SENTENCES IN THE THEME (DO NOT DUPLICATE): ${existingList}
+EXISTING SPANISH SENTENCES IN THE THEME (DO NOT DUPLICATE): ${listOrNone(existingSpanishSentences, " | ")}
 
 REQUIREMENTS:
 ${buildSentenceRoundRules()}
@@ -441,13 +427,12 @@ export function buildGenerateMoreWordsPrompt(
   wordType: WordType
 ): string {
   const config = getWordTypeConfig(wordType);
-  const existingWordsList = existingWords.length > 0 ? existingWords.join(", ") : "(none)";
 
   return `You are a Spanish language tutor creating vocabulary flashcards for English speakers learning Spanish.
 
 TASK: Generate exactly ${count} NEW ${config.themeSubject} for the theme "${themeName}" with ${config.themeTaskTranslation}.
 
-EXISTING WORDS IN THEME (DO NOT DUPLICATE): ${existingWordsList}
+EXISTING WORDS IN THEME (DO NOT DUPLICATE): ${listOrNone(existingWords, ", ")}
 
 REQUIREMENTS:
 - Each word must be an ${config.singularLabel === "noun" ? "English noun" : config.englishWordLabel} related to "${themeName}"

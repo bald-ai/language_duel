@@ -20,6 +20,7 @@ import {
   DEFAULT_WORD_TYPE,
   isWordType,
   WORD_TYPE_VALUES,
+  type FieldType,
   type WordType,
 } from "@/lib/themes/wordTypes";
 import {
@@ -30,7 +31,6 @@ import {
   SENTENCE_MIN_GENERATION_ROUND_COUNT,
   SENTENCE_SPANISH_TOKEN_MAX_LENGTH,
 } from "@/lib/themes/sentenceConstants";
-import type { FieldType } from "@/lib/themes/api";
 import { isRecord } from "@/lib/typeGuards";
 
 const MAX_HISTORY_MESSAGES = 50;

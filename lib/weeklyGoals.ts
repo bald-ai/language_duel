@@ -363,11 +363,9 @@ export function planWeeklyGoalLock({
 
 function validateLockRequirements(goal: WeeklyGoalLockableState, now: number): void {
   if (goal.themes.length < MIN_THEMES_PER_GOAL) {
-    const minThemesRequired: number = MIN_THEMES_PER_GOAL;
-    const themeLabel = minThemesRequired === 1 ? "theme" : "themes";
     throw new WeeklyGoalRuleViolation(
       "INVALID_INPUT",
-      `Add at least ${minThemesRequired} ${themeLabel} before locking`
+      `Add at least ${MIN_THEMES_PER_GOAL} themes before locking`
     );
   }
 

@@ -20,10 +20,8 @@ import {
 import {
   answerAndWrongsSchema,
   answerSchema,
-  buildGenerateMoreSentenceRoundsSchema,
-  buildSentenceThemeSchema,
-  buildThemeSchema,
-  createGenerateMoreWordsSchema,
+  buildSentenceRoundsSchema,
+  buildWordListSchema,
   wordSchema,
   wrongAnswerSchema,
 } from "@/lib/generate/schemas";
@@ -346,7 +344,7 @@ function buildThemeSpec(
     userMessage: buildGenerateThemeUserMessage(body.themeName, body.wordCount, body.wordType),
     history: body.history,
     schemaName: "theme_words",
-    schema: buildThemeSchema(body.wordCount),
+    schema: buildWordListSchema(body.wordCount),
     validate: (parsed) => validateGeneratedTheme(parsed.words, body.wordType),
     toResponseData: (parsed) => parsed.words,
     retryInstruction:
@@ -389,7 +387,7 @@ function buildSentenceThemeSpec(
     userMessage: buildSentenceThemeUserMessage(body.themeName, body.roundCount),
     history: body.history,
     schemaName: "sentence_theme_rounds",
-    schema: buildSentenceThemeSchema(body.roundCount),
+    schema: buildSentenceRoundsSchema(body.roundCount),
     validate: (parsed) =>
       collectSentenceRoundIssues(parsed.rounds, { requireWordMeanings: true }).map(
         formatSentenceRoundIssue
@@ -411,7 +409,7 @@ function buildGenerateMoreSentenceRoundsSpec(
     ),
     userMessage: buildGenerateMoreSentenceRoundsUserMessage(body.themeName, body.roundCount),
     schemaName: "more_sentence_rounds",
-    schema: buildGenerateMoreSentenceRoundsSchema(body.roundCount),
+    schema: buildSentenceRoundsSchema(body.roundCount),
     validate: (parsed) => {
       const existingRounds = body.existingSpanishSentences.map((sentence) => ({
         englishPrompt: "(existing)",
@@ -442,7 +440,7 @@ function buildAddSentenceRoundSpec(
     ),
     userMessage: buildAddSentenceRoundUserMessage(body.themeName, body.englishPrompt),
     schemaName: "add_sentence_round",
-    schema: buildSentenceThemeSchema(1),
+    schema: buildSentenceRoundsSchema(1),
     validate: (parsed) => {
       const round = parsed.rounds[0];
       if (!round) return ["Sentence 1: generated sentence round is missing"];
@@ -491,7 +489,7 @@ function buildGenerateMoreSpec(
     ),
     userMessage: buildGenerateMoreWordsUserMessage(body.themeName, body.count, body.wordType),
     schemaName: "more_words",
-    schema: createGenerateMoreWordsSchema(body.count),
+    schema: buildWordListSchema(body.count),
     validate: (parsed) => [
       ...validateGeneratedTheme(parsed.words, body.wordType),
       ...validateGeneratedWordsAgainstExisting(

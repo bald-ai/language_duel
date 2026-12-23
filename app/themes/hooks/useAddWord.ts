@@ -1,5 +1,6 @@
 import { useState, useCallback } from "react";
-import { addWord, type WordType } from "@/lib/themes/api";
+import { addWord } from "@/lib/themes/api";
+import type { WordType } from "@/lib/themes/wordTypes";
 import type { WordEntry } from "@/lib/types";
 import { normalizePlainErrorMessage } from "@/lib/userFacingErrors";
 

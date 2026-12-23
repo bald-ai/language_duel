@@ -40,9 +40,8 @@ function participantView(duel: DuelDoc, role: DuelRole) {
 }
 
 export function forRole(duel: DuelDoc, role: DuelRole): DuelRoleView {
-  const myRole = role === "challenger" ? "challenger" : "opponent";
-  const theirRole = myRole === "challenger" ? "opponent" : "challenger";
-  const mine = participantView(duel, myRole);
+  const theirRole = role === "challenger" ? "opponent" : "challenger";
+  const mine = participantView(duel, role);
   const theirs = participantView(duel, theirRole);
   return {
     myScore: mine.score, theirScore: theirs.score,

@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef } from "react";
-import { generateField, regenerateForWord, type WordType, type FieldType, type GenerateFieldParams, type GenerateFieldResult } from "@/lib/themes/api";
+import { generateField, regenerateForWord, type GenerateFieldParams, type GenerateFieldResult } from "@/lib/themes/api";
+import type { FieldType, WordType } from "@/lib/themes/wordTypes";
 import type { WordEntry } from "@/lib/types";
 import { EDIT_MODES, type EditMode } from "../constants";
 import {
