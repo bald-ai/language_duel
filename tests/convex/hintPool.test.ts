@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { fireHint } from "@/convex/hintPool";
-import { InMemoryDb } from "./testUtils/inMemoryDb";
+import { InMemoryDb, handlerOf } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<Doc<"users">, "_id" | "_creationTime" | "clerkId" | "email">;
 type DuelDoc = Doc<"duels">;
@@ -78,12 +78,7 @@ function duelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
   };
 }
 
-const fireHintHandler = (fireHint as unknown as {
-  _handler: (
-    ctx: unknown,
-    args: { duelId: Id<"duels">; hintType: "fifty_fifty" | "plus_ten_seconds" | "anagram" | "letter_count" }
-  ) => Promise<void>;
-})._handler;
+const fireHintHandler = handlerOf(fireHint);
 
 describe("hintPool.fireHint", () => {
   it("fires one PvE hint and writes the shared effect", async () => {

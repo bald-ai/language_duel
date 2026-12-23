@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Id } from "@/convex/_generated/dataModel";
 import { acquireTtsGenerationLock, releaseTtsGenerationLock } from "@/convex/ttsGenerationLocks";
-import { InMemoryDb } from "./testUtils/inMemoryDb";
+import { InMemoryDb, handlerOf } from "./testUtils/inMemoryDb";
 
 type UserDoc = {
   _id: Id<"users">;
@@ -21,8 +21,8 @@ describe("TTS generation lock", () => {
   afterEach(() => vi.useRealTimers());
 
   const LOCK_MS = 10 * 60 * 1000;
-  const acquire = (acquireTtsGenerationLock as unknown as { _handler: (ctx: unknown, args: { userId: Id<"users">; token: string }) => Promise<{ expiresAt: number }> })._handler;
-  const release = (releaseTtsGenerationLock as unknown as { _handler: (ctx: unknown, args: { userId: Id<"users">; token: string }) => Promise<{ released: boolean }> })._handler;
+  const acquire = handlerOf(acquireTtsGenerationLock);
+  const release = handlerOf(releaseTtsGenerationLock);
   const userId = "lease_user" as Id<"users">;
 
   function setup(lock: { token: string; remainingMs: number } | null = null) {

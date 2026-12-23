@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { deleteTheme, duplicateTheme } from "@/convex/themes";
-import { createAuthCtx, createIndexedQuery } from "./testUtils/inMemoryDb";
+import { createAuthCtx, createIndexedQuery, handlerOf } from "./testUtils/inMemoryDb";
 const themeId = "theme" as Id<"themes">;
 const ownerId = "owner" as Id<"users">;
-const duplicate = (duplicateTheme as unknown as { _handler: (ctx: unknown, args: { themeId: Id<"themes"> }) => Promise<Id<"themes">> })._handler;
-const remove = (deleteTheme as unknown as { _handler: (ctx: unknown, args: { themeId: Id<"themes"> }) => Promise<void> })._handler;
+const duplicate = handlerOf(duplicateTheme);
+const remove = handlerOf(deleteTheme);
 function fixture() {
   const original: Extract<Doc<"themes">, { contentType: "sentence" }> = { _id: themeId, _creationTime: 1, name: "ANIMALS", description: "Sentence practice", contentType: "sentence", sentenceRounds: [{ englishPrompt: "The cat sleeps", spanishSentence: "El gato duerme", wordMeanings: ["the", "cat", "sleeps"], freeWordPositions: [1], distractors: ["perro", "come", "pez"], ttsStorageId: "audio" as Id<"_storage"> }], createdAt: 1, ownerId, visibility: "shared", friendsCanEdit: true };
   const themes: Doc<"themes">[] = [original];

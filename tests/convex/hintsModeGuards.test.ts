@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { HINT_TIME_BONUS_MS } from "@/convex/constants";
 import { acceptHint, eliminateOption, requestHint } from "@/convex/hints";
-import { InMemoryDb } from "./testUtils/inMemoryDb";
+import { InMemoryDb, handlerOf } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<Doc<"users">, "_id" | "_creationTime" | "clerkId" | "email">;
 type DuelDoc = Doc<"duels">;
@@ -81,15 +81,9 @@ function dbWithDuel(duel: DuelDoc) {
   );
 }
 
-const requestHintHandler = (requestHint as unknown as {
-  _handler: (ctx: unknown, args: { duelId: Id<"duels"> }) => Promise<void>;
-})._handler;
-const acceptHintHandler = (acceptHint as unknown as {
-  _handler: (ctx: unknown, args: { duelId: Id<"duels"> }) => Promise<void>;
-})._handler;
-const eliminateOptionHandler = (eliminateOption as unknown as {
-  _handler: (ctx: unknown, args: { duelId: Id<"duels">; option: string }) => Promise<void>;
-})._handler;
+const requestHintHandler = handlerOf(requestHint);
+const acceptHintHandler = handlerOf(acceptHint);
+const eliminateOptionHandler = handlerOf(eliminateOption);
 
 describe("PvP hint mode guards", () => {
   it("allows requestHint in PvP and blocks it in PvE", async () => {

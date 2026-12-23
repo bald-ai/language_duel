@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { sendNotificationEmail } from "@/convex/emails/notificationEmails";
-import type { NotificationEmailTrigger } from "@/lib/notifications/definitions";
+import { handlerOf } from "./testUtils/inMemoryDb";
 
-const handler = (sendNotificationEmail as unknown as { _handler: (ctx: unknown, args: { trigger: NotificationEmailTrigger; toUserId: string; weeklyGoalId?: string; challengeId?: string; dedupeKey?: string; reminderOffsetMinutes?: number }) => Promise<unknown> })._handler;
+const toUserId = "user";
+const handler = handlerOf(sendNotificationEmail);
 describe("notification context validation before provider access", () => {
   it.each([
     ["immediate_challenge_invite", {}, "Challenge email requires challengeId"],
@@ -13,7 +14,7 @@ describe("notification context validation before provider access", () => {
     ["weekly_goal_reminder_2", { weeklyGoalId: "goal" }, "Fixed reminder email requires reminderOffsetMinutes"],
   ] as const)("rejects missing required context for %s", async (trigger, extra, message) => {
     const runQuery = vi.fn();
-    await expect(handler({ runQuery }, { trigger, toUserId: "user", ...extra })).rejects.toThrow(message);
+    await expect(handler({ runQuery }, { trigger, toUserId, ...extra } as never)).rejects.toThrow(message);
     expect(runQuery).not.toHaveBeenCalled();
   });
   it.each([
@@ -24,7 +25,7 @@ describe("notification context validation before provider access", () => {
     ["weekly_goal_reminder_2", { weeklyGoalId: "goal", reminderOffsetMinutes: 60 }],
   ] as const)("accepts valid context for %s then respects missing recipients", async (trigger, extra) => {
     const runQuery = vi.fn().mockResolvedValue(null);
-    expect(await handler({ runQuery }, { trigger, toUserId: "user", ...extra })).toEqual({ sent: false, reason: "no_email" });
+    expect(await handler({ runQuery }, { trigger, toUserId, ...extra } as never)).toEqual({ sent: false, reason: "no_email" });
     expect(runQuery).toHaveBeenCalledOnce();
   });
 });

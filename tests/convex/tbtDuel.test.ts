@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { tbtQuestionTimeout, tbtTap } from "@/convex/tbtDuel";
 import { TBT_QUESTION_TIMEOUT_MS } from "@/lib/duelConstants";
-import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb, handlerOf } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<Doc<"users">, "_id" | "_creationTime" | "clerkId" | "email" | "name">;
 type DuelDoc = Doc<"duels">;
@@ -107,16 +107,9 @@ function seedDb(duel: DuelDoc): TestDb {
   return db;
 }
 
-const tapHandler = (tbtTap as unknown as {
-  _handler: (ctx: unknown, args: { duelId: Id<"duels">; tileIndex: number }) => Promise<void>;
-})._handler;
+const tapHandler = handlerOf(tbtTap);
 
-const timeoutHandler = (tbtQuestionTimeout as unknown as {
-  _handler: (
-    ctx: unknown,
-    args: { duelId: Id<"duels">; questionIndex: number }
-  ) => Promise<void>;
-})._handler;
+const timeoutHandler = handlerOf(tbtQuestionTimeout);
 
 const duelId = "duel_1" as Id<"duels">;
 

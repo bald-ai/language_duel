@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { toggleCompletion } from "@/convex/weeklyGoals";
-import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb, handlerOf } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<Doc<"users">, "_id" | "_creationTime" | "clerkId" | "email">;
 type WeeklyGoalDoc = Pick<
@@ -68,12 +68,7 @@ function goalDoc(overrides: Partial<WeeklyGoalDoc> = {}): WeeklyGoalDoc {
   };
 }
 
-const handler = (toggleCompletion as unknown as {
-  _handler: (
-    ctx: unknown,
-    args: { goalId: Id<"weeklyGoals">; themeId: Id<"themes"> }
-  ) => Promise<void>;
-})._handler;
+const handler = handlerOf(toggleCompletion);
 
 describe("weeklyGoals toggleCompletion", () => {
   it("toggles the caller completion flag while the goal is active", async () => {

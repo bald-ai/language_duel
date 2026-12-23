@@ -5,7 +5,7 @@ import {
   getBossPracticeSession,
   startBossSoloPractice,
 } from "@/convex/weeklyGoals";
-import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb, handlerOf } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<
   Doc<"users">,
@@ -273,12 +273,7 @@ describe("weekly boss flow", () => {
     db.weeklyGoals.push(readyMiniBossGoal());
     addLockedGoalSnapshots(db);
 
-    const handler = (createBossChallenge as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { goalId: Id<"weeklyGoals">; bossType: "mini" | "big"; duelMode: "pvp" | "pve" }
-      ) => Promise<Id<"challenges">>;
-    })._handler;
+    const handler = handlerOf(createBossChallenge);
 
     const challengeId = await handler(createCtx(db, "clerk_1", schedulerRunAfter), {
       goalId: "goal_1" as Id<"weeklyGoals">,
@@ -324,12 +319,7 @@ describe("weekly boss flow", () => {
     db.weeklyGoals.push(readyMiniBossGoal());
     addLockedGoalSnapshots(db);
 
-    const handler = (createBossChallenge as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { goalId: Id<"weeklyGoals">; bossType: "mini" | "big"; duelMode: "pvp" | "pve" | "relay" }
-      ) => Promise<Id<"challenges">>;
-    })._handler;
+    const handler = handlerOf(createBossChallenge);
 
     await expect(
       handler(createCtx(db, "clerk_1", vi.fn()), {
@@ -351,12 +341,7 @@ describe("weekly boss flow", () => {
     db.weeklyGoals.push(readyMiniBossGoal());
     addLockedGoalSnapshots(db);
 
-    const handler = (createBossChallenge as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { goalId: Id<"weeklyGoals">; bossType: "mini" | "big"; duelMode: "pvp" | "pve" | "relay" | "tbt" }
-      ) => Promise<Id<"challenges">>;
-    })._handler;
+    const handler = handlerOf(createBossChallenge);
 
     await expect(
       handler(createCtx(db, "clerk_1", vi.fn()), {
@@ -391,12 +376,7 @@ describe("weekly boss flow", () => {
       createdAt: 1,
     });
 
-    const handler = (createBossChallenge as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { goalId: Id<"weeklyGoals">; bossType: "mini" | "big"; duelMode: "pvp" | "pve" }
-      ) => Promise<Id<"challenges">>;
-    })._handler;
+    const handler = handlerOf(createBossChallenge);
 
     await expect(handler(createCtx(db, "clerk_1"), {
       goalId: "goal_1" as Id<"weeklyGoals">,
@@ -452,12 +432,7 @@ describe("weekly boss flow", () => {
       seed: 123,
     });
 
-    const handler = (createBossChallenge as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { goalId: Id<"weeklyGoals">; bossType: "mini" | "big"; duelMode: "pvp" | "pve" }
-      ) => Promise<Id<"challenges">>;
-    })._handler;
+    const handler = handlerOf(createBossChallenge);
 
     const challengeId = await handler(createCtx(db, "clerk_1"), {
       goalId: "goal_1" as Id<"weeklyGoals">,
@@ -478,12 +453,7 @@ describe("weekly boss flow", () => {
     db.weeklyGoals.push(readyMiniBossGoal());
     addLockedGoalSnapshots(db);
 
-    const handler = (createBossChallenge as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { goalId: Id<"weeklyGoals">; bossType: "mini" | "big"; duelMode: "pvp" | "pve" }
-      ) => Promise<Id<"challenges">>;
-    })._handler;
+    const handler = handlerOf(createBossChallenge);
 
     await expect(handler(createCtx(db, "clerk_1"), {
       goalId: "goal_1" as Id<"weeklyGoals">,
@@ -506,9 +476,7 @@ describe("weekly boss flow", () => {
     }
     addLockedGoalSnapshots(db);
     const insert = vi.spyOn(db, "insert");
-    const handler = (startBossSoloPractice as unknown as {
-      _handler: (ctx: unknown, args: { goalId: Id<"weeklyGoals">; bossType: "mini" | "big" }) => Promise<unknown>;
-    })._handler;
+    const handler = handlerOf(startBossSoloPractice);
     await expect(handler(createCtx(db, "clerk_1"), {
       goalId: "goal_1" as Id<"weeklyGoals">,
       bossType: scenario === "unfinished" ? "big" : "mini",
@@ -525,12 +493,7 @@ describe("weekly boss flow", () => {
     db.weeklyGoals.push(readyMiniBossGoal());
     addLockedGoalSnapshots(db);
 
-    const handler = (startBossSoloPractice as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { goalId: Id<"weeklyGoals">; bossType: "mini" | "big" }
-      ) => Promise<Id<"soloPracticeSessions">>;
-    })._handler;
+    const handler = handlerOf(startBossSoloPractice);
 
     const sessionId = await handler(createCtx(db, "clerk_1"), {
       goalId: "goal_1" as Id<"weeklyGoals">,
@@ -571,12 +534,7 @@ describe("weekly boss flow", () => {
       sentenceSnapshotDoc("snapshot_sentence", "theme_sentence", "Sentences")
     );
 
-    const handler = (startBossSoloPractice as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { goalId: Id<"weeklyGoals">; bossType: "mini" | "big" }
-      ) => Promise<Id<"soloPracticeSessions">>;
-    })._handler;
+    const handler = handlerOf(startBossSoloPractice);
 
     const sessionId = await handler(createCtx(db, "clerk_1"), {
       goalId: "goal_1" as Id<"weeklyGoals">,
@@ -610,12 +568,7 @@ describe("weekly boss flow", () => {
     );
     db.soloPracticeSessions.push(soloPracticeSessionDoc());
 
-    const handler = (getBossPracticeSession as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { soloPracticeSessionId: Id<"soloPracticeSessions"> }
-      ) => Promise<unknown>;
-    })._handler;
+    const handler = handlerOf(getBossPracticeSession);
 
     const result = await handler(createCtx(db, "clerk_1"), {
       soloPracticeSessionId: "solo_practice_1" as Id<"soloPracticeSessions">,

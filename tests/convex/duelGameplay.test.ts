@@ -11,7 +11,7 @@ import {
 } from "@/convex/gameplay";
 import { eliminateOption } from "@/convex/hints";
 import { NONE_OF_ABOVE } from "@/lib/answerShuffle";
-import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb, handlerOf } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<
   Doc<"users">,
@@ -131,12 +131,7 @@ describe("duel gameplay", () => {
       })
     );
 
-    const handler = (answerDuel as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { duelId: Id<"duels">; selectedAnswer: string; questionIndex: number }
-      ) => Promise<void>;
-    })._handler;
+    const handler = handlerOf(answerDuel);
 
     await handler(createCtx(db, "clerk_1"), {
       duelId: "duel_1" as Id<"duels">,
@@ -174,12 +169,7 @@ describe("duel gameplay", () => {
       })
     );
 
-    const handler = (answerDuel as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { duelId: Id<"duels">; selectedAnswer: string; questionIndex: number }
-      ) => Promise<void>;
-    })._handler;
+    const handler = handlerOf(answerDuel);
 
     await handler(createCtx(db, "clerk_1"), {
       duelId: "duel_1" as Id<"duels">,
@@ -216,12 +206,7 @@ describe("duel gameplay", () => {
       })
     );
 
-    const handler = (eliminateOption as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { duelId: Id<"duels">; option: string }
-      ) => Promise<void>;
-    })._handler;
+    const handler = handlerOf(eliminateOption);
 
     await expect(
       handler(createCtx(db, "clerk_2"), {
@@ -257,12 +242,7 @@ describe("duel gameplay", () => {
       })
     );
 
-    const handler = (answerDuel as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { duelId: Id<"duels">; selectedAnswer: string; questionIndex: number }
-      ) => Promise<void>;
-    })._handler;
+    const handler = handlerOf(answerDuel);
 
     await handler(createCtx(db, "clerk_1"), {
       duelId: "duel_1" as Id<"duels">,
@@ -310,12 +290,7 @@ describe("duel gameplay", () => {
       })
     );
 
-    const handler = (timeoutAnswer as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { duelId: Id<"duels">; questionIndex: number }
-      ) => Promise<void>;
-    })._handler;
+    const handler = handlerOf(timeoutAnswer);
 
     const schedulerRunAfter = vi.fn();
     await handler(createCtx(db, "clerk_1", schedulerRunAfter), {
@@ -372,12 +347,7 @@ describe("duel gameplay", () => {
       })
     );
 
-    const handler = (timeoutAnswer as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { duelId: Id<"duels">; questionIndex: number }
-      ) => Promise<void>;
-    })._handler;
+    const handler = handlerOf(timeoutAnswer);
 
     const staleTimeoutError = await handler(createCtx(db, "clerk_1"), {
       duelId: "duel_1" as Id<"duels">,
@@ -401,12 +371,7 @@ describe("duel gameplay", () => {
     );
     db.duels.push(duelDoc({ status: "completed" }));
 
-    const handler = (answerDuel as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { duelId: Id<"duels">; selectedAnswer: string; questionIndex: number }
-      ) => Promise<void>;
-    })._handler;
+    const handler = handlerOf(answerDuel);
 
     const duelNotActiveError = await handler(createCtx(db, "clerk_1"), {
       duelId: "duel_1" as Id<"duels">,
@@ -431,19 +396,9 @@ describe("duel lifecycle completion commands", () => {
     return db;
   }
 
-  const internalBossHandler = (completeWeeklyGoalMilestoneDuelInternal as unknown as {
-    _handler: (
-      ctx: unknown,
-      args: { duelId: Id<"duels"> }
-    ) => Promise<{ completed: boolean }>;
-  })._handler;
+  const internalBossHandler = handlerOf(completeWeeklyGoalMilestoneDuelInternal);
 
-  const internalSrHandler = (completeSpacedRepetitionDuelInternal as unknown as {
-    _handler: (
-      ctx: unknown,
-      args: { duelId: Id<"duels"> }
-    ) => Promise<{ completed: boolean }>;
-  })._handler;
+  const internalSrHandler = handlerOf(completeSpacedRepetitionDuelInternal);
 
   it("completeWeeklyGoalMilestoneDuelInternal returns completed:false when the duel is missing", async () => {
     const db = setupCtx(duelDoc());
@@ -523,30 +478,13 @@ describe("self-duel gameplay", () => {
     });
   }
 
-  const answerHandler = (answerDuel as unknown as {
-    _handler: (
-      ctx: unknown,
-      args: { duelId: Id<"duels">; selectedAnswer: string; questionIndex: number }
-    ) => Promise<void>;
-  })._handler;
+  const answerHandler = handlerOf(answerDuel);
 
-  const timeoutHandler = (timeoutAnswer as unknown as {
-    _handler: (
-      ctx: unknown,
-      args: { duelId: Id<"duels">; questionIndex: number }
-    ) => Promise<void>;
-  })._handler;
+  const timeoutHandler = handlerOf(timeoutAnswer);
 
-  const confirmUnpauseHandler = (confirmUnpauseCountdown as unknown as {
-    _handler: (ctx: unknown, args: { duelId: Id<"duels"> }) => Promise<void>;
-  })._handler;
+  const confirmUnpauseHandler = handlerOf(confirmUnpauseCountdown);
 
-  const skipCountdownHandler = (skipCountdown as unknown as {
-    _handler: (
-      ctx: unknown,
-      args: { duelId: Id<"duels"> }
-    ) => Promise<{ bothSkipped: boolean }>;
-  })._handler;
+  const skipCountdownHandler = handlerOf(skipCountdown);
 
   it("mirrors a correct answer onto the opponent half and completes the round on one input", async () => {
     const db = new TestDb();
@@ -707,7 +645,7 @@ describe("self-duel gameplay", () => {
 
 describe("two-player countdown handshake", () => {
   afterEach(() => vi.restoreAllMocks());
-  const confirm = (confirmUnpauseCountdown as unknown as { _handler: (ctx: unknown, args: { duelId: Id<"duels"> }) => Promise<void> })._handler;
+  const confirm = handlerOf(confirmUnpauseCountdown);
   function fixture(overrides: Partial<DuelDoc> = {}) {
     const db = new TestDb();
     db.users.push(userDoc(), userDoc({ _id: "user_2" as Id<"users">, clerkId: "clerk_2" }));
@@ -737,7 +675,7 @@ describe("two-player countdown handshake", () => {
 });
 
 describe("sentence answer mutation", () => {
-  const submit = (answerSentenceRound as unknown as { _handler: (ctx: unknown, args: { duelId: Id<"duels">; questionIndex: number; timedOut: boolean }) => Promise<unknown> })._handler;
+  const submit = handlerOf(answerSentenceRound);
   function setup() {
     const duel = duelDoc({ sessionItems: [{ kind: "sentence", englishPrompt: "I want coffee", spanishSentence: "Quiero cafe", wordMeanings: ["I want", "coffee"], freeWordPositions: [], distractors: ["leche", "agua", "pan"], themeId: "theme_1" as Id<"themes">, themeName: "Cafe" }],
       duelQuestions: [{ kind: "sentence", englishPrompt: "I want coffee", spanishSentence: "Quiero cafe", tilePool: ["Quiero", "cafe", "leche"], tileMeanings: ["I want", "coffee", "milk"] }],

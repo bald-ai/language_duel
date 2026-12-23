@@ -15,7 +15,7 @@ import {
   TTS_MONTHLY_GENERATIONS,
   VALID_LLM_CREDIT_COSTS,
 } from "@/lib/credits/constants";
-import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb, handlerOf } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<
   Doc<"users">,
@@ -64,28 +64,9 @@ function createCtx(db: TestDb, identitySubject = "clerk_1") {
   return createAuthCtx(db, identitySubject);
 }
 
-const consumeCreditsHandler = (consumeCredits as unknown as {
-  _handler: (
-    ctx: unknown,
-    args: { creditType: "llm" | "tts"; cost: number }
-  ) => Promise<{
-    llmCreditsRemaining: number;
-    ttsGenerationsRemaining: number;
-    creditsMonth: string;
-    creditTransactionId: Id<"creditTransactions">;
-  }>;
-})._handler;
+const consumeCreditsHandler = handlerOf(consumeCredits);
 
-const refundConsumedCreditsHandler = (refundConsumedCredits as unknown as {
-  _handler: (
-    ctx: unknown,
-    args: { creditTransactionId: Id<"creditTransactions"> }
-  ) => Promise<{
-    llmCreditsRemaining: number;
-    ttsGenerationsRemaining: number;
-    creditsMonth: string;
-  }>;
-})._handler;
+const refundConsumedCreditsHandler = handlerOf(refundConsumedCredits);
 
 function setCurrentTime(isoDate: string) {
   vi.spyOn(Date, "now").mockReturnValue(Date.parse(isoDate));

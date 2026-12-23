@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { dismissNotification } from "@/convex/notifications";
-import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb, handlerOf } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<Doc<"users">, "_id" | "_creationTime" | "clerkId" | "email">;
 type NotificationDoc = Pick<
@@ -14,12 +14,7 @@ class TestDb extends InMemoryDb {
   public notifications: NotificationDoc[] = [];
 }
 
-const dismissHandler = (dismissNotification as unknown as {
-  _handler: (
-    ctx: unknown,
-    args: { notificationId: Id<"notifications"> }
-  ) => Promise<void>;
-})._handler;
+const dismissHandler = handlerOf(dismissNotification);
 
 function createCtx(db: TestDb, clerkId: string) {
   return createAuthCtx(db, clerkId);

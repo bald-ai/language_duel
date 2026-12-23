@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { cleanupDismissedNotifications } from "@/convex/notifications";
 import { DISMISSED_NOTIFICATION_TTL_MS } from "@/convex/constants";
-import { createIndexedQuery } from "./testUtils/inMemoryDb";
-const cleanup = (cleanupDismissedNotifications as unknown as { _handler: (ctx: unknown, args: object) => Promise<{ deletedCount: number }> })._handler;
+import { createIndexedQuery, handlerOf } from "./testUtils/inMemoryDb";
+const cleanup = handlerOf(cleanupDismissedNotifications);
 const now = 2_000_000_000_000;
 function notification(id: string, createdAt: number, status: Doc<"notifications">["status"] = "dismissed"): Doc<"notifications"> {
   return { _id: id as Id<"notifications">, _creationTime: createdAt, type: "friend_request", fromUserId: "from" as Id<"users">, toUserId: "to" as Id<"users">, status, createdAt, payload: { friendRequestId: "request" as Id<"friendRequests"> } };

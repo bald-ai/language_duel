@@ -14,7 +14,7 @@ import {
 } from "@/convex/challenges";
 import { stopDuel } from "@/convex/duels";
 import { CHALLENGE_INVITE_TTL_MS } from "@/convex/constants";
-import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb, handlerOf } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<Doc<"users">, "_id" | "_creationTime" | "clerkId" | "email" | "name">;
 type FriendDoc = Pick<Doc<"friends">, "_id" | "_creationTime" | "userId" | "friendId">;
@@ -167,35 +167,11 @@ function seedUsersAndTheme(db: TestDb) {
   db.themes.push(themeDoc());
 }
 
-const createChallengeHandler = (createChallenge as unknown as {
-  _handler: (
-    ctx: unknown,
-    args: {
-      opponentId: Id<"users">;
-      themeIds: Id<"themes">[];
-      duelDifficultyPreset?: "easy" | "medium" | "hard";
-      duelMode: "pvp" | "pve" | "relay" | "tbt";
-    }
-  ) => Promise<Id<"challenges">>;
-})._handler;
-const acceptChallengeHandler = (acceptChallenge as unknown as {
-  _handler: (ctx: unknown, args: { challengeId: Id<"challenges"> }) => Promise<{ duelId: Id<"duels"> }>;
-})._handler;
-const declineChallengeHandler = (declineChallenge as unknown as {
-  _handler: (ctx: unknown, args: { challengeId: Id<"challenges"> }) => Promise<void>;
-})._handler;
-const cleanupExpiredChallengeInvitesHandler = (cleanupExpiredChallengeInvites as unknown as {
-  _handler: (ctx: unknown, args: Record<string, never>) => Promise<void>;
-})._handler;
-const createSelfDuelHandler = (createSelfDuel as unknown as {
-  _handler: (
-    ctx: unknown,
-    args: {
-      themeIds: Id<"themes">[];
-      duelDifficultyPreset?: "easy" | "medium" | "hard";
-    }
-  ) => Promise<{ duelId: Id<"duels"> }>;
-})._handler;
+const createChallengeHandler = handlerOf(createChallenge);
+const acceptChallengeHandler = handlerOf(acceptChallenge);
+const declineChallengeHandler = handlerOf(declineChallenge);
+const cleanupExpiredChallengeInvitesHandler = handlerOf(cleanupExpiredChallengeInvites);
+const createSelfDuelHandler = handlerOf(createSelfDuel);
 
 const call = (fn: unknown, ctx: unknown, args: Record<string, unknown> = {}): Promise<unknown> =>
   (fn as { _handler: (ctx: unknown, args: Record<string, unknown>) => Promise<unknown> })._handler(ctx, args);

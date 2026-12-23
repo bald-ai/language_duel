@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { getDuel } from "@/convex/duels";
 import { NONE_OF_ABOVE } from "@/lib/answerShuffle";
-import { InMemoryDb } from "./testUtils/inMemoryDb";
+import { InMemoryDb, handlerOf } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<
   Doc<"users">,
@@ -14,6 +14,10 @@ type DuelDoc = Doc<"duels">;
 type ViewerSafeQuestion = NonNullable<DuelDoc["duelQuestions"]>[number] & {
   answerRevealedToViewer?: boolean;
 };
+
+function viewerQuestions(result: { duel: object } | null) {
+  return (result?.duel as { duelQuestions?: ViewerSafeQuestion[] } | undefined)?.duelQuestions;
+}
 
 class TestDb extends InMemoryDb {
   constructor(
@@ -107,12 +111,7 @@ function themeDoc(): ThemeDoc {
   };
 }
 
-const getDuelHandler = (getDuel as unknown as {
-  _handler: (
-    ctx: unknown,
-    args: { duelId: Id<"duels"> }
-  ) => Promise<{ duel: DuelDoc; themes: Array<{ _id: Id<"themes">; name: string }> } | null>;
-})._handler;
+const getDuelHandler = handlerOf(getDuel);
 
 describe("duels.getDuel viewer-safe DTO", () => {
   it.each(["signed out", "unknown user", "outsider", "missing duel"])("returns null for %s without disclosing session data", async state => {
@@ -138,7 +137,7 @@ describe("duels.getDuel viewer-safe DTO", () => {
     });
     const db = new TestDb([userDoc({}), userDoc({ nickname: "Learner", _id: "user_2" as Id<"users">, clerkId: "clerk_opponent" })], [themeDoc()], [duel]);
     const result = await getDuelHandler(createCtx(db, "clerk_opponent"), { duelId: duel._id });
-    expect((result?.duel.duelQuestions as ViewerSafeQuestion[]).map(q => q.answerRevealedToViewer)).toEqual(status === "active" ? [true, true, false] : [true, true, true]);
+    expect(viewerQuestions(result)?.map(q => q.answerRevealedToViewer)).toEqual(status === "active" ? [true, true, false] : [true, true, true]);
     expect(result?.duel.sessionItems.map(item => item.kind === "word" ? item.answer : item.spanishSentence)).toEqual(status === "active" ? ["gato", "gato", ""] : ["gato", "gato", "gato"]);
   });
 
@@ -156,8 +155,8 @@ describe("duels.getDuel viewer-safe DTO", () => {
 
     const firstItem = result?.duel.sessionItems[0];
     expect(firstItem && firstItem.kind === "word" ? firstItem.answer : undefined).toBe("");
-    expect(result?.duel.duelQuestions?.[0]).not.toHaveProperty("correctOption");
-    expect((result?.duel.duelQuestions?.[0] as ViewerSafeQuestion | undefined)?.answerRevealedToViewer).toBe(false);
+    expect(viewerQuestions(result)?.[0]).not.toHaveProperty("correctOption");
+    expect(viewerQuestions(result)?.[0]?.answerRevealedToViewer).toBe(false);
     expect(result).not.toHaveProperty("theme");
     expect(result?.themes).toEqual([{ _id: "theme_1", name: "Animals" }]);
     expect(JSON.stringify(result)).not.toContain("secret-answer-from-theme");
@@ -177,9 +176,9 @@ describe("duels.getDuel viewer-safe DTO", () => {
 
     const firstItemRevealed = result?.duel.sessionItems[0];
     expect(firstItemRevealed && firstItemRevealed.kind === "word" ? firstItemRevealed.answer : undefined).toBe("gato");
-    const firstQuestion = result?.duel.duelQuestions?.[0];
+    const firstQuestion = viewerQuestions(result)?.[0];
     expect(firstQuestion && firstQuestion.kind === "word" ? firstQuestion.correctOption : undefined).toBe("gato");
-    expect((firstQuestion as ViewerSafeQuestion | undefined)?.answerRevealedToViewer).toBe(true);
+    expect(firstQuestion?.answerRevealedToViewer).toBe(true);
   });
 });
 
@@ -401,7 +400,7 @@ describe("duels.getDuel sentence masking (Task 21)", () => {
       [sentenceDuelDoc()]
     );
     const result = await getDuelHandler(createCtx(db), { duelId: "duel_1" as Id<"duels"> });
-    const q = result?.duel.duelQuestions?.[0];
+    const q = viewerQuestions(result)?.[0];
     expect(q?.kind).toBe("sentence");
     expect(q).not.toHaveProperty("spanishSentence");
     expect(q?.kind === "sentence" ? q.tileMeanings : undefined).toEqual([
@@ -423,7 +422,7 @@ describe("duels.getDuel sentence masking (Task 21)", () => {
       [sentenceDuelDoc({ challengerAnswered: true })]
     );
     const result = await getDuelHandler(createCtx(db), { duelId: "duel_1" as Id<"duels"> });
-    const q = result?.duel.duelQuestions?.[0];
+    const q = viewerQuestions(result)?.[0];
     expect(q?.kind === "sentence" ? q.spanishSentence : undefined).toBe(
       "secret-spanish-sentence"
     );

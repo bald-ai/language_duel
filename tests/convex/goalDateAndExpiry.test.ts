@@ -2,13 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { setGoalEndDate, createDraftExpiryNotification, getDraftGoalsExpiringSoon } from "@/convex/weeklyGoals";
 import { MIN_GOAL_DURATION_MS, WEEKLY_GOAL_DRAFT_TTL_MS, DRAFT_EXPIRY_REMINDER_LEAD_MS, DRAFT_EXPIRY_REMINDER_WINDOW_MS } from "@/convex/constants";
-import { createAuthCtx, createIndexedQuery } from "./testUtils/inMemoryDb";
+import { createAuthCtx, createIndexedQuery, handlerOf } from "./testUtils/inMemoryDb";
 const now = 2_000_000_000_000;
 const userId = "creator" as Id<"users">;
 const goalId = "goal" as Id<"weeklyGoals">;
-const dateHandler = (setGoalEndDate as unknown as { _handler: (ctx: unknown, args: { goalId: Id<"weeklyGoals">; endDate: number }) => Promise<void> })._handler;
-const expiryHandler = (createDraftExpiryNotification as unknown as { _handler: (ctx: unknown, args: { goalId: Id<"weeklyGoals">; now: number }) => Promise<{ created: boolean }> })._handler;
-const expiring = (getDraftGoalsExpiringSoon as unknown as { _handler: (ctx: unknown, args: object) => Promise<Doc<"weeklyGoals">[]> })._handler;
+const dateHandler = handlerOf(setGoalEndDate);
+const expiryHandler = handlerOf(createDraftExpiryNotification);
+const expiring = handlerOf(getDraftGoalsExpiringSoon);
 function fixture() {
   const goal: Doc<"weeklyGoals"> = { _id: goalId, _creationTime: 1, createdAt: now, mode: "shared", creatorId: userId, partnerId: "partner" as Id<"users">, status: "draft", creatorLocked: false, partnerLocked: false, miniBossStatus: "unavailable", bigBossStatus: "unavailable", themes: [] };
   const goals = [goal];

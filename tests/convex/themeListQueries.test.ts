@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
-import { getThemes, type ThemeWithOwner } from "@/convex/themes";
+import { getThemes } from "@/convex/themes";
 import { getThemeListForViewer } from "@/convex/themes/listQueries";
 import { loadThemeForStoredTtsEditor } from "@/convex/themes/queries";
-import { createAuthCtx, createIndexedQuery } from "./testUtils/inMemoryDb";
+import { createAuthCtx, createIndexedQuery, handlerOf } from "./testUtils/inMemoryDb";
 const me = "me" as Id<"users">;
 const friend = "friend" as Id<"users">;
 function theme(id: string, ownerId: Id<"users">, overrides: Partial<Extract<Doc<"themes">, { contentType: "word" }>> = {}): Doc<"themes"> {
@@ -95,7 +95,7 @@ describe("theme lists and editor access", () => {
 
 
 describe("public theme list query", () => {
-  const run = (getThemes as unknown as { _handler: (ctx: unknown, args: { myThemesOnly?: boolean; archivedOnly?: boolean }) => Promise<ThemeWithOwner[]> })._handler;
+  const run = handlerOf(getThemes);
   it.each([null, "unknown"])("returns no private list without a recognized viewer (%s)", async subject => {
     const f = fixture();
     await expect(run(createAuthCtx(f.ctx.db, subject), {})).resolves.toEqual([]);

@@ -9,7 +9,7 @@ import {
   markNotificationSendSent,
 } from "@/convex/emails/emailNotificationLog";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/notificationPreferences";
-import { InMemoryDb } from "./testUtils/inMemoryDb";
+import { InMemoryDb, handlerOf } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<
   Doc<"users">,
@@ -53,42 +53,13 @@ function buildUser(overrides: Partial<UserDoc> = {}): UserDoc {
   };
 }
 
-const claimNotificationSendHandler = (claimNotificationSend as unknown as {
-  _handler: (
-    ctx: unknown,
-    args: {
-      toUserId: Id<"users">;
-      trigger: "weekly_goal_draft_expiring";
-      weeklyGoalId?: Id<"weeklyGoals">;
-      dedupeKey?: string;
-    }
-  ) => Promise<{ claimed: boolean; claimId?: Id<"emailNotificationLog"> }>;
-})._handler;
+const claimNotificationSendHandler = handlerOf(claimNotificationSend);
 
-const markNotificationSendSentHandler = (markNotificationSendSent as unknown as {
-  _handler: (
-    ctx: unknown,
-    args: { claimId: Id<"emailNotificationLog"> }
-  ) => Promise<void>;
-})._handler;
+const markNotificationSendSentHandler = handlerOf(markNotificationSendSent);
 
-const markNotificationSendFailedHandler = (markNotificationSendFailed as unknown as {
-  _handler: (
-    ctx: unknown,
-    args: { claimId: Id<"emailNotificationLog"> }
-  ) => Promise<void>;
-})._handler;
+const markNotificationSendFailedHandler = handlerOf(markNotificationSendFailed);
 
-const sendNotificationEmailHandler = (sendNotificationEmail as unknown as {
-  _handler: (
-    ctx: unknown,
-    args: {
-      toUserId: Id<"users">;
-      trigger: "weekly_goal_draft_expiring";
-      weeklyGoalId?: Id<"weeklyGoals">;
-    }
-  ) => Promise<{ sent: boolean; reason?: string }>;
-})._handler;
+const sendNotificationEmailHandler = handlerOf(sendNotificationEmail);
 
 describe("notification email claim-before-send", () => {
   const originalAppUrl = process.env.APP_URL;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { declineWeeklyGoalInvitation } from "@/convex/weeklyGoals";
-import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb, handlerOf } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<
   Doc<"users">,
@@ -121,12 +121,7 @@ function buildNotification(overrides: Partial<NotificationDoc> = {}): Notificati
   };
 }
 
-const declineWeeklyGoalInvitationHandler = (declineWeeklyGoalInvitation as unknown as {
-  _handler: (
-    ctx: unknown,
-    args: { notificationId: Id<"notifications"> }
-  ) => Promise<{ success: true }>;
-})._handler;
+const declineWeeklyGoalInvitationHandler = handlerOf(declineWeeklyGoalInvitation);
 
 describe("weeklyGoals declineWeeklyGoalInvitation", () => {
   it("lets the invitee decline a draft goal, keeps the in-app notification, and deletes the goal", async () => {

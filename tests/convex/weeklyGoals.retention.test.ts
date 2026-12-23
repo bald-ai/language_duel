@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { GRACE_PERIOD_MS, WEEKLY_GOAL_DRAFT_TTL_MS } from "@/convex/constants";
 import { cleanupWeeklyGoalRetention } from "@/convex/weeklyGoals";
-import { InMemoryDb } from "./testUtils/inMemoryDb";
+import { InMemoryDb, handlerOf } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<Doc<"users">, "_id" | "_creationTime" | "clerkId" | "email">;
 type WeeklyGoalDoc = Pick<
@@ -82,12 +82,7 @@ function buildGoal(overrides: Partial<WeeklyGoalDoc> = {}): WeeklyGoalDoc {
   };
 }
 
-const cleanupWeeklyGoalRetentionHandler = (cleanupWeeklyGoalRetention as unknown as {
-  _handler: (
-    ctx: unknown,
-    args: Record<string, never>
-  ) => Promise<void>;
-})._handler;
+const cleanupWeeklyGoalRetentionHandler = handlerOf(cleanupWeeklyGoalRetention);
 
 describe("weeklyGoals retention cleanup", () => {
   afterEach(() => {

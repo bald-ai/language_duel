@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { fireSentenceHint } from "@/convex/hintPool";
-import { InMemoryDb } from "./testUtils/inMemoryDb";
+import { InMemoryDb, handlerOf } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<Doc<"users">, "_id" | "_creationTime" | "clerkId" | "email">;
 type DuelDoc = Doc<"duels">;
@@ -81,15 +81,7 @@ function duelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
   };
 }
 
-const fireSentenceHintHandler = (fireSentenceHint as unknown as {
-  _handler: (
-    ctx: unknown,
-    args: {
-      duelId: Id<"duels">;
-      hintType: "freeze_time" | "remove_distractor" | "reveal_tiles";
-    }
-  ) => Promise<void>;
-})._handler;
+const fireSentenceHintHandler = handlerOf(fireSentenceHint);
 
 function seedDb(duelOverrides: Partial<DuelDoc> = {}) {
   return new TestDb(

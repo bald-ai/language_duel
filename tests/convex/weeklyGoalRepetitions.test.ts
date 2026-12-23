@@ -7,7 +7,7 @@ import {
   recordRepetitionSoloMastery,
   startRepetitionSoloPractice,
 } from "@/convex/weeklyGoalRepetitions";
-import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb, handlerOf } from "./testUtils/inMemoryDb";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const READY_NOW = 1_000 + 3 * DAY_MS;
@@ -364,12 +364,7 @@ describe("weekly goal spaced repetition", () => {
     const db = new TestDb();
     seedCompletedGoal(db);
 
-    const handler = (createRepetitionChallenge as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { weeklyGoalId: Id<"weeklyGoals">; duelMode: "pvp" | "pve" }
-      ) => Promise<Id<"challenges">>;
-    })._handler;
+    const handler = handlerOf(createRepetitionChallenge);
 
     const challengeId = await handler(createCtx(db, "clerk_1", schedulerRunAfter), {
       weeklyGoalId: "goal_1" as Id<"weeklyGoals">,
@@ -405,12 +400,7 @@ describe("weekly goal spaced repetition", () => {
     const db = new TestDb();
     seedCompletedSentenceGoal(db);
 
-    const handler = (createRepetitionChallenge as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { weeklyGoalId: Id<"weeklyGoals">; duelMode: "pvp" | "pve" }
-      ) => Promise<Id<"challenges">>;
-    })._handler;
+    const handler = handlerOf(createRepetitionChallenge);
 
     const challengeId = await handler(createCtx(db, "clerk_1"), {
       weeklyGoalId: "goal_1" as Id<"weeklyGoals">,
@@ -437,12 +427,7 @@ describe("weekly goal spaced repetition", () => {
     const db = new TestDb();
     seedCompletedGoal(db);
 
-    const handler = (createRepetitionChallenge as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { weeklyGoalId: Id<"weeklyGoals">; duelMode: "pvp" | "pve" | "relay" }
-      ) => Promise<Id<"challenges">>;
-    })._handler;
+    const handler = handlerOf(createRepetitionChallenge);
 
     await expect(
       handler(createCtx(db, "clerk_1"), {
@@ -457,12 +442,7 @@ describe("weekly goal spaced repetition", () => {
     const db = new TestDb();
     seedCompletedGoal(db);
 
-    const handler = (createRepetitionChallenge as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { weeklyGoalId: Id<"weeklyGoals">; duelMode: "pvp" | "pve" | "relay" | "tbt" }
-      ) => Promise<Id<"challenges">>;
-    })._handler;
+    const handler = handlerOf(createRepetitionChallenge);
 
     await expect(
       handler(createCtx(db, "clerk_1"), {
@@ -491,12 +471,7 @@ describe("weekly goal spaced repetition", () => {
     });
     db.duels.push(duelDoc({ _id: "duel_existing" as Id<"duels">, status: "completed" }));
 
-    const handler = (createRepetitionChallenge as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { weeklyGoalId: Id<"weeklyGoals">; duelMode: "pvp" | "pve" }
-      ) => Promise<Id<"challenges">>;
-    })._handler;
+    const handler = handlerOf(createRepetitionChallenge);
 
     const challengeId = await handler(createCtx(db, "clerk_1"), {
       weeklyGoalId: "goal_1" as Id<"weeklyGoals">,
@@ -512,12 +487,7 @@ describe("weekly goal spaced repetition", () => {
     seedCompletedGoal(db);
     db.users = db.users.filter((user) => user._id !== ("user_2" as Id<"users">));
 
-    const handler = (createRepetitionChallenge as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { weeklyGoalId: Id<"weeklyGoals">; duelMode: "pvp" | "pve" }
-      ) => Promise<Id<"challenges">>;
-    })._handler;
+    const handler = handlerOf(createRepetitionChallenge);
 
     await expect(handler(createCtx(db, "clerk_1"), {
       weeklyGoalId: "goal_1" as Id<"weeklyGoals">,
@@ -530,12 +500,7 @@ describe("weekly goal spaced repetition", () => {
     const db = new TestDb();
     seedCompletedGoal(db);
 
-    const handler = (startRepetitionSoloPractice as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { weeklyGoalId: Id<"weeklyGoals"> }
-      ) => Promise<Id<"soloPracticeSessions">>;
-    })._handler;
+    const handler = handlerOf(startRepetitionSoloPractice);
 
     const sessionId = await handler(createCtx(db, "clerk_1"), {
       weeklyGoalId: "goal_1" as Id<"weeklyGoals">,
@@ -560,12 +525,7 @@ describe("weekly goal spaced repetition", () => {
     const db = new TestDb();
     seedCompletedSentenceGoal(db);
 
-    const handler = (startRepetitionSoloPractice as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { weeklyGoalId: Id<"weeklyGoals"> }
-      ) => Promise<Id<"soloPracticeSessions">>;
-    })._handler;
+    const handler = handlerOf(startRepetitionSoloPractice);
 
     const sessionId = await handler(createCtx(db, "clerk_1"), {
       weeklyGoalId: "goal_1" as Id<"weeklyGoals">,
@@ -595,12 +555,7 @@ describe("weekly goal spaced repetition", () => {
     seedCompletedGoal(db);
     db.users = db.users.filter((user) => user._id !== ("user_2" as Id<"users">));
 
-    const handler = (startRepetitionSoloPractice as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { weeklyGoalId: Id<"weeklyGoals"> }
-      ) => Promise<Id<"soloPracticeSessions">>;
-    })._handler;
+    const handler = handlerOf(startRepetitionSoloPractice);
 
     const sessionId = await handler(createCtx(db, "clerk_1"), {
       weeklyGoalId: "goal_1" as Id<"weeklyGoals">,
@@ -622,12 +577,7 @@ describe("weekly goal spaced repetition", () => {
     seedCompletedGoal(db);
     db.soloPracticeSessions.push(soloPracticeSessionDoc({ masteredItemIndices: [0] }));
 
-    const handler = (completeRepetitionSoloPractice as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { soloPracticeSessionId: Id<"soloPracticeSessions">; completedStep: number }
-      ) => Promise<{ advanced: boolean }>;
-    })._handler;
+    const handler = handlerOf(completeRepetitionSoloPractice);
 
     const result = await handler(createCtx(db, "clerk_1"), {
       soloPracticeSessionId: "solo_practice_1" as Id<"soloPracticeSessions">,
@@ -655,12 +605,7 @@ describe("weekly goal spaced repetition", () => {
     seedCompletedGoal(db);
     db.soloPracticeSessions.push(soloPracticeSessionDoc());
 
-    const handler = (completeRepetitionSoloPractice as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { soloPracticeSessionId: Id<"soloPracticeSessions">; completedStep: number }
-      ) => Promise<{ advanced: boolean }>;
-    })._handler;
+    const handler = handlerOf(completeRepetitionSoloPractice);
 
     const result = await handler(createCtx(db, "clerk_1"), {
       soloPracticeSessionId: "solo_practice_1" as Id<"soloPracticeSessions">,
@@ -695,12 +640,7 @@ describe("weekly goal spaced repetition", () => {
       ],
     }));
 
-    const handler = (recordRepetitionSoloMastery as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { soloPracticeSessionId: Id<"soloPracticeSessions">; itemIndex: number }
-      ) => Promise<{ masteredCount: number; totalCount: number }>;
-    })._handler;
+    const handler = handlerOf(recordRepetitionSoloMastery);
 
     await handler(createCtx(db, "clerk_1"), {
       soloPracticeSessionId: "solo_practice_1" as Id<"soloPracticeSessions">,
@@ -722,12 +662,7 @@ describe("weekly goal spaced repetition", () => {
     seedCompletedSentenceGoal(db);
     db.soloPracticeSessions.push(sentenceSoloPracticeSessionDoc());
 
-    const handler = (recordRepetitionSoloMastery as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { soloPracticeSessionId: Id<"soloPracticeSessions">; itemIndex: number }
-      ) => Promise<{ masteredCount: number; totalCount: number }>;
-    })._handler;
+    const handler = handlerOf(recordRepetitionSoloMastery);
 
     const result = await handler(createCtx(db, "clerk_1"), {
       soloPracticeSessionId: "solo_practice_1" as Id<"soloPracticeSessions">,
@@ -756,18 +691,8 @@ describe("weekly goal spaced repetition", () => {
     seedCompletedGoal(db);
     db.soloPracticeSessions.push(soloPracticeSessionDoc());
 
-    const completeHandler = (completeRepetitionSoloPractice as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { soloPracticeSessionId: Id<"soloPracticeSessions">; completedStep: number }
-      ) => Promise<{ advanced: boolean }>;
-    })._handler;
-    const recordHandler = (recordRepetitionSoloMastery as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { soloPracticeSessionId: Id<"soloPracticeSessions">; itemIndex: number }
-      ) => Promise<{ masteredCount: number; totalCount: number }>;
-    })._handler;
+    const completeHandler = handlerOf(completeRepetitionSoloPractice);
+    const recordHandler = handlerOf(recordRepetitionSoloMastery);
 
     const earlyCompletion = await completeHandler(createCtx(db, "clerk_1"), {
       soloPracticeSessionId: "solo_practice_1" as Id<"soloPracticeSessions">,
@@ -808,7 +733,7 @@ describe("weekly goal spaced repetition", () => {
     const db = new TestDb(); seedCompletedGoal(db);
     if (missing === "record") db.weeklyGoalRepetitions.length = 0; else db.weeklyGoalThemeSnapshots.length = 0;
     const insert = vi.spyOn(db, "insert");
-    const handler = (startRepetitionSoloPractice as unknown as { _handler: (ctx: unknown, args: { weeklyGoalId: Id<"weeklyGoals"> }) => Promise<unknown> })._handler;
+    const handler = handlerOf(startRepetitionSoloPractice);
     await expect(handler(createCtx(db, "clerk_1"), { weeklyGoalId: "goal_1" as Id<"weeklyGoals"> })).rejects.toThrow(missing === "record" ? "not ready yet" : "snapshot");
     expect(insert).not.toHaveBeenCalled(); expect(db.soloPracticeSessions).toEqual([]);
   });

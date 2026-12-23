@@ -3,7 +3,7 @@ import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { buildNextRoundPatch } from "@/convex/rules/duelGameplayRules";
 import { sendSabotage } from "@/convex/sabotage";
 import { MAX_SABOTAGES } from "@/lib/sabotage/constants";
-import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb, handlerOf } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<
   Doc<"users">,
@@ -92,12 +92,7 @@ function seedDb(duelOverrides: Partial<DuelDoc> = {}) {
   return db;
 }
 
-const handler = (sendSabotage as unknown as {
-  _handler: (
-    ctx: unknown,
-    args: { duelId: Id<"duels">; effect: "sticky" | "bounce" | "trampoline" | "reverse" }
-  ) => Promise<void>;
-})._handler;
+const handler = handlerOf(sendSabotage);
 
 describe("sendSabotage", () => {
   afterEach(() => {

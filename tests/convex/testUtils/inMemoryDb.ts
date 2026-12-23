@@ -1,3 +1,5 @@
+import type { RegisteredAction, RegisteredMutation, RegisteredQuery } from "convex/server";
+
 type TestRow = {
   _id: string;
   _creationTime?: number;
@@ -171,6 +173,18 @@ export class InMemoryDb {
       if (index >= 0) rows.splice(index, 1);
     }
   }
+}
+
+type HandlerOf<Registered> = Registered extends
+  | RegisteredQuery<infer _Visibility, infer Args, infer Result>
+  | RegisteredMutation<infer _Visibility, infer Args, infer Result>
+  | RegisteredAction<infer _Visibility, infer Args, infer Result>
+  ? (ctx: unknown, args: Args) => Promise<Awaited<Result>>
+  : never;
+
+/** The plain function behind a registered Convex function, to call it with a test context. */
+export function handlerOf<Registered>(registered: Registered): HandlerOf<Registered> {
+  return (registered as { _handler: HandlerOf<Registered> })._handler;
 }
 
 export function createAuthCtx<TDb, TExtras extends object = Record<string, never>>(

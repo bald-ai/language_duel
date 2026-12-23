@@ -4,7 +4,7 @@ import {
   acceptFriendRequestNotification,
   rejectFriendRequestNotification,
 } from "@/convex/friends";
-import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb, handlerOf } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<Doc<"users">, "_id" | "_creationTime" | "clerkId" | "email">;
 type FriendDoc = Pick<
@@ -68,19 +68,9 @@ function createCtx(db: TestDb, clerkId = "clerk_1") {
   return createAuthCtx(db, clerkId);
 }
 
-const acceptNotificationHandler = (acceptFriendRequestNotification as unknown as {
-  _handler: (
-    ctx: unknown,
-    args: { notificationId: Id<"notifications"> }
-  ) => Promise<{ success: true }>;
-})._handler;
+const acceptNotificationHandler = handlerOf(acceptFriendRequestNotification);
 
-const rejectNotificationHandler = (rejectFriendRequestNotification as unknown as {
-  _handler: (
-    ctx: unknown,
-    args: { notificationId: Id<"notifications"> }
-  ) => Promise<{ success: true }>;
-})._handler;
+const rejectNotificationHandler = handlerOf(rejectFriendRequestNotification);
 
 describe("friend request notification resolution", () => {
   it("accepts a pending request and dismisses all related receiver notifications", async () => {

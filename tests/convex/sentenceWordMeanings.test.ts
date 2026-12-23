@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { applySentenceWordMeanings, getSentenceThemeForWordMeaningRefresh, refreshSentenceWordMeanings } from "@/convex/themes/sentenceWordMeanings";
+import { handlerOf } from "./testUtils/inMemoryDb";
 const mocks = vi.hoisted(() => ({ create: vi.fn(), construct: vi.fn() }));
 vi.mock("openai", () => ({ default: class MockOpenAI {
   responses = { create: mocks.create };
@@ -11,9 +12,9 @@ type Generated = Target & { wordMeanings: string[] };
 const themeId = "theme" as Id<"themes">;
 const baseRound = { englishPrompt: "I want coffee", spanishSentence: "Quiero cafe", distractors: ["pan", "leche", "agua"], wordMeanings: ["placeholder", "placeholder"], freeWordPositions: [1] };
 const target: Target = { roundIndex: 0, englishPrompt: baseRound.englishPrompt, spanishSentence: baseRound.spanishSentence };
-const read = (getSentenceThemeForWordMeaningRefresh as unknown as { _handler: (ctx: unknown, args: { themeId: Id<"themes"> }) => Promise<Doc<"themes"> | null> })._handler;
-const apply = (applySentenceWordMeanings as unknown as { _handler: (ctx: unknown, args: { themeId: Id<"themes">; generated: Generated[] }) => Promise<{ applied: number; skipped: number }> })._handler;
-const refresh = (refreshSentenceWordMeanings as unknown as { _handler: (ctx: unknown, args: { themeId: Id<"themes">; rounds: Target[] }) => Promise<{ generated: number; applied: number; skipped: number }> })._handler;
+const read = handlerOf(getSentenceThemeForWordMeaningRefresh);
+const apply = handlerOf(applySentenceWordMeanings);
+const refresh = handlerOf(refreshSentenceWordMeanings);
 function fixture(initial?: Doc<"themes"> | null) {
   let theme: Doc<"themes"> | null = initial === undefined ? { ownerId: "user_1" as import("../../convex/_generated/dataModel").Id<"users">, visibility: "private", _id: themeId, _creationTime: 1, createdAt: 1, contentType: "sentence", name: "CAFE", description: "", sentenceRounds: [baseRound] } : initial;
   const patch = vi.fn(async (_id: Id<"themes">, updates: Partial<Extract<Doc<"themes">, { contentType: "sentence" }>>) => {

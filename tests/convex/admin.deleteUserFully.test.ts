@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { deleteUserFully } from "@/convex/admin";
 import type { Id } from "@/convex/_generated/dataModel";
 
-import { InMemoryDb } from "./testUtils/inMemoryDb";
+import { InMemoryDb, handlerOf } from "./testUtils/inMemoryDb";
 
 type TestRow = {
   _id: string;
@@ -76,12 +76,7 @@ describe("admin deleteUserFully", () => {
       { _id: "credit_2", userId: "user_2" }
     );
 
-    const handler = (deleteUserFully as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { userId: Id<"users"> }
-      ) => Promise<{ deletionReport: Record<string, number> }>;
-    })._handler;
+    const handler = handlerOf(deleteUserFully);
 
     const result = await handler({ db, storage: { delete: vi.fn() } } as never, {
       userId: "user_1" as Id<"users">,
@@ -186,12 +181,7 @@ describe("admin deleteUserFully", () => {
       }
     );
 
-    const handler = (deleteUserFully as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { userId: Id<"users"> }
-      ) => Promise<{ deletionReport: Record<string, number> }>;
-    })._handler;
+    const handler = handlerOf(deleteUserFully);
 
     const result = await handler({ db, storage: { delete: vi.fn() } } as never, {
       userId: "user_1" as Id<"users">,

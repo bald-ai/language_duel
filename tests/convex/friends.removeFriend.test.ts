@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { removeFriend } from "@/convex/friends";
-import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb, handlerOf } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<
   Doc<"users">,
@@ -141,12 +141,7 @@ function buildChallenge(overrides: Partial<ChallengeDoc> = {}): ChallengeDoc {
   };
 }
 
-const removeFriendHandler = (removeFriend as unknown as {
-  _handler: (
-    ctx: unknown,
-    args: { friendId: Id<"users">; alsoCleanupSharedWeeklyGoals: true }
-  ) => Promise<{ success: true; closedGoalCount: number }>;
-})._handler;
+const removeFriendHandler = handlerOf(removeFriend);
 
 describe("friends removeFriend", () => {
   it("removes the friendship and closes visible shared goals", async () => {

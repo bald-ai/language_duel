@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { removeTheme } from "@/convex/weeklyGoals";
-import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb, handlerOf } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<
   Doc<"users">,
@@ -108,12 +108,7 @@ function buildNotification(overrides: Partial<NotificationDoc> = {}): Notificati
   };
 }
 
-const removeThemeHandler = (removeTheme as unknown as {
-  _handler: (
-    ctx: unknown,
-    args: { goalId: Id<"weeklyGoals">; themeId: Id<"themes"> }
-  ) => Promise<void>;
-})._handler;
+const removeThemeHandler = handlerOf(removeTheme);
 
 describe("weeklyGoals removeTheme", () => {
   it("removes a theme without notifications when nobody has locked", async () => {

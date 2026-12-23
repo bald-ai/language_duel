@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { deleteGoal } from "@/convex/weeklyGoals";
-import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb, handlerOf } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<Doc<"users">, "_id" | "_creationTime" | "clerkId" | "email">;
 type ThemeWord = {
@@ -169,12 +169,7 @@ function buildSnapshot(
   };
 }
 
-const deleteGoalHandler = (deleteGoal as unknown as {
-  _handler: (
-    ctx: unknown,
-    args: { goalId: Id<"weeklyGoals"> }
-  ) => Promise<void>;
-})._handler;
+const deleteGoalHandler = handlerOf(deleteGoal);
 
 describe("weeklyGoals deleteGoal TTS cleanup", () => {
   it("deletes snapshot-owned TTS files once the goal snapshots are removed", async () => {

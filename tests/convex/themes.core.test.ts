@@ -11,7 +11,7 @@ import {
 } from "@/convex/themes";
 import { getCurrentMonthKey } from "@/convex/credits";
 import { SENTENCE_HINT_REFRESH_CREDITS } from "@/lib/credits/constants";
-import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb, handlerOf } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<
   Doc<"users">,
@@ -182,18 +182,7 @@ describe("themes core handlers", () => {
     const db = new TestDb();
     db.users.push(userDoc());
 
-    const handler = (createTheme as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: {
-          name: string;
-          description: string;
-          contentType: "word" | "sentence";
-          words: ThemeWord[];
-          wordType?: WordThemeDocBranch["wordType"];
-        }
-      ) => Promise<Id<"themes">>;
-    })._handler;
+    const handler = handlerOf(createTheme);
 
     await expect(
       handler(createCtx(db), {
@@ -212,9 +201,7 @@ describe("themes core handlers", () => {
     db.users.push(userDoc());
     db.themes.push(themeDoc());
 
-    const handler = (updateTheme as unknown as {
-      _handler: (ctx: unknown, args: { themeId: Id<"themes">; words?: ThemeWord[] }) => Promise<ThemeDoc | null>;
-    })._handler;
+    const handler = handlerOf(updateTheme);
 
     await expect(
       handler(createCtx(db), {
@@ -230,9 +217,7 @@ describe("themes core handlers", () => {
     const db = new TestDb();
     db.users.push(userDoc({ _id: "user_1" as Id<"users">, clerkId: "clerk_owner" }));
 
-    const handler = (updateTheme as unknown as {
-      _handler: (ctx: unknown, args: { themeId: Id<"themes">; name?: string; words?: ThemeWord[] }) => Promise<ThemeDoc | null>;
-    })._handler;
+    const handler = handlerOf(updateTheme);
 
     await expect(
       handler(createCtx(db), { themeId: "theme_missing" as Id<"themes">, name: "X" })
@@ -244,9 +229,7 @@ describe("themes core handlers", () => {
     db.users.push(userDoc({ _id: "user_2" as Id<"users">, clerkId: "clerk_non_owner" }));
     db.themes.push(themeDoc({ ownerId: "user_1" as Id<"users">, visibility: "shared", friendsCanEdit: false }));
 
-    const handler = (updateTheme as unknown as {
-      _handler: (ctx: unknown, args: { themeId: Id<"themes">; name?: string; words?: ThemeWord[] }) => Promise<ThemeDoc | null>;
-    })._handler;
+    const handler = handlerOf(updateTheme);
 
     await expect(
       handler(createCtx(db, "clerk_non_owner"), {
@@ -268,9 +251,7 @@ describe("themes core handlers", () => {
       createdAt: Date.now(),
     });
 
-    const handler = (updateTheme as unknown as {
-      _handler: (ctx: unknown, args: { themeId: Id<"themes">; name?: string; words?: ThemeWord[] }) => Promise<ThemeDoc | null>;
-    })._handler;
+    const handler = handlerOf(updateTheme);
 
     const result = await handler(createCtx(db, "clerk_non_owner"), {
       themeId: "theme_1" as Id<"themes">,
@@ -285,9 +266,7 @@ describe("themes core handlers", () => {
     db.users.push(userDoc({ _id: "user_2" as Id<"users">, clerkId: "clerk_non_owner" }));
     db.themes.push(themeDoc({ ownerId: "user_1" as Id<"users">, visibility: "shared", friendsCanEdit: true }));
 
-    const handler = (updateTheme as unknown as {
-      _handler: (ctx: unknown, args: { themeId: Id<"themes">; name?: string; words?: ThemeWord[] }) => Promise<ThemeDoc | null>;
-    })._handler;
+    const handler = handlerOf(updateTheme);
 
     await expect(
       handler(createCtx(db, "clerk_non_owner"), {
@@ -302,9 +281,7 @@ describe("themes core handlers", () => {
     db.users.push(userDoc());
     db.themes.push(themeDoc());
 
-    const handler = (updateTheme as unknown as {
-      _handler: (ctx: unknown, args: { themeId: Id<"themes">; name?: string; words?: ThemeWord[] }) => Promise<ThemeDoc | null>;
-    })._handler;
+    const handler = handlerOf(updateTheme);
 
     const result = await handler(createCtx(db), {
       themeId: "theme_1" as Id<"themes">,
@@ -319,9 +296,7 @@ describe("themes core handlers", () => {
     db.users.push(userDoc());
     db.themes.push(themeDoc());
 
-    const handler = (updateTheme as unknown as {
-      _handler: (ctx: unknown, args: { themeId: Id<"themes">; name?: string; words?: ThemeWord[] }) => Promise<ThemeDoc | null>;
-    })._handler;
+    const handler = handlerOf(updateTheme);
 
     await expect(
       handler(createCtx(db), {
@@ -367,21 +342,7 @@ describe("themes core handlers", () => {
     } as unknown as ThemeDoc);
 
     const scheduler = { runAfter: vi.fn().mockResolvedValue(undefined) };
-    const handler = (updateTheme as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: {
-          themeId: Id<"themes">;
-          sentenceRounds?: Array<{
-            englishPrompt: string;
-            spanishSentence: string;
-            wordMeanings?: string[];
-            freeWordPositions?: number[];
-            distractors: string[];
-          }>;
-        }
-      ) => Promise<unknown>;
-    })._handler;
+    const handler = handlerOf(updateTheme);
 
     await handler(createAuthCtx(db, "clerk_owner", { scheduler }), {
       themeId: "theme_1" as Id<"themes">,
@@ -451,21 +412,7 @@ describe("themes core handlers", () => {
     } as unknown as ThemeDoc);
 
     const scheduler = { runAfter: vi.fn().mockResolvedValue(undefined) };
-    const handler = (updateTheme as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: {
-          themeId: Id<"themes">;
-          sentenceRounds?: Array<{
-            englishPrompt: string;
-            spanishSentence: string;
-            wordMeanings?: string[];
-            freeWordPositions?: number[];
-            distractors: string[];
-          }>;
-        }
-      ) => Promise<unknown>;
-    })._handler;
+    const handler = handlerOf(updateTheme);
 
     await handler(createAuthCtx(db, "clerk_owner", { scheduler }), {
       themeId: "theme_1" as Id<"themes">,
@@ -511,9 +458,7 @@ describe("themes core handlers", () => {
     );
 
     const storage = new InMemoryStorage();
-    const handler = (updateTheme as unknown as {
-      _handler: (ctx: unknown, args: { themeId: Id<"themes">; words?: ThemeWord[] }) => Promise<ThemeDoc | null>;
-    })._handler;
+    const handler = handlerOf(updateTheme);
 
     const result = await handler(createCtx(db, "clerk_owner", storage), {
       themeId: "theme_1" as Id<"themes">,
@@ -526,7 +471,7 @@ describe("themes core handlers", () => {
       ],
     });
 
-    expect(result?.words[0]?.ttsStorageId).toBe("storage_1");
+    expect(result).toMatchObject({ words: [{ ttsStorageId: "storage_1" }] });
     expect(storage.deleteCalls).toHaveLength(0);
   });
 
@@ -553,9 +498,7 @@ describe("themes core handlers", () => {
     );
 
     const storage = new InMemoryStorage();
-    const handler = (updateTheme as unknown as {
-      _handler: (ctx: unknown, args: { themeId: Id<"themes">; words?: ThemeWord[] }) => Promise<ThemeDoc | null>;
-    })._handler;
+    const handler = handlerOf(updateTheme);
 
     await handler(createCtx(db, "clerk_owner", storage), {
       themeId: "theme_1" as Id<"themes">,
@@ -590,9 +533,7 @@ describe("themes core handlers", () => {
     db.weeklyGoalThemeSnapshots.push(snapshotDoc());
 
     const storage = new InMemoryStorage();
-    const handler = (updateTheme as unknown as {
-      _handler: (ctx: unknown, args: { themeId: Id<"themes">; words?: ThemeWord[] }) => Promise<ThemeDoc | null>;
-    })._handler;
+    const handler = handlerOf(updateTheme);
 
     await handler(createCtx(db, "clerk_owner", storage), {
       themeId: "theme_1" as Id<"themes">,
@@ -626,9 +567,7 @@ describe("themes core handlers", () => {
 
     const storage = new InMemoryStorage(true);
 
-    const handler = (updateTheme as unknown as {
-      _handler: (ctx: unknown, args: { themeId: Id<"themes">; words?: ThemeWord[] }) => Promise<ThemeDoc | null>;
-    })._handler;
+    const handler = handlerOf(updateTheme);
 
     const result = await handler(createCtx(db, "clerk_owner", storage), {
       themeId: "theme_1" as Id<"themes">,
@@ -641,7 +580,7 @@ describe("themes core handlers", () => {
       ],
     });
 
-    expect(result?.words[0]?.word).toBe("bird");
+    expect(result).toMatchObject({ words: [{ word: "bird" }] });
   });
 
   it("updateThemeVisibility allows owner and rejects non-owner", async () => {
@@ -650,12 +589,7 @@ describe("themes core handlers", () => {
     db.users.push(userDoc({ _id: "user_2" as Id<"users">, clerkId: "clerk_other" }));
     db.themes.push(themeDoc({ ownerId: "user_1" as Id<"users">, visibility: "private" }));
 
-    const handler = (updateThemeVisibility as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: { themeId: Id<"themes">; visibility: "private" | "shared" }
-      ) => Promise<ThemeDoc | null>;
-    })._handler;
+    const handler = handlerOf(updateThemeVisibility);
 
     const result = await handler(createCtx(db, "clerk_owner"), {
       themeId: "theme_1" as Id<"themes">,
@@ -677,9 +611,7 @@ describe("themes core handlers", () => {
     db.users.push(userDoc({ _id: "user_2" as Id<"users">, clerkId: "clerk_other" }));
     db.themes.push(themeDoc({ ownerId: "user_1" as Id<"users">, friendsCanEdit: false }));
 
-    const handler = (updateThemeFriendsCanEdit as unknown as {
-      _handler: (ctx: unknown, args: { themeId: Id<"themes">; friendsCanEdit: boolean }) => Promise<ThemeDoc | null>;
-    })._handler;
+    const handler = handlerOf(updateThemeFriendsCanEdit);
 
     const result = await handler(createCtx(db, "clerk_owner"), {
       themeId: "theme_1" as Id<"themes">,
@@ -701,9 +633,7 @@ describe("themes core handlers", () => {
     db.themes.push(themeDoc());
     db.weeklyGoals.push(weeklyGoalDoc());
 
-    const handler = (deleteTheme as unknown as {
-      _handler: (ctx: unknown, args: { themeId: Id<"themes"> }) => Promise<void>;
-    })._handler;
+    const handler = handlerOf(deleteTheme);
 
     await expect(
       handler(createCtx(db, "clerk_owner"), {
@@ -724,9 +654,7 @@ describe("themes core handlers", () => {
       })
     );
 
-    const handler = (deleteTheme as unknown as {
-      _handler: (ctx: unknown, args: { themeId: Id<"themes"> }) => Promise<void>;
-    })._handler;
+    const handler = handlerOf(deleteTheme);
 
     await handler(createCtx(db, "clerk_owner"), {
       themeId: "theme_1" as Id<"themes">,
@@ -742,9 +670,7 @@ describe("themes core handlers", () => {
     db.weeklyGoals.push(weeklyGoalDoc({ status: "locked" }));
     db.weeklyGoalThemeSnapshots.push(snapshotDoc());
 
-    const handler = (deleteTheme as unknown as {
-      _handler: (ctx: unknown, args: { themeId: Id<"themes"> }) => Promise<void>;
-    })._handler;
+    const handler = handlerOf(deleteTheme);
 
     await handler(createCtx(db, "clerk_owner"), {
       themeId: "theme_1" as Id<"themes">,
@@ -770,9 +696,7 @@ describe("themes core handlers", () => {
     );
 
     const storage = new InMemoryStorage();
-    const handler = (deleteTheme as unknown as {
-      _handler: (ctx: unknown, args: { themeId: Id<"themes"> }) => Promise<void>;
-    })._handler;
+    const handler = handlerOf(deleteTheme);
 
     await handler(createCtx(db, "clerk_owner", storage), {
       themeId: "theme_1" as Id<"themes">,
@@ -800,9 +724,7 @@ describe("themes core handlers", () => {
     db.weeklyGoalThemeSnapshots.push(snapshotDoc());
 
     const storage = new InMemoryStorage();
-    const handler = (deleteTheme as unknown as {
-      _handler: (ctx: unknown, args: { themeId: Id<"themes"> }) => Promise<void>;
-    })._handler;
+    const handler = handlerOf(deleteTheme);
 
     await handler(createCtx(db, "clerk_owner", storage), {
       themeId: "theme_1" as Id<"themes">,
@@ -830,19 +752,7 @@ describe("themes core handlers", () => {
       })
     );
 
-    const handler = (applyGeneratedThemeTts as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: {
-          themeId: Id<"themes">;
-          generated: Array<{
-            index: number;
-            sourceSignature: string;
-            storageId: Id<"_storage">;
-          }>;
-        }
-      ) => Promise<{ applied: number; skipped: number; rejectedStorageIds: Id<"_storage">[] }>;
-    })._handler;
+    const handler = handlerOf(applyGeneratedThemeTts);
 
     const result = await handler({ db }, {
       themeId: "theme_1" as Id<"themes">,
@@ -882,19 +792,7 @@ describe("themes core handlers", () => {
       })
     );
 
-    const handler = (applyGeneratedThemeTts as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: {
-          themeId: Id<"themes">;
-          generated: Array<{
-            index: number;
-            sourceSignature: string;
-            storageId: Id<"_storage">;
-          }>;
-        }
-      ) => Promise<{ applied: number; skipped: number; rejectedStorageIds: Id<"_storage">[] }>;
-    })._handler;
+    const handler = handlerOf(applyGeneratedThemeTts);
 
     const result = await handler({ db }, {
       themeId: "theme_1" as Id<"themes">,
@@ -945,19 +843,7 @@ describe("themes core handlers", () => {
     };
     db.themes.push(sentenceTheme as unknown as ThemeDoc);
 
-    const handler = (applyGeneratedThemeTts as unknown as {
-      _handler: (
-        ctx: unknown,
-        args: {
-          themeId: Id<"themes">;
-          generated: Array<{
-            index: number;
-            sourceSignature: string;
-            storageId: Id<"_storage">;
-          }>;
-        }
-      ) => Promise<{ applied: number; skipped: number; rejectedStorageIds: Id<"_storage">[] }>;
-    })._handler;
+    const handler = handlerOf(applyGeneratedThemeTts);
 
     const result = await handler({ db }, {
       themeId: "theme_1" as Id<"themes">,
@@ -996,9 +882,7 @@ describe("themes core handlers", () => {
       })
     );
 
-    const handler = (toggleThemeArchive as unknown as {
-      _handler: (ctx: unknown, args: { themeId: Id<"themes"> }) => Promise<boolean>;
-    })._handler;
+    const handler = handlerOf(toggleThemeArchive);
 
     const archived = await handler(createCtx(db, "clerk_owner"), {
       themeId: "theme_1" as Id<"themes">,

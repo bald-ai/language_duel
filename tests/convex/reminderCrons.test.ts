@@ -7,7 +7,7 @@ import {
 import { getDraftGoalsExpiringSoon } from "@/convex/weeklyGoals";
 import { WEEKLY_GOAL_DRAFT_TTL_MS } from "@/convex/constants";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/notificationPreferences";
-import { InMemoryDb } from "./testUtils/inMemoryDb";
+import { InMemoryDb, handlerOf } from "./testUtils/inMemoryDb";
 
 type WeeklyGoalDoc = Pick<
   Doc<"weeklyGoals">,
@@ -31,16 +31,10 @@ class TestDb extends InMemoryDb {
   }
 }
 
-const sendDailyWeeklyGoalReminderEmailsHandler = (sendDailyWeeklyGoalReminderEmails as unknown as {
-  _handler: (ctx: unknown, args: Record<string, never>) => Promise<void>;
-})._handler;
-const sendDraftExpiryRemindersHandler = (sendDraftExpiryReminders as unknown as {
-  _handler: (ctx: unknown, args: Record<string, never>) => Promise<void>;
-})._handler;
+const sendDailyWeeklyGoalReminderEmailsHandler = handlerOf(sendDailyWeeklyGoalReminderEmails);
+const sendDraftExpiryRemindersHandler = handlerOf(sendDraftExpiryReminders);
 
-const getDraftGoalsExpiringSoonHandler = (getDraftGoalsExpiringSoon as unknown as {
-  _handler: (ctx: unknown, args: Record<string, never>) => Promise<WeeklyGoalDoc[]>;
-})._handler;
+const getDraftGoalsExpiringSoonHandler = handlerOf(getDraftGoalsExpiringSoon);
 
 function buildGoal(overrides: Partial<WeeklyGoalDoc> = {}): WeeklyGoalDoc {
   return {

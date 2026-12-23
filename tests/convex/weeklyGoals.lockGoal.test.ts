@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { lockGoal, setGoalEndDate } from "@/convex/weeklyGoals";
-import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb, handlerOf } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<
   Doc<"users">,
@@ -141,15 +141,8 @@ function buildTheme(overrides: Partial<ThemeDoc> = {}): ThemeDoc {
   };
 }
 
-const lockGoalHandler = (lockGoal as unknown as {
-  _handler: (ctx: unknown, args: { goalId: Id<"weeklyGoals"> }) => Promise<void>;
-})._handler;
-const setGoalEndDateHandler = (setGoalEndDate as unknown as {
-  _handler: (
-    ctx: unknown,
-    args: { goalId: Id<"weeklyGoals">; endDate: number }
-  ) => Promise<void>;
-})._handler;
+const lockGoalHandler = handlerOf(lockGoal);
+const setGoalEndDateHandler = handlerOf(setGoalEndDate);
 
 describe("weeklyGoals lockGoal", () => {
   afterEach(() => {

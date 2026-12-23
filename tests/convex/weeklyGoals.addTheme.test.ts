@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { addTheme } from "@/convex/weeklyGoals";
-import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb, handlerOf } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<
   Doc<"users">,
@@ -88,12 +88,7 @@ function buildGoal(themeCount: number): WeeklyGoalDoc {
   };
 }
 
-const addThemeHandler = (addTheme as unknown as {
-  _handler: (
-    ctx: unknown,
-    args: { goalId: Id<"weeklyGoals">; themeId: Id<"themes"> }
-  ) => Promise<void>;
-})._handler;
+const addThemeHandler = handlerOf(addTheme);
 
 describe("weeklyGoals addTheme", () => {
   it("allows adding a tenth theme to a goal", async () => {

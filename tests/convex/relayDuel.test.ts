@@ -12,7 +12,7 @@ import {
 } from "@/convex/relayDuel";
 import { RELAY_ANSWER_TIMEOUT_MS } from "@/lib/duelConstants";
 import { SENTENCE_RELAY_TIMEOUT_MS } from "@/lib/themes/sentenceConstants";
-import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb, handlerOf } from "./testUtils/inMemoryDb";
 
 type UserDoc = Pick<Doc<"users">, "_id" | "_creationTime" | "clerkId" | "email" | "name">;
 type DuelDoc = Doc<"duels">;
@@ -134,16 +134,14 @@ function relaySentenceDuelDoc(overrides: Partial<DuelDoc> = {}): DuelDoc {
   });
 }
 
-const pickHandler = (relayPick as unknown as { _handler: (ctx: unknown, args: unknown) => Promise<unknown> })._handler;
-const sentenceTapHandler = (relaySentenceTap as unknown as { _handler: (ctx: unknown, args: unknown) => Promise<unknown> })._handler;
-const sentenceResetHandler = (relaySentenceReset as unknown as { _handler: (ctx: unknown, args: unknown) => Promise<unknown> })._handler;
-const sentenceConfirmHandler = (relaySentenceConfirm as unknown as { _handler: (ctx: unknown, args: unknown) => Promise<unknown> })._handler;
-const answerHandler = (relayAnswer as unknown as { _handler: (ctx: unknown, args: unknown) => Promise<unknown> })._handler;
-const advanceHandler = (relayAdvance as unknown as { _handler: (ctx: unknown, args: unknown) => Promise<unknown> })._handler;
-const timeoutHandler = (relayTimeout as unknown as { _handler: (ctx: unknown, args: unknown) => Promise<unknown> })._handler;
-const timeoutInternalHandler = (relayTimeoutInternal as unknown as {
-  _handler: (ctx: unknown, args: unknown) => Promise<unknown>;
-})._handler;
+const pickHandler = handlerOf(relayPick);
+const sentenceTapHandler = handlerOf(relaySentenceTap);
+const sentenceResetHandler = handlerOf(relaySentenceReset);
+const sentenceConfirmHandler = handlerOf(relaySentenceConfirm);
+const answerHandler = handlerOf(relayAnswer);
+const advanceHandler = handlerOf(relayAdvance);
+const timeoutHandler = handlerOf(relayTimeout);
+const timeoutInternalHandler = handlerOf(relayTimeoutInternal);
 
 const duelId = "duel_1" as Id<"duels">;
 

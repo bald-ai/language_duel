@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getWeeklyGoalPracticeThemes } from "@/convex/weeklyGoals";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
-import { createAuthCtx, InMemoryDb } from "./testUtils/inMemoryDb";
+import { createAuthCtx, InMemoryDb, handlerOf } from "./testUtils/inMemoryDb";
 
 type UserDoc = Doc<"users">;
 type ThemeDoc = Extract<Doc<"themes">, { contentType: "word" }>;
@@ -98,12 +98,7 @@ function buildSnapshot(overrides: Partial<SnapshotDoc> = {}): SnapshotDoc {
   };
 }
 
-const handler = (getWeeklyGoalPracticeThemes as unknown as {
-  _handler: (
-    ctx: unknown,
-    args: { weeklyGoalId: Id<"weeklyGoals">; themeIds?: Id<"themes">[] }
-  ) => Promise<unknown>;
-})._handler;
+const handler = handlerOf(getWeeklyGoalPracticeThemes);
 
 function createDb(goal: WeeklyGoalDoc, snapshots: SnapshotDoc[] = []) {
   return new TestDb(
