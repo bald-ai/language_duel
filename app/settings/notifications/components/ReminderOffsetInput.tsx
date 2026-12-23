@@ -24,15 +24,16 @@ export function ReminderOffsetInput({
     valueMinutes >= 60 && valueMinutes % 60 === 0 ? "hours" : "minutes"
   );
 
-  const displayValue = unit === "hours" ? valueMinutes / 60 : valueMinutes;
+  // Every keystroke is saved, and the saved value comes back from the server a moment
+  // later. Until the field is left, show what was typed so quick typing is not mixed
+  // with the old number.
+  const [typedValue, setTypedValue] = useState<string | null>(null);
 
-  const handleValueChange = (newValue: number) => {
-    const minutes = unit === "hours" ? newValue * 60 : newValue;
-    onChange(minutes);
-  };
+  const minutesPerUnit = unit === "hours" ? 60 : 1;
 
-  const handleUnitChange = (newUnit: "minutes" | "hours") => {
-    setUnit(newUnit);
+  const handleValueChange = (newValue: string) => {
+    setTypedValue(newValue);
+    onChange((Number(newValue) || 1) * minutesPerUnit);
   };
 
   return (
@@ -47,10 +48,11 @@ export function ReminderOffsetInput({
         <input
           type="number"
           min={1}
-          max={unit === "hours" ? WEEKLY_GOAL_REMINDER_MAX_OFFSET_MINUTES / 60 : WEEKLY_GOAL_REMINDER_MAX_OFFSET_MINUTES}
-          value={displayValue}
+          max={WEEKLY_GOAL_REMINDER_MAX_OFFSET_MINUTES / minutesPerUnit}
+          value={typedValue ?? valueMinutes / minutesPerUnit}
           disabled={disabled}
-          onChange={(e) => handleValueChange(Number(e.target.value) || 1)}
+          onChange={(e) => handleValueChange(e.target.value)}
+          onBlur={() => setTypedValue(null)}
           data-testid={testId}
           className="w-16 px-2 py-1 text-sm text-right rounded border-2"
           style={{
@@ -62,7 +64,10 @@ export function ReminderOffsetInput({
         <select
           value={unit}
           disabled={disabled}
-          onChange={(e) => handleUnitChange(e.target.value as "minutes" | "hours")}
+          onChange={(e) => {
+            setTypedValue(null);
+            setUnit(e.target.value as "minutes" | "hours");
+          }}
           className="px-2 py-1 text-sm rounded border-2"
           style={{
             backgroundColor: colors.background.DEFAULT,

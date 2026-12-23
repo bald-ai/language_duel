@@ -100,6 +100,23 @@ describe("reminder offset units", () => {
     fireEvent.change(screen.getByTestId("offset"), { target: { value: "" } });
     expect(change).toHaveBeenLastCalledWith(1);
   });
+  it("keeps showing what is typed until the field is left, however late the saved value arrives", () => {
+    const change = vi.fn();
+    const props = { label: "Before deadline", disabled: false, onChange: change };
+    const view = render(<ReminderOffsetInput {...props} valueMinutes={60 * 3 + 1} />);
+    const field = screen.getByRole("spinbutton");
+    fireEvent.change(field, { target: { value: "" } });
+    expect(field).toHaveValue(null);
+    fireEvent.change(field, { target: { value: "3" } });
+    expect(field).toHaveValue(3);
+    fireEvent.change(field, { target: { value: "30" } });
+    view.rerender(<ReminderOffsetInput {...props} valueMinutes={3} />);
+    expect(field).toHaveValue(30);
+    expect(change).toHaveBeenLastCalledWith(30);
+    view.rerender(<ReminderOffsetInput {...props} valueMinutes={30} />);
+    fireEvent.blur(field);
+    expect(field).toHaveValue(30);
+  });
   it("disables both value and unit while settings are unavailable", () => {
     render(<ReminderOffsetInput label="Before deadline" valueMinutes={30} disabled onChange={vi.fn()} />);
     expect(screen.getByRole("combobox")).toBeDisabled(); expect(screen.getByRole("spinbutton")).toBeDisabled();
