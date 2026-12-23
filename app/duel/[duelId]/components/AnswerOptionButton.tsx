@@ -286,7 +286,7 @@ function getOptionTone({
 
 function getAnswerOptionClasses(state: OptionState, isFlying: boolean): string {
   const baseClasses = isFlying
-    ? "p-4 rounded-lg border-2 text-base font-medium transition-colors relative shadow-lg"
+    ? "px-3 py-1.5 rounded-lg border-2 text-base leading-5 font-medium hyphens-auto transition-colors relative shadow-lg"
     : "p-4 rounded-lg border-2 text-lg font-medium hyphens-auto transition-all relative active:scale-95";
   const stateClasses = [
     state.isEliminated ? "line-through opacity-40 cursor-not-allowed" : "",
@@ -326,7 +326,8 @@ function AnswerOptionLabel({
           {!revealComplete && <span className="animate-pulse">|</span>}
         </span>
       ) : isFlying ? (
-        <span className="truncate block">{displayText}</span>
+        // Two lines, because long German words can share the start that fits on one.
+        <span className="line-clamp-2">{displayText}</span>
       ) : (
         displayText
       )}

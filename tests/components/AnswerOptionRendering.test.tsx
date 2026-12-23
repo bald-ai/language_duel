@@ -53,11 +53,11 @@ describe("answer option states and rendering", () => {
     rerender(<AnswerOptionButton language="es" {...props} hasNoneOption={false} />);
     expect(screen.getByRole("button").textContent).toBe(NONE_OF_ABOVE);
   });
-  it("marks the opponent's revealed pick and truncates transformed flying labels", () => {
+  it("marks the opponent's revealed pick and wraps transformed flying labels", () => {
     const state = computeOptionState("perro", context({ opponentAnswer: "perro", showOpponentPick: true, canEliminate: true }));
     const { rerender } = render(<AnswerOptionButton language="es" answer="perro" displayText="orrep" state={state} onClick={vi.fn()} isFlying />);
     expect(screen.getByRole("button").textContent).toBe("orrep✕👤");
-    expect(screen.getByText("orrep")).toHaveClass("truncate");
+    expect(screen.getByText("orrep")).toHaveClass("line-clamp-2");
     expect(screen.getByRole("button")).toHaveClass("transition-colors");
     rerender(<AnswerOptionButton language="es" answer="perro" displayText="perro" state={computeOptionState("perro", context({ opponentAnswer: "perro", showOpponentPick: false }))} onClick={vi.fn()} />);
     expect(screen.getByRole("button").textContent).toBe("perro");
