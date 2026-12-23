@@ -95,7 +95,7 @@ Learning languages:
 - `convex/helpers/viewerSafeDuel.ts` builds what a client receives, from an explicit list of fields. A player gets their own deck, never the partner's, until the round is over. After that `partnerAnswers` shows how the partner says it, which is the point of playing across languages. `tests/convex/crossLanguageDuels.test.ts` checks every mode for leaked answers.
 - Hint budgets, timers and lives are shared by the pair. What a hint does (`currentQuestionHintEffects`) is per language, because options and tiles are. A PvP hint giver sees the requester's options.
 - Goals store a language per participant, taken from their profile, changeable until they lock. Locking checks both languages. Bosses, practice and spaced repetition use those languages from then on.
-- French nouns whose article is elided carry their gender as a marker, `l'eau (f)`. It is removed from options and shown only on the reveal, because it would point at the right option. `(Irr)` on verbs works the same way.
+- French nouns whose article is elided carry their gender as a marker, `l'eau (f)`. It is removed from options and shown only on the reveal, because it would point at the right option. `(Irr)` on verbs is removed too and never shown. English prompts have no markers: "friend (m)" and "friend (f)" are two words, so compare prompts with `normalizeEnglishPrompt` and answers with `normalizeForComparison`.
 - Typing accepts missing accents, `ss` for `ß`, `ae`/`oe`/`ue` for umlauts, `oe` for `œ`, and either apostrophe.
 - Tile casing is settled when the tile pool is built (`caseSentenceTile`): everything is lowercase, except that German nouns keep the capital that belongs to them.
 

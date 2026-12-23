@@ -20,7 +20,7 @@ import { getSentenceThemeSaveErrorMessage } from "@/lib/themes/themeUiValidation
 import { isSentenceTheme } from "@/lib/themes/themeContent";
 import { areSentenceRoundsEqual } from "@/lib/themes/sentenceEditing";
 import { hasMissingThemeTts } from "@/lib/themes/tts";
-import { normalizeForComparison } from "@/lib/stringUtils";
+import { normalizeEnglishPrompt } from "@/lib/stringUtils";
 import { useTTS } from "@/hooks/useTTS";
 import {
   addLanguageSentenceRounds,
@@ -76,11 +76,11 @@ function findDuplicateEnglishPrompt(
   englishPrompt: string,
   rounds: SentenceRoundInput[],
 ): string | null {
-  const nextKey = normalizeForComparison(englishPrompt);
+  const nextKey = normalizeEnglishPrompt(englishPrompt);
   if (nextKey === "") return null;
 
   const matchingRound = rounds.find(
-    (round) => normalizeForComparison(round.englishPrompt) === nextKey,
+    (round) => normalizeEnglishPrompt(round.englishPrompt) === nextKey,
   );
   return matchingRound?.englishPrompt ?? null;
 }

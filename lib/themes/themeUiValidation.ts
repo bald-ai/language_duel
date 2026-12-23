@@ -1,5 +1,5 @@
 import type { WordEntry } from "@/lib/types";
-import { normalizeForComparison } from "@/lib/stringUtils";
+import { normalizeEnglishPrompt } from "@/lib/stringUtils";
 import { collectThemeIssues } from "./serverValidation";
 import { collectSentenceRoundIssues, formatSentenceRoundIssue, type SentenceRoundIssue } from "./sentenceValidation";
 import type { SentenceRoundInput } from "./sentenceTypes";
@@ -144,10 +144,10 @@ export function getThemeSaveErrorMessage(words: WordEntry[]): string | null {
  * Check if a word already exists in the list (accent/case/whitespace-insensitive).
  */
 export function isWordDuplicate(word: string, existingWords: WordEntry[]): boolean {
-  const normalized = normalizeForComparison(word);
+  const normalized = normalizeEnglishPrompt(word);
   if (normalized === "") return false;
   return existingWords.some(
-    (existing) => normalizeForComparison(existing.word) === normalized
+    (existing) => normalizeEnglishPrompt(existing.word) === normalized
   );
 }
 

@@ -61,19 +61,25 @@ export const revealablePositions = (answer: string): number[] =>
 /** Letters that keyboards without them spell with two: Straße/Strasse, œuf/oeuf. */
 const LETTER_EXPANSIONS: Record<string, string> = { ß: "ss", œ: "oe", æ: "ae" };
 
-/**
- * Shared normalization for answer-style comparisons.
- * Removes accents, lowercases, trims, collapses internal whitespace, spells out
- * ligatures and ignores the answer marker.
- */
-export const normalizeForComparison = (str: string): string =>
-  normalizeApostrophes(stripAnswerMarker(str))
+/** Removes accents, lowercases, trims, collapses whitespace and spells out ligatures. */
+const normalizeSpelling = (str: string): string =>
+  normalizeApostrophes(str)
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[ßœæ]/g, (letter) => LETTER_EXPANSIONS[letter])
     .trim()
     .replace(/\s+/g, " ");
+
+/** Shared normalization for answer-style comparisons. Ignores the answer marker. */
+export const normalizeForComparison = (answer: string): string =>
+  normalizeSpelling(stripAnswerMarker(answer));
+
+/**
+ * Normalization for telling English prompts apart. They have no answer marker,
+ * so "friend (m)" and "friend (f)" are two different words.
+ */
+export const normalizeEnglishPrompt = (prompt: string): string => normalizeSpelling(prompt);
 
 /**
  * Whether a typed letter fills one letter slot. Accents are optional, and the

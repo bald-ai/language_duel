@@ -75,7 +75,7 @@ import {
   validateGeneratedWrongAnswer,
   validateItemsMatchReferences,
 } from "@/lib/generate/semanticValidation";
-import { normalizeForComparison } from "@/lib/stringUtils";
+import { normalizeEnglishPrompt } from "@/lib/stringUtils";
 
 type OpenAIClient = ReturnType<typeof createOpenAIClient>;
 
@@ -92,11 +92,11 @@ function validateEnglishPromptAgainstExisting(
   englishPrompt: string,
   existingEnglishPrompts: string[]
 ): string[] {
-  const promptKey = normalizeForComparison(englishPrompt);
+  const promptKey = normalizeEnglishPrompt(englishPrompt);
   if (promptKey === "") return [];
 
   const matchingExisting = existingEnglishPrompts.find(
-    (existingPrompt) => normalizeForComparison(existingPrompt) === promptKey
+    (existingPrompt) => normalizeEnglishPrompt(existingPrompt) === promptKey
   );
   if (!matchingExisting) return [];
 

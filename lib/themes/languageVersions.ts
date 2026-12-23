@@ -15,7 +15,7 @@
  */
 
 import { LEARNING_LANGUAGES, type LearningLanguage } from "../languages";
-import { normalizeForComparison } from "../stringUtils";
+import { normalizeEnglishPrompt } from "../stringUtils";
 import type { Id, WordEntry } from "../types";
 import type { SentenceRoundInput } from "./sentenceTypes";
 
@@ -174,8 +174,8 @@ function mergeEditedRows<TItem extends VersionedItem, TRow>({
 }: MergeInput<TItem, TRow>): TItem[] {
   const unmatched = [...items];
   const takeItem = (prompt: string): TItem | undefined => {
-    const key = normalizeForComparison(prompt);
-    const index = unmatched.findIndex((item) => normalizeForComparison(promptOfItem(item)) === key);
+    const key = normalizeEnglishPrompt(prompt);
+    const index = unmatched.findIndex((item) => normalizeEnglishPrompt(promptOfItem(item)) === key);
     return index === -1 ? undefined : unmatched.splice(index, 1)[0];
   };
 
@@ -189,7 +189,7 @@ function mergeEditedRows<TItem extends VersionedItem, TRow>({
     if (!source) return buildItem(row, {});
 
     const renamed =
-      normalizeForComparison(promptOfItem(source)) !== normalizeForComparison(promptOfRow(row));
+      normalizeEnglishPrompt(promptOfItem(source)) !== normalizeEnglishPrompt(promptOfRow(row));
     if (renamed && !keepOtherLanguagesOnRename) return buildItem(row, {});
 
     const otherVersions = { ...source.versions };
@@ -248,7 +248,7 @@ export function mergeThemeSentenceRounds(args: {
 export function findRepeatedWord(words: readonly ThemeWord[]): string | undefined {
   const seen = new Set<string>();
   return words.find(({ word }) => {
-    const key = normalizeForComparison(word);
+    const key = normalizeEnglishPrompt(word);
     if (seen.has(key)) return true;
     seen.add(key);
     return false;
@@ -306,15 +306,15 @@ export function getLanguagesAffectedByRenames(
     rows.flatMap((row) => {
       if (row.sourcePrompt === undefined) return [];
       const prompt = "word" in row ? row.word : row.englishPrompt;
-      const source = normalizeForComparison(row.sourcePrompt);
-      return source === normalizeForComparison(prompt) ? [] : [source];
+      const source = normalizeEnglishPrompt(row.sourcePrompt);
+      return source === normalizeEnglishPrompt(prompt) ? [] : [source];
     })
   );
   const renamedItems =
     theme.contentType === "word"
-      ? theme.words.filter((item) => renamedSources.has(normalizeForComparison(item.word)))
+      ? theme.words.filter((item) => renamedSources.has(normalizeEnglishPrompt(item.word)))
       : theme.sentenceRounds.filter((item) =>
-          renamedSources.has(normalizeForComparison(item.englishPrompt))
+          renamedSources.has(normalizeEnglishPrompt(item.englishPrompt))
         );
   return LEARNING_LANGUAGES.filter(
     (other) => other !== language && renamedItems.some((item) => item.versions[other])

@@ -138,6 +138,15 @@ describe("renaming an item's English text", () => {
     expect(getLanguagesAffectedByRenames(theme, openEditor(theme.words, "es"), "es")).toEqual([]);
   });
 
+  it("asks about words that differ only in a note like (m) or (f)", () => {
+    const friend = { word: "friend (m)", versions: { es: version("el amigo"), fr: version("l'ami (m)") } };
+    const rows = openEditor([friend], "es").map((entry) => ({ ...entry, word: "friend (f)" }));
+    expect(getLanguagesAffectedByRenames({ contentType: "word", words: [friend] }, rows, "es")).toEqual(["fr"]);
+    expect(merge([friend], rows, "es", false)).toEqual([
+      { word: "friend (f)", versions: { es: version("el amigo") } },
+    ]);
+  });
+
   it("keeps two items apart when their English is swapped", () => {
     const [coffee, tea] = openEditor([COFFEE, TEA], "es");
     const merged = merge(
@@ -186,6 +195,11 @@ describe("findRepeatedWord", () => {
     expect(
       findRepeatedWord([COFFEE, { word: "Coffee", versions: { de: version("der Kaffee") } }])
     ).toBe("Coffee");
+  });
+
+  it("lets words differ only in a note like (m) or (f)", () => {
+    const friends = ["friend (m)", "friend (f)"].map((word) => ({ ...COFFEE, word }));
+    expect(findRepeatedWord(friends)).toBeUndefined();
   });
 });
 

@@ -1,5 +1,5 @@
 import type { WordEntry } from "../types";
-import { normalizeForComparison } from "../stringUtils";
+import { normalizeEnglishPrompt, normalizeForComparison } from "../stringUtils";
 import {
   THEME_ANSWER_INPUT_MAX_LENGTH,
   THEME_DESCRIPTION_MAX_LENGTH,
@@ -140,7 +140,7 @@ export function collectThemeIssues(words: ThemeWordInput[]): ThemeValidationIssu
     });
 
     if (trimmedWord !== "") {
-      const comparableWord = normalizeForComparison(rawWord);
+      const comparableWord = normalizeEnglishPrompt(rawWord);
       const existingWord = seenWords.get(comparableWord);
       if (existingWord) {
         issues.push({

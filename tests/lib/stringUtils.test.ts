@@ -5,6 +5,7 @@ import {
   groupSlotsByWord,
   matchesLetterSlot,
   matchesTypedAnswer,
+  normalizeEnglishPrompt,
   normalizeForComparison,
   stripAnswerMarker,
   upperCaseLetter,
@@ -25,6 +26,11 @@ describe("stringUtils", () => {
     expect(normalizeForComparison(" inglés ")).toBe("ingles");
     expect(normalizeForComparison("Acción")).toBe("accion");
     expect(normalizeForComparison("  Hola   Mundo  ")).toBe("hola mundo");
+  });
+
+  it("normalizeEnglishPrompt keeps a note at the end, which tells two words apart", () => {
+    expect(normalizeEnglishPrompt("  Friend  (F)")).toBe("friend (f)");
+    expect(normalizeEnglishPrompt("the café")).toBe("the cafe");
   });
 });
 

@@ -119,6 +119,7 @@ describe("adding a language to existing items", () => {
 
   it("refuses swapped, renamed and missing items", () => {
     expect(validateItemsMatchReferences(["milk", "bread"], ["bread", "milk"], "Word")).toHaveLength(2);
+    expect(validateItemsMatchReferences(["friend (f)"], ["friend (m)"], "Word")).toHaveLength(1);
     expect(validateItemsMatchReferences(["loaf"], ["bread"], "Word")).toEqual([
       'Word 1: must be "bread", got "loaf".',
     ]);

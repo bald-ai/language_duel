@@ -1,6 +1,6 @@
 import type { ReferenceTranslation } from "@/lib/generate/prompts";
 import { LEARNING_LANGUAGES, type LearningLanguage } from "@/lib/languages";
-import { normalizeForComparison, stripAnswerMarker } from "@/lib/stringUtils";
+import { normalizeEnglishPrompt, stripAnswerMarker } from "@/lib/stringUtils";
 import {
   countItemsWithLanguage,
   getStartedLanguages,
@@ -76,12 +76,12 @@ export function getMissingTranslations(
   language: LearningLanguage
 ): ReferenceTranslation[] {
   const editedPrompts = rows.map((row) =>
-    normalizeForComparison(row.sourcePrompt ?? getRowPrompt(row))
+    normalizeEnglishPrompt(row.sourcePrompt ?? getRowPrompt(row))
   );
   return listPromptsWithVersions(theme).flatMap((item) => {
     if (item.versions[language]) return [];
     // English prompts can repeat, so each row covers one item.
-    const rowIndex = editedPrompts.indexOf(normalizeForComparison(item.prompt));
+    const rowIndex = editedPrompts.indexOf(normalizeEnglishPrompt(item.prompt));
     if (rowIndex !== -1) {
       editedPrompts.splice(rowIndex, 1);
       return [];
@@ -97,9 +97,9 @@ export function getOtherLanguagesOfRow(
   language: LearningLanguage
 ): LearningLanguage[] {
   if (row.sourcePrompt === undefined) return [];
-  const source = normalizeForComparison(row.sourcePrompt);
+  const source = normalizeEnglishPrompt(row.sourcePrompt);
   const item = listPromptsWithVersions(theme).find(
-    ({ prompt, versions }) => versions[language] && normalizeForComparison(prompt) === source
+    ({ prompt, versions }) => versions[language] && normalizeEnglishPrompt(prompt) === source
   );
   return LEARNING_LANGUAGES.filter((other) => other !== language && item?.versions[other]);
 }

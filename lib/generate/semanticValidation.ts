@@ -8,7 +8,12 @@ import {
   type ThemeWordInput,
 } from "@/lib/themes/serverValidation";
 import { LEARNING_LANGUAGE_CONFIG, type LearningLanguage } from "@/lib/languages";
-import { getAnswerMarker, normalizeApostrophes, normalizeForComparison } from "@/lib/stringUtils";
+import {
+  getAnswerMarker,
+  normalizeApostrophes,
+  normalizeEnglishPrompt,
+  normalizeForComparison,
+} from "@/lib/stringUtils";
 import { type WordType } from "@/lib/themes/wordTypes";
 
 type WordTypeRole = "answer" | "wrongAnswer";
@@ -314,14 +319,14 @@ export function validateGeneratedWordsAgainstExisting(
 ): string[] {
   const existingByComparable = new Map<string, string>();
   existingWords.forEach((word) => {
-    const comparableWord = normalizeForComparison(word);
+    const comparableWord = normalizeEnglishPrompt(word);
     if (comparableWord !== "" && !existingByComparable.has(comparableWord)) {
       existingByComparable.set(comparableWord, word);
     }
   });
 
   return generatedWords.flatMap((word, index) => {
-    const matchingExistingWord = existingByComparable.get(normalizeForComparison(word));
+    const matchingExistingWord = existingByComparable.get(normalizeEnglishPrompt(word));
     if (!matchingExistingWord) return [];
     return [
       `Word ${index + 1}: generated word "${word}" duplicates ${matchPhrase} "${matchingExistingWord}" after normalization.`,
@@ -342,7 +347,7 @@ export function validateItemsMatchReferences(
     return [`Expected ${referenceEnglish.length} items, got ${generatedEnglish.length}.`];
   }
   return referenceEnglish.flatMap((english, index) =>
-    normalizeForComparison(generatedEnglish[index]) === normalizeForComparison(english)
+    normalizeEnglishPrompt(generatedEnglish[index]) === normalizeEnglishPrompt(english)
       ? []
       : [`${itemLabel} ${index + 1}: must be "${english}", got "${generatedEnglish[index]}".`]
   );

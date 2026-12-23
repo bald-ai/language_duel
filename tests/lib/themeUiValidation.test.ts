@@ -52,6 +52,7 @@ describe("theme UI validation", () => {
 
     expect(isWordDuplicate(" ingles ", words)).toBe(true);
     expect(isWordDuplicate("dog", words)).toBe(false);
+    expect(isWordDuplicate("inglés (f)", words)).toBe(false);
   });
 
   it("uses one shared priority for card and save messages", () => {
