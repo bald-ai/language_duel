@@ -14,7 +14,7 @@ import type { NotificationEmailTrigger } from "../lib/notifications/definitions"
 // Shared Validators
 // ===========================================
 
-const wordValidator = v.object({
+export const wordValidator = v.object({
   word: v.string(),
   answer: v.string(),
   wrongAnswers: v.array(v.string()),
@@ -151,7 +151,7 @@ const bossTypeValidator = v.union(v.literal("mini"), v.literal("big"));
 
 // A duel's chosen difficulty preset uses the same three levels as a question's
 // difficulty — one validator, not two near-identical copies.
-const duelDifficultyPresetValidator = difficultyLevelValidator;
+export const duelDifficultyPresetValidator = difficultyLevelValidator;
 
 export const duelModeValidator = v.union(
   v.literal(DUEL_MODES[0]),
@@ -475,7 +475,6 @@ export default defineSchema({
   })
     .index("by_receiver", ["receiverId", "status"])
     .index("by_sender_status", ["senderId", "status"])
-    .index("by_sender", ["senderId"])
     .index("by_status_createdAt", ["status", "createdAt"]),
 
   // -------------------------------------------
@@ -506,7 +505,6 @@ export default defineSchema({
     resolvedAt: v.optional(v.number()),
   })
     .index("by_challenger", ["challengerId"])
-    .index("by_opponent", ["opponentId"])
     .index("by_opponent_status", ["opponentId", "status"])
     .index("by_status", ["status"])
     .index("by_weeklyGoalId", ["weeklyGoalId"]),
@@ -675,7 +673,6 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_user", ["userId"])
-    .index("by_goal", ["weeklyGoalId"])
     .index("by_goal_user", ["weeklyGoalId", "userId"]),
 
   // -------------------------------------------
@@ -708,7 +705,6 @@ export default defineSchema({
       })
     )
   )
-    .index("by_weeklyGoal", ["weeklyGoalId"])
     .index("by_weeklyGoal_order", ["weeklyGoalId", "order"])
     .index("by_originalTheme", ["originalThemeId"]),
 
@@ -723,8 +719,6 @@ export default defineSchema({
   ))
     .index("by_recipient", ["toUserId", "status"])
     .index("by_type_status", ["type", "toUserId", "status"])
-    .index("by_type", ["type", "toUserId"])
-    .index("by_type_only", ["type"])
     .index("by_type_status_createdAt", ["type", "status", "createdAt"]),
 
   // -------------------------------------------
@@ -767,7 +761,6 @@ export default defineSchema({
     sentAt: v.optional(v.number()),
     failedAt: v.optional(v.number()),
   })
-    .index("by_user_trigger_weeklyGoal", ["toUserId", "trigger", "weeklyGoalId"])
     .index("by_user_trigger_weeklyGoal_dedupeKey", [
       "toUserId",
       "trigger",

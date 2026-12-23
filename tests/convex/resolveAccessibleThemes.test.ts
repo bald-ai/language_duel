@@ -30,13 +30,11 @@ describe("theme access loading", () => {
     expect(query).not.toHaveBeenCalled();
   });
 
-  it("shares history and owner friendship reads across a batch", async () => {
+  it("reads one friendship, and no play history, for a batch of a friend's shared themes", async () => {
     const { ctx, query } = setup("user_2", { friends: [{ _id: "friend", userId: "user_2", friendId: userId }] });
     const result = await resolveAccessibleThemes(ctx, userId, ids);
     expect(result.map(theme => theme._id)).toEqual(ids);
-    expect(query.mock.calls.map(([table]) => table)).toEqual([
-      "challenges", "challenges", "duels", "duels", "soloPracticeSessions", "weeklyGoals", "weeklyGoals", "friends", "friends",
-    ]);
+    expect(query.mock.calls.map(([table]) => table)).toEqual(["friends", "friends"]);
   });
 
   it.each(["challenges", "duels", "soloPracticeSessions", "weeklyGoals"])("preserves access through %s without querying friendships", async table => {
@@ -46,7 +44,10 @@ describe("theme access loading", () => {
     }] });
     themes.forEach(theme => { theme.visibility = "private"; });
     expect(await resolveAccessibleThemes(ctx, userId, ids)).toHaveLength(2);
-    expect(query.mock.calls.some(([name]) => name === "friends")).toBe(false);
+    // History is loaded once for the whole batch.
+    expect(query.mock.calls.map(([name]) => name)).toEqual([
+      "challenges", "challenges", "duels", "duels", "soloPracticeSessions", "weeklyGoals", "weeklyGoals",
+    ]);
   });
 
   it("rejects private themes even when the owner is a friend", async () => {

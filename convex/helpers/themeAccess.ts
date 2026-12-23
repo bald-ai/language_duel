@@ -1,7 +1,7 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { hasThemeAccess } from "../../lib/themeAccess";
-import { loadFriendshipsBetweenUsers } from "./relationshipPolicy";
+import { areUsersFriendsInDb } from "./relationshipPolicy";
 
 type CtxWithDb = QueryCtx | MutationCtx;
 
@@ -16,24 +16,28 @@ export async function loadThemeWithViewerAccess(
 /** Cache only within one query/mutation, so multiple themes share access reads. */
 export function createThemeAccessLoader(ctx: CtxWithDb, userId: Id<"users">) {
   let history: ReturnType<typeof loadThemeAccessHistory> | undefined;
-  const friendshipsByOwner = new Map<Id<"users">, ReturnType<typeof loadFriendshipsBetweenUsers>>();
+  const friendshipByOwner = new Map<Id<"users">, Promise<boolean>>();
   return async (themeId: Id<"themes">): Promise<Doc<"themes"> | null> => {
     const theme = await ctx.db.get(themeId);
     if (!theme || theme.ownerId === userId) return theme;
+    // Friendship is a tiny read; the play history can be large, so only load it when needed.
+    if (theme.visibility === "shared") {
+      let friendship = friendshipByOwner.get(theme.ownerId);
+      if (!friendship) {
+        friendship = areUsersFriendsInDb(ctx, userId, theme.ownerId);
+        friendshipByOwner.set(theme.ownerId, friendship);
+      }
+      if (await friendship) return theme;
+    }
     history ??= loadThemeAccessHistory(ctx, userId);
-    const access = {
+    return hasThemeAccess({
       userId,
       theme: { themeId: theme._id, ownerId: theme.ownerId, visibility: theme.visibility },
       ...await history,
-    };
-    if (hasThemeAccess({ ...access, friendships: [] })) return theme;
-    if (theme.visibility !== "shared") return null;
-    let friendships = friendshipsByOwner.get(theme.ownerId);
-    if (!friendships) {
-      friendships = loadFriendshipsBetweenUsers(ctx, userId, theme.ownerId);
-      friendshipsByOwner.set(theme.ownerId, friendships);
-    }
-    return hasThemeAccess({ ...access, friendships: await friendships }) ? theme : null;
+      friendships: [],
+    })
+      ? theme
+      : null;
   };
 }
 
@@ -53,7 +57,7 @@ async function loadThemeAccessHistory(ctx: CtxWithDb, userId: Id<"users">) {
       .collect(),
     ctx.db
       .query("challenges")
-      .withIndex("by_opponent", (q) => q.eq("opponentId", userId))
+      .withIndex("by_opponent_status", (q) => q.eq("opponentId", userId))
       .collect(),
     ctx.db
       .query("duels")

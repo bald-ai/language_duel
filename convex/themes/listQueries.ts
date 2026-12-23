@@ -106,11 +106,7 @@ async function loadRawThemeList(
 
     if (!friendship) return [];
 
-    const friendThemes = await ctx.db
-      .query("themes")
-      .withIndex("by_owner", (q) => q.eq("ownerId", args.filterByFriendId!))
-      .collect();
-    return friendThemes.filter((theme) => theme.visibility === "shared");
+    return await loadFriendSharedThemes(ctx, [args.filterByFriendId]);
   }
 
   const ownedThemes = await ctx.db
