@@ -29,14 +29,12 @@ export function RenameLanguagesModal({
   onCancel,
 }: RenameLanguagesModalProps) {
   if (languages.length === 0) return null;
-  const names = formatLanguageNames(languages);
 
   return (
     <ModalShell title="Keep the other languages?" dataTestId="theme-rename-languages-modal">
       <p className="mb-5 text-center text-sm" style={{ color: colors.text.DEFAULT }}>
-        You changed the English of {itemLabel} that are also written in {names}. Keep {names} if the
-        meaning is the same. Remove it if the {itemLabel} now mean something else, and write it again
-        later.
+        You changed the English of {itemLabel} that are also written in {formatLanguageNames(languages)}.
+        If they mean something else now, remove those versions and write them again later.
       </p>
       <div className="flex flex-col gap-3">
         <button

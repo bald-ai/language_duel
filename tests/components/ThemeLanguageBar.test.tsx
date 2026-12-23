@@ -49,7 +49,7 @@ describe("ThemeLanguageBar", () => {
     renderBar({ canEdit: false, language: "fr", missingPrompts: prompts(12) });
     expect(screen.getByTestId("theme-language-es")).toBeEnabled();
     expect(screen.getByTestId("theme-language-de")).toBeDisabled();
-    expect(screen.getByTestId("theme-language-gap")).toHaveTextContent("12 words still need French");
+    expect(screen.getByTestId("theme-language-gap")).toHaveTextContent("French is missing for 12 of 20 words");
     expect(screen.queryByTestId("theme-language-add-batch")).not.toBeInTheDocument();
   });
 

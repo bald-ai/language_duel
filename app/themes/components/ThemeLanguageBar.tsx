@@ -58,6 +58,7 @@ export function ThemeLanguageBar({
   }
 
   const missingCount = missingPrompts.length;
+  const itemCount = progress[0].itemCount;
   const batchSize = Math.min(missingCount, MAX_ADD_LANGUAGE_ITEM_COUNT);
   return (
     <div className="mb-3 space-y-2" data-testid="theme-language-bar">
@@ -107,8 +108,8 @@ export function ThemeLanguageBar({
           data-testid="theme-language-gap"
         >
           <p className="text-sm" style={{ color: colors.text.DEFAULT }}>
-            {missingCount} {itemLabel} still need {getLanguageName(language)} before anyone can play
-            this theme in it.
+            {getLanguageName(language)} is missing for {missingCount} of {itemCount} {itemLabel}, so
+            nobody can play this theme in it yet.
           </p>
           <p
             className="mt-1 line-clamp-3 text-xs"
@@ -129,10 +130,10 @@ export function ThemeLanguageBar({
               >
                 {isAddingLanguage
                   ? "Writing..."
-                  : `Write ${batchSize === missingCount ? "them" : `the next ${batchSize}`} with AI (${creditsPerBatch} credits)`}
+                  : `Write ${batchSize === missingCount ? "" : `the next ${batchSize} `}with AI (${creditsPerBatch} credits)`}
               </button>
               <p className="mt-2 text-xs" style={{ color: colors.text.muted }}>
-                Check them here, then save.
+                Check the result here, then save.
               </p>
             </>
           )}
