@@ -8,7 +8,6 @@ import type { Id } from "../_generated/dataModel";
 import { emailNotificationTriggerValidator } from "../schema";
 import { type NotificationEmailTrigger } from "../../lib/notificationPreferences";
 import { EMAIL_LOG_TTL_MS, EMAIL_SEND_CLAIM_STALE_MS } from "../constants";
-import { isEmailLogPastRetention } from "../../lib/cleanupRetention";
 
 type EmailNotificationLogLookupArgs = {
   toUserId: Id<"users">;
@@ -142,19 +141,18 @@ export const markNotificationSendFailed = internalMutation({
 export const cleanupEmailNotificationLog = internalMutation({
   args: {},
   handler: async (ctx) => {
-    const now = Date.now();
-    const cutoff = now - EMAIL_LOG_TTL_MS;
+    const cutoff = Date.now() - EMAIL_LOG_TTL_MS;
+    // Convex sorts missing values first, so this range also returns every row
+    // that was never sent (failed or stuck pending).
     const logs = await ctx.db
       .query("emailNotificationLog")
       .withIndex("by_sentAt", (q) => q.lt("sentAt", cutoff))
       .collect();
     let deletedCount = 0;
 
-    // The by_sentAt range only narrows candidates; isEmailLogPastRetention is the
-    // single authority on whether a row is past retention.
     for (const log of logs) {
-      if (log.status !== "sent" || typeof log.sentAt !== "number") continue;
-      if (!isEmailLogPastRetention({ sentAt: log.sentAt }, now, EMAIL_LOG_TTL_MS)) continue;
+      const lastActivityAt = log.sentAt ?? log.claimedAt ?? log._creationTime;
+      if (lastActivityAt >= cutoff) continue;
 
       await ctx.db.delete(log._id);
       deletedCount++;

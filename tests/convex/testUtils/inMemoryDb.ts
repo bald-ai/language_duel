@@ -95,6 +95,8 @@ export function createIndexedQuery<T extends TestRow>(rows: T[]) {
         );
         const matchesRanges = rangeFilters.every(({ op, field, value }) => {
           const rowValue = rowRecord[field];
+          // Convex orders a missing value before every number.
+          if (rowValue === undefined) return op === "lt";
           if (typeof rowValue !== "number" || typeof value !== "number") return false;
           return op === "gte" ? rowValue >= value : rowValue < value;
         });
