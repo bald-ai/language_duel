@@ -7,7 +7,7 @@ import NotificationSettingsPage from "@/app/settings/notifications/page";
 import { UserPreferencesProvider } from "@/app/components/UserPreferencesProvider";
 import { AppearanceProvider } from "@/app/components/AppearanceProvider";
 import { BackgroundProvider } from "@/app/components/BackgroundProvider";
-import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/notificationPreferencesDefaults";
+import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/notificationPreferences";
 const state = vi.hoisted(() => ({ data: new Map<string, unknown>(), mutations: new Map<string, ReturnType<typeof vi.fn>>(), push: vi.fn(), error: vi.fn(), success: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: state.push }) }));
 vi.mock("convex/react", () => ({ useQuery: (ref: Parameters<typeof getFunctionName>[0]) => state.data.get(getFunctionName(ref)), useMutation: (ref: Parameters<typeof getFunctionName>[0]) => { const name = getFunctionName(ref); if (!state.mutations.has(name)) state.mutations.set(name, vi.fn().mockResolvedValue(undefined)); return state.mutations.get(name); } }));

@@ -1,4 +1,28 @@
-import type { Id } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
+import type { MutationCtx } from "../_generated/server";
+import { shouldIncludeGoal } from "./readModels";
+
+/** Unfinished goals the two users share, whichever of them created it. */
+export async function loadVisibleGoalsBetweenUsers(
+  ctx: MutationCtx,
+  firstUserId: Id<"users">,
+  secondUserId: Id<"users">,
+  now: number
+): Promise<Doc<"weeklyGoals">[]> {
+  const goalsByCreator = await Promise.all(
+    [
+      { creatorId: firstUserId, partnerId: secondUserId },
+      { creatorId: secondUserId, partnerId: firstUserId },
+    ].map(async ({ creatorId, partnerId }) => {
+      const goals = await ctx.db
+        .query("weeklyGoals")
+        .withIndex("by_creator", (q) => q.eq("creatorId", creatorId))
+        .collect();
+      return goals.filter((goal) => goal.partnerId === partnerId && shouldIncludeGoal(goal, now));
+    })
+  );
+  return goalsByCreator.flat();
+}
 
 export function getGoalParticipantIds(goal: {
   creatorId: Id<"users">;

@@ -19,38 +19,24 @@ export async function loadThemesByIds(
   ctx: CtxWithDb,
   themeIds: Id<"themes">[]
 ): Promise<SessionThemeInput[]> {
-  const seen = new Set<string>();
-  const orderedIds = themeIds.filter((themeId) => {
-    const key = String(themeId);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-
+  const orderedIds = Array.from(new Set(themeIds));
   const themes = await Promise.all(orderedIds.map((themeId) => ctx.db.get(themeId)));
-  return themes.flatMap<SessionThemeInput>((theme) => {
-    if (!theme) return [];
-    if (theme.contentType === "word") {
-      return [
-        {
-          _id: theme._id,
-          name: theme.name,
-          contentType: theme.contentType,
-          words: theme.words,
-          sentenceRounds: undefined,
-        },
-      ];
-    }
-    return [
-      {
-        _id: theme._id,
-        name: theme.name,
-        contentType: theme.contentType,
-        words: undefined,
-        sentenceRounds: theme.sentenceRounds,
-      },
-    ];
-  });
+  return themes.flatMap((theme) => (theme ? [toSessionThemeInput(theme._id, theme)] : []));
+}
+
+/** Keep only what a session needs from a live theme or a locked goal snapshot. */
+export function toSessionThemeInput(
+  themeId: Id<"themes">,
+  content: Doc<"themes"> | Doc<"weeklyGoalThemeSnapshots">
+): SessionThemeInput {
+  return content.contentType === "word"
+    ? { _id: themeId, name: content.name, contentType: "word", words: content.words }
+    : {
+        _id: themeId,
+        name: content.name,
+        contentType: "sentence",
+        sentenceRounds: content.sentenceRounds,
+      };
 }
 
 export function getSessionItems(
@@ -61,4 +47,3 @@ export function getSessionItems(
   }
   return session.sessionItems;
 }
-

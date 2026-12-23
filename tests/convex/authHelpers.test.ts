@@ -4,9 +4,8 @@ import {
   getAuthenticatedUser,
   getAuthenticatedUserOrNull,
   getDuelParticipant,
-  getOtherRole,
   hasPlayerAnswered,
-  isDuelActive,
+  assertDuelActive,
 } from "@/convex/helpers/auth";
 import {
   createIdentityCtx,
@@ -154,18 +153,15 @@ describe("auth helpers", () => {
     await expect(getDuelParticipant(createCtx(db, { subject: "clerk_1" }) as never, "duel_3" as Id<"duels">)).rejects.toThrow("User not part of this duel");
   });
 
-  it("helper predicates return expected role/status results", () => {
+  it("accepts only active duels and reads the answered flag per role", () => {
     const duel = duelDoc({
       status: "active",
       challengerAnswered: true,
       opponentAnswered: false,
     });
 
-    expect(getOtherRole("challenger")).toBe("opponent");
-    expect(getOtherRole("opponent")).toBe("challenger");
-
-    expect(isDuelActive(duel as Doc<"duels">)).toBe(true);
-    expect(isDuelActive(duelDoc({ status: "completed" }) as Doc<"duels">)).toBe(false);
+    expect(() => assertDuelActive(duel)).not.toThrow();
+    expect(() => assertDuelActive(duelDoc({ status: "completed" }))).toThrow("Duel is not active");
 
     expect(hasPlayerAnswered(duel as Doc<"duels">, "challenger")).toBe(true);
     expect(hasPlayerAnswered(duel as Doc<"duels">, "opponent")).toBe(false);

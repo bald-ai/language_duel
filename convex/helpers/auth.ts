@@ -128,18 +128,11 @@ export async function getChallengeParticipant(
   return { user, challenge, playerRole, isChallenger, isOpponent };
 }
 
-/**
- * Get the other player's role.
- */
-export function getOtherRole(role: PlayerRole): PlayerRole {
-  return role === "challenger" ? "opponent" : "challenger";
-}
-
-/**
- * Check if a duel is in an active state (can receive answers/actions).
- */
-export function isDuelActive(duel: Doc<"duels">): boolean {
-  return duel.status === "active";
+/** Only an active duel can receive answers and other player actions. */
+export function assertDuelActive(duel: Pick<Doc<"duels">, "status">): void {
+  if (duel.status !== "active") {
+    throw new ConvexError({ code: "DUEL_NOT_ACTIVE", message: "Duel is not active" });
+  }
 }
 
 /**

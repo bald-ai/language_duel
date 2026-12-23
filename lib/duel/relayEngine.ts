@@ -10,7 +10,7 @@
  */
 
 import type { Doc } from "../../convex/_generated/dataModel";
-import type { DuelRole } from "../duelRole";
+import { otherRole, type DuelRole } from "../duelRole";
 import { buildRelayQuestionSet, type DuelQuestionSnapshot } from "../answerShuffle";
 import { RELAY_ANSWER_TIMEOUT_MS, RELAY_HARD_BUDGET_DIVISOR } from "../duelConstants";
 import { SENTENCE_RELAY_TIMEOUT_MS } from "../themes/sentenceConstants";
@@ -50,10 +50,6 @@ export function buildInitialRelayState(
     relayHardBudget: { challenger: budget, opponent: budget },
     relayHardQuestions: buildRelayQuestionSet(items, itemOrder, "hard"),
   };
-}
-
-function otherRole(role: DuelRole): DuelRole {
-  return role === "challenger" ? "opponent" : "challenger";
 }
 
 /** The rival of the current picker — the one who answers the handed word. */

@@ -1,4 +1,4 @@
-import { type NotificationEmailTrigger } from "./notificationPreferences";
+import type { NotificationEmailTrigger } from "./notifications/definitions";
 
 type SenderPalette = {
   bg: string;

@@ -1,8 +1,8 @@
 import { ConvexError } from "convex/values";
 import type { QueryCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
+import { toSessionThemeInput } from "../helpers/sessionItems";
 import { listWeeklyGoalThemeSnapshots } from "../helpers/weeklyGoalSnapshots";
-import type { SessionThemeInput } from "../../lib/sessionItems";
 import type { WeeklyGoalPracticeSource } from "./types";
 
 export function getWeeklyGoalPracticeSource(goal: Doc<"weeklyGoals">): WeeklyGoalPracticeSource {
@@ -33,10 +33,6 @@ export function resolveWeeklyGoalPracticeThemeIds(
     seen.add(key);
   }
 
-  if (seen.size === 0) {
-    return { ok: false, message: "Select at least one theme to practice." };
-  }
-
   // Return the requested themes in the goal's own order.
   return {
     ok: true,
@@ -62,29 +58,9 @@ export async function loadLiveWeeklyGoalPracticeThemes(
 
   return {
     ok: true as const,
-    themes: liveThemes.flatMap<SessionThemeInput>((theme) => {
-      if (!theme) return [];
-      if (theme.contentType === "word") {
-        return [
-          {
-            _id: theme._id,
-            name: theme.name,
-            contentType: theme.contentType,
-            words: theme.words,
-            sentenceRounds: undefined,
-          },
-        ];
-      }
-      return [
-        {
-          _id: theme._id,
-          name: theme.name,
-          contentType: theme.contentType,
-          words: undefined,
-          sentenceRounds: theme.sentenceRounds,
-        },
-      ];
-    }),
+    themes: liveThemes.flatMap((theme) =>
+      theme ? [toSessionThemeInput(theme._id, theme)] : []
+    ),
   };
 }
 
@@ -114,23 +90,7 @@ export async function loadSnapshotWeeklyGoalPracticeThemes(
       if (!snapshot) {
         throw new ConvexError({ code: "INTERNAL_ERROR", message: "Missing validated weekly goal snapshot" });
       }
-      if (snapshot.contentType === "word") {
-        return {
-          _id: snapshot.originalThemeId,
-          name: snapshot.name,
-          contentType: snapshot.contentType,
-          words: snapshot.words,
-          sentenceRounds: undefined,
-        };
-      }
-      return {
-        _id: snapshot.originalThemeId,
-        name: snapshot.name,
-        contentType: snapshot.contentType,
-        words: undefined,
-        sentenceRounds: snapshot.sentenceRounds,
-      };
+      return toSessionThemeInput(themeId, snapshot);
     }),
   };
 }
-

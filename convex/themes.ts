@@ -27,17 +27,11 @@ import {
   generateThemeTtsForCurrentUser,
   type GenerateThemeTtsResult,
 } from "./themes/generateThemeTtsAction";
-import { optionalWordTypeValidator, themeContentTypeValidator } from "./schema";
+import { optionalWordTypeValidator, themeContentTypeValidator, wordValidator } from "./schema";
 
 export type { ThemeWithOwner } from "./themes/readModels";
 
-const wordValidator = v.object({
-  word: v.string(),
-  answer: v.string(),
-  wrongAnswers: v.array(v.string()),
-  ttsStorageId: v.optional(v.id("_storage")),
-});
-
+// Clients may omit the word meanings; the stored shape always has them.
 const sentenceRoundValidator = v.object({
   englishPrompt: v.string(),
   spanishSentence: v.string(),

@@ -1,19 +1,11 @@
 import { internalAction } from "../_generated/server";
 import { internal } from "../_generated/api";
-import {
-  getTimeZoneDateKey,
-  getTimeZoneDateParts,
-} from "../../lib/notificationPreferences";
+import { getTimeZoneDateKey, getTimeZoneDateParts } from "../../lib/timeUtils";
 import {
   WEEKLY_GOAL_DAILY_REMINDER_LOCAL_HOUR,
   WEEKLY_GOAL_DAILY_REMINDER_TIMEZONE,
 } from "../constants";
-import {
-  planDailyReminderEmail,
-  planDraftExpiryDecision,
-  planFixedReminderEmails,
-  planGracePeriodReminderEmail,
-} from "./reminderPlanners";
+import { planFixedReminderEmails } from "./reminderPlanners";
 import { getGoalParticipantIds } from "../weeklyGoals/participants";
 
 // Best-effort fan-out: a single failing recipient must not abort the batch, so
@@ -37,9 +29,7 @@ export const sendWeeklyGoalReminders = internalAction({
     );
 
     for (const goal of lockedGoals) {
-      const participants = getGoalParticipantIds(goal);
-
-      for (const userId of participants) {
+      for (const userId of getGoalParticipantIds(goal)) {
         const prefs = await ctx.runQuery(internal.notificationPreferences.getByUserId, {
           userId,
         });
@@ -54,12 +44,10 @@ export const sendWeeklyGoalReminders = internalAction({
         for (const plannedSend of plannedSends) {
           await runEmailSend(
             () =>
-              ctx.runAction(internal.emails.notificationEmails.sendNotificationEmail, {
-                trigger: plannedSend.trigger,
-                toUserId: plannedSend.toUserId,
-                weeklyGoalId: plannedSend.weeklyGoalId,
-                reminderOffsetMinutes: plannedSend.reminderOffsetMinutes,
-              }),
+              ctx.runAction(
+                internal.emails.notificationEmails.sendNotificationEmail,
+                plannedSend
+              ),
             `${plannedSend.trigger} ${goal._id} for user ${userId}`
           );
         }
@@ -86,50 +74,26 @@ export const sendDailyWeeklyGoalReminderEmails = internalAction({
       internal.weeklyGoals.getGoalsInGraceWindow,
       {}
     );
-    const dailyKey = getTimeZoneDateKey(now, WEEKLY_GOAL_DAILY_REMINDER_TIMEZONE);
+    const dedupeKey = getTimeZoneDateKey(now, WEEKLY_GOAL_DAILY_REMINDER_TIMEZONE);
+    const reminders = [
+      ...lockedGoals.map((goal) => ({ goal, trigger: "weekly_goal_daily_reminder" as const })),
+      ...gracePeriodGoals.map((goal) => ({
+        goal,
+        trigger: "weekly_goal_grace_period_reminder" as const,
+      })),
+    ];
 
-    for (const goal of lockedGoals) {
-      const participants = getGoalParticipantIds(goal);
-
-      for (const userId of participants) {
-        const plannedSend = planDailyReminderEmail({
-          goal,
-          toUserId: userId,
-          dedupeKey: dailyKey,
-        });
-
+    for (const { goal, trigger } of reminders) {
+      for (const userId of getGoalParticipantIds(goal)) {
         await runEmailSend(
           () =>
             ctx.runAction(internal.emails.notificationEmails.sendNotificationEmail, {
-              trigger: plannedSend.trigger,
-              toUserId: plannedSend.toUserId,
-              weeklyGoalId: plannedSend.weeklyGoalId,
-              dedupeKey: plannedSend.dedupeKey,
+              trigger,
+              toUserId: userId,
+              weeklyGoalId: goal._id,
+              dedupeKey,
             }),
-          `daily weekly goal ${goal._id} for user ${userId}`
-        );
-      }
-    }
-
-    for (const goal of gracePeriodGoals) {
-      const participants = getGoalParticipantIds(goal);
-
-      for (const userId of participants) {
-        const plannedSend = planGracePeriodReminderEmail({
-          goal,
-          toUserId: userId,
-          dedupeKey: dailyKey,
-        });
-
-        await runEmailSend(
-          () =>
-            ctx.runAction(internal.emails.notificationEmails.sendNotificationEmail, {
-              trigger: plannedSend.trigger,
-              toUserId: plannedSend.toUserId,
-              weeklyGoalId: plannedSend.weeklyGoalId,
-              dedupeKey: plannedSend.dedupeKey,
-            }),
-          `grace weekly goal ${goal._id} for user ${userId}`
+          `${trigger} ${goal._id} for user ${userId}`
         );
       }
     }
@@ -154,22 +118,12 @@ export const sendDraftExpiryReminders = internalAction({
           weeklyGoalId: goal._id,
         }
       );
-
-      const draftDecision = planDraftExpiryDecision({
-        alreadySent,
-      });
-      if (!draftDecision.shouldCreateInAppNotification) {
-        continue;
-      }
+      if (alreadySent) continue;
 
       await ctx.runMutation(internal.weeklyGoals.createDraftExpiryNotification, {
         goalId: goal._id,
         now,
       });
-
-      if (!draftDecision.shouldSendEmail) {
-        continue;
-      }
 
       await runEmailSend(
         () =>

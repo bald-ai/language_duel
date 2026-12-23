@@ -5,10 +5,8 @@ import {
 } from "../_generated/server";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import {
-  formatScheduledTimeForEmail,
-  type NotificationEmailTrigger,
-} from "../../lib/notificationPreferences";
+import type { NotificationEmailTrigger } from "../../lib/notifications/definitions";
+import { formatScheduledTimeForEmail } from "../../lib/timeUtils";
 import { type EmailData } from "../../lib/notificationTemplates";
 import { formatVisibleUser } from "../../lib/userDisplay";
 import { colorPalettes, DEFAULT_THEME_NAME } from "../../lib/appearance";

@@ -4,10 +4,10 @@ import type { Doc, Id } from "../_generated/dataModel";
 import { getAuthenticatedUser } from "../helpers/auth";
 import {
   dismissNotificationById,
-  isWeeklyGoalPayload,
   requireCallerOwnedNotificationPayload,
   upsertWeeklyGoalNotificationForGoal,
 } from "../notificationHelpers";
+import { isWeeklyGoalPayload } from "../notificationPayloads";
 import { getEffectiveGoalStatus } from "../../lib/weeklyGoals";
 import { deleteGoalAndRelatedData } from "./cleanup";
 import { dismissGoalNotifications } from "./notifications";
@@ -97,15 +97,15 @@ export async function handleDeclineWeeklyGoalInvitation(
   }
 
   const now = Date.now();
-  if (getEffectiveGoalStatus(goal, now) !== "draft") {
+  if (
+    getEffectiveGoalStatus(goal, now) !== "draft" ||
+    goal.creatorLocked ||
+    goal.partnerLocked
+  ) {
     throw new ConvexError({ code: "INVALID_STATE", message: "This invitation can no longer be declined" });
   }
 
-  if (goal.creatorLocked || goal.partnerLocked) {
-    throw new ConvexError({ code: "INVALID_STATE", message: "This invitation can no longer be declined" });
-  }
-
-  await dismissGoalNotifications(ctx, goal._id);
+  await dismissGoalNotifications(ctx, goal);
 
   await upsertWeeklyGoalNotificationForGoal(ctx, {
     toUserId: goal.creatorId,

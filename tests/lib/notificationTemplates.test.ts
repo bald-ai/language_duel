@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderNotificationEmail, getSubjectForTrigger } from "@/lib/notificationTemplates";
-import { NOTIFICATION_EMAIL_TRIGGERS } from "@/lib/notificationPreferences";
+import { NOTIFICATION_EMAIL_TRIGGERS } from "@/lib/notifications/definitions";
 
 describe("renderNotificationEmail", () => {
   const renderOptions = { appUrl: "https://app.example.com" };

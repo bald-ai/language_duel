@@ -2,7 +2,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
 import { deleteWeeklyGoalThemeSnapshots } from "./helpers/weeklyGoalSnapshots";
-import { collectTtsStorageIds, deleteUnreferencedStorageIdsForTheme } from "./helpers/themeTtsStorage";
+import { collectThemeTtsStorageIds, deleteUnreferencedStorageIdsForTheme } from "./helpers/themeTtsStorage";
 
 /**
  * ADMIN: Fully delete a user and all associated data.
@@ -89,7 +89,7 @@ export const deleteUserFully = internalMutation({
       for (const theme of themes) {
         await deleteUnreferencedStorageIdsForTheme(
           ctx, theme._id,
-          collectTtsStorageIds(theme.contentType === "word" ? theme.words : theme.sentenceRounds),
+          collectThemeTtsStorageIds(theme),
           "[Theme TTS] Failed to delete removed user's theme audio:",
         );
       }
@@ -134,7 +134,7 @@ export const deleteUserFully = internalMutation({
   
       const challengesAsOpponent = await ctx.db
         .query("challenges")
-        .withIndex("by_opponent", (q) => q.eq("opponentId", userId))
+        .withIndex("by_opponent_status", (q) => q.eq("opponentId", userId))
         .collect();
       for (const challenge of challengesAsOpponent) {
         await deleteChallenge(challenge._id);

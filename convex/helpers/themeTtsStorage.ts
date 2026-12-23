@@ -1,21 +1,30 @@
-import type { Id } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 
 type CtxWithDb = QueryCtx | MutationCtx;
-type WordWithOptionalTts = { ttsStorageId?: Id<"_storage"> };
+type RowWithOptionalTts = { ttsStorageId?: Id<"_storage"> };
 
-export function collectTtsStorageIds(
-  words: WordWithOptionalTts[]
+function collectTtsStorageIds(
+  rows: RowWithOptionalTts[]
 ): Set<Id<"_storage">> {
   const storageIds = new Set<Id<"_storage">>();
 
-  for (const word of words) {
-    if (word.ttsStorageId) {
-      storageIds.add(word.ttsStorageId);
+  for (const row of rows) {
+    if (row.ttsStorageId) {
+      storageIds.add(row.ttsStorageId);
     }
   }
 
   return storageIds;
+}
+
+/** Word themes keep audio on `words`, sentence themes on `sentenceRounds`. */
+export function collectThemeTtsStorageIds(
+  content: Doc<"themes"> | Doc<"weeklyGoalThemeSnapshots">
+): Set<Id<"_storage">> {
+  return collectTtsStorageIds(
+    content.contentType === "word" ? content.words : content.sentenceRounds
+  );
 }
 
 export async function getSnapshotReferencedStorageIdsForTheme(
@@ -27,21 +36,7 @@ export async function getSnapshotReferencedStorageIdsForTheme(
     .withIndex("by_originalTheme", (q) => q.eq("originalThemeId", themeId))
     .collect();
 
-  const referencedStorageIds = new Set<Id<"_storage">>();
-
-  for (const snapshot of snapshots) {
-    // Both content types carry per-row TTS: word snapshots on `words`,
-    // sentence snapshots on `sentenceRounds`.
-    const snapshotStorageIds =
-      snapshot.contentType === "word"
-        ? collectTtsStorageIds(snapshot.words)
-        : collectTtsStorageIds(snapshot.sentenceRounds);
-    for (const storageId of snapshotStorageIds) {
-      referencedStorageIds.add(storageId);
-    }
-  }
-
-  return referencedStorageIds;
+  return new Set(snapshots.flatMap((snapshot) => [...collectThemeTtsStorageIds(snapshot)]));
 }
 
 async function getActiveReferencedStorageIdsForTheme(
@@ -54,31 +49,17 @@ async function getActiveReferencedStorageIdsForTheme(
   );
   const liveTheme = await ctx.db.get(themeId);
 
-  if (liveTheme) {
-    const liveStorageIds =
-      liveTheme.contentType === "word"
-        ? collectTtsStorageIds(liveTheme.words)
-        : collectTtsStorageIds(liveTheme.sentenceRounds);
-    for (const storageId of liveStorageIds) {
-      referencedStorageIds.add(storageId);
-    }
-  }
-
-  return referencedStorageIds;
+  if (!liveTheme) return referencedStorageIds;
+  return new Set([...referencedStorageIds, ...collectThemeTtsStorageIds(liveTheme)]);
 }
 
-export async function deleteStorageIdsSafely(
+async function deleteStorageIdsSafely(
   ctx: MutationCtx,
   storageIds: Iterable<Id<"_storage">>,
   errorLabel: string
 ): Promise<void> {
-  const uniqueStorageIds = Array.from(new Set(storageIds));
-  if (uniqueStorageIds.length === 0) {
-    return;
-  }
-
   await Promise.all(
-    uniqueStorageIds.map(async (storageId) => {
+    Array.from(new Set(storageIds), async (storageId) => {
       try {
         await ctx.storage.delete(storageId);
       } catch (error) {
@@ -108,4 +89,38 @@ export async function deleteUnreferencedStorageIdsForTheme(
   );
 
   await deleteStorageIdsSafely(ctx, deletableStorageIds, errorLabel);
+}
+
+/**
+ * After a content edit (words or sentence rounds), delete the storage files
+ * that the new content no longer references — unless a locked weekly-goal
+ * snapshot of this theme still points at them.
+ */
+export async function cleanupThemeTtsAfterContentUpdate(
+  ctx: MutationCtx,
+  themeId: Id<"themes">,
+  previousRows: RowWithOptionalTts[],
+  nextRows: RowWithOptionalTts[]
+) {
+  const previousStorageIds = collectTtsStorageIds(previousRows);
+  const nextStorageIds = collectTtsStorageIds(nextRows);
+
+  const staleStorageIds = [...previousStorageIds].filter((id) => !nextStorageIds.has(id));
+  if (staleStorageIds.length === 0) {
+    return;
+  }
+
+  const snapshotReferencedStorageIds = await getSnapshotReferencedStorageIdsForTheme(
+    ctx,
+    themeId
+  );
+  const deletableStorageIds = staleStorageIds.filter(
+    (storageId) => !snapshotReferencedStorageIds.has(storageId)
+  );
+
+  await deleteStorageIdsSafely(
+    ctx,
+    deletableStorageIds,
+    "[Theme TTS] Failed to delete stale storage file:"
+  );
 }

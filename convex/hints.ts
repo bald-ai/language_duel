@@ -5,14 +5,9 @@
 import { mutation } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { ConvexError, v } from "convex/values";
-import {
-  getDuelParticipant,
-  getOtherRole,
-  hasPlayerAnswered,
-} from "./helpers/auth";
-import {
-  HINT_TIME_BONUS_MS,
-} from "./constants";
+import { assertDuelActive, getDuelParticipant, hasPlayerAnswered } from "./helpers/auth";
+import { HINT_TIME_BONUS_MS } from "./constants";
+import { otherRole } from "../lib/duelRole";
 import { PVP_HINT_ELIMINATION_PICKS } from "../lib/hintPool/constants";
 import { assertDuelMode } from "./rules/duelModeGuards";
 
@@ -25,14 +20,10 @@ export const requestHint = mutation({
   handler: async (ctx, { duelId }) => {
     const { duel, playerRole } = await getDuelParticipant(ctx, duelId);
     assertDuelMode(duel, "pvp", "requestHint");
-    const otherRole = getOtherRole(playerRole);
-
-    if (duel.status !== "active") {
-      throw new ConvexError({ code: "DUEL_NOT_ACTIVE", message: "Duel is not active" });
-    }
+    assertDuelActive(duel);
 
     const hasAnswered = hasPlayerAnswered(duel, playerRole);
-    const opponentHasAnswered = hasPlayerAnswered(duel, otherRole);
+    const opponentHasAnswered = hasPlayerAnswered(duel, otherRole(playerRole));
 
     // Can only request hint if: you haven't answered, opponent has answered, no hint already requested
     if (hasAnswered) throw new ConvexError({ code: "INVALID_STATE", message: "You already answered" });
@@ -48,18 +39,14 @@ export const acceptHint = mutation({
   handler: async (ctx, { duelId }) => {
     const { duel, playerRole } = await getDuelParticipant(ctx, duelId);
     assertDuelMode(duel, "pvp", "acceptHint");
-    const otherRole = getOtherRole(playerRole);
-
-    if (duel.status !== "active") {
-      throw new ConvexError({ code: "DUEL_NOT_ACTIVE", message: "Duel is not active" });
-    }
+    assertDuelActive(duel);
 
     // Can only accept hint if: you have answered and the OTHER player requested a hint
     const hasAnswered = hasPlayerAnswered(duel, playerRole);
     if (!hasAnswered) throw new ConvexError({ code: "INVALID_STATE", message: "You haven't answered yet" });
 
     // Check that the other player requested a hint
-    if (duel.hintRequestedBy !== otherRole) throw new ConvexError({ code: "INVALID_STATE", message: "No hint request from opponent" });
+    if (duel.hintRequestedBy !== otherRole(playerRole)) throw new ConvexError({ code: "INVALID_STATE", message: "No hint request from opponent" });
     if (duel.hintAccepted) throw new ConvexError({ code: "INVALID_STATE", message: "Hint already accepted" });
 
     const now = Date.now();
@@ -88,14 +75,10 @@ export const eliminateOption = mutation({
   handler: async (ctx, { duelId, option }) => {
     const { duel, playerRole } = await getDuelParticipant(ctx, duelId);
     assertDuelMode(duel, "pvp", "eliminateOption");
-    const otherRole = getOtherRole(playerRole);
-
-    if (duel.status !== "active") {
-      throw new ConvexError({ code: "DUEL_NOT_ACTIVE", message: "Duel is not active" });
-    }
+    assertDuelActive(duel);
 
     // Hint provider is the one who DIDN'T request the hint
-    if (duel.hintRequestedBy !== otherRole) throw new ConvexError({ code: "INVALID_STATE", message: "You are not the hint provider" });
+    if (duel.hintRequestedBy !== otherRole(playerRole)) throw new ConvexError({ code: "INVALID_STATE", message: "You are not the hint provider" });
     if (!duel.hintAccepted) throw new ConvexError({ code: "HINT_NOT_ACCEPTED", message: "Hint not accepted yet" });
 
     validateEliminationOption(duel, option);

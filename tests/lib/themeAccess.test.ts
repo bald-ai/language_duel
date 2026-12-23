@@ -283,7 +283,6 @@ describe("canEditTheme", () => {
     it("allows owners to edit their own theme", () => {
         expect(
             canEditTheme(userId("owner1"), {
-                themeId: themeId("theme1"),
                 ownerId: userId("owner1"),
                 visibility: "private",
             })
@@ -295,7 +294,6 @@ describe("canEditTheme", () => {
             canEditTheme(
                 userId("user1"),
                 {
-                    themeId: themeId("theme1"),
                     ownerId: userId("owner1"),
                     visibility: "shared",
                     friendsCanEdit: true,
@@ -308,7 +306,6 @@ describe("canEditTheme", () => {
     it("rejects challenge-only access even when a shared theme is editable for friends", () => {
         expect(
             canEditTheme(userId("user1"), {
-                themeId: themeId("theme1"),
                 ownerId: userId("owner1"),
                 visibility: "shared",
                 friendsCanEdit: true,
@@ -319,7 +316,6 @@ describe("canEditTheme", () => {
     it("rejects view-only shared themes", () => {
         expect(
             canEditTheme(userId("user1"), {
-                themeId: themeId("theme1"),
                 ownerId: userId("owner1"),
                 visibility: "shared",
                 friendsCanEdit: false,

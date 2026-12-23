@@ -16,26 +16,24 @@ import {
   buildDuelSession,
   challengeToDuelSourceFields,
 } from "./helpers/sessionCreation";
-import {
-  loadThemesByIds,
-} from "./helpers/sessionItems";
+import { loadThemesByIds } from "./helpers/sessionItems";
 import { loadWeeklyGoalSessionThemesByThemeIds } from "./helpers/weeklyGoalSnapshots";
 import { resolveAccessibleThemes } from "./helpers/resolveAccessibleThemes";
 import { areUsersFriendsInDb } from "./helpers/relationshipPolicy";
 import { SELF_DUEL_FORCED_MODE } from "../lib/duel/selfDuel";
-import type { DuelDifficultyPreset } from "../lib/difficultyUtils";
 import {
   createChallengeInviteNotificationAndEmail,
   dismissChallengeInviteNotificationsByChallengeId,
-  isChallengeInvitePayload,
   requireCallerOwnedNotificationPayload,
 } from "./notificationHelpers";
+import { isChallengeInvitePayload } from "./notificationPayloads";
 import { CHALLENGE_INVITE_TTL_MS } from "./constants";
-import { duelModeValidator } from "./schema";
+import { duelDifficultyPresetValidator, duelModeValidator } from "./schema";
 import { isSentenceTheme } from "../lib/themes/themeContent";
 import { isCreatedAtExpired } from "../lib/cleanupExpiry";
 import { buildSessionItems, summarizeThemes } from "../lib/sessionItems";
 import { calculateStartingLives } from "../lib/limitedLives";
+import { loadUsersById } from "./helpers/users";
 import { toUserSummary } from "./helpers/userSummary";
 import { DUEL_MODE_LABELS } from "../lib/duelMode";
 
@@ -102,6 +100,7 @@ async function acceptChallengeCore(
   challenge: Doc<"challenges">,
   now: number
 ) {
+  rejectExpiredChallenge(challenge, now);
   const duelId = await insertDuelSessionForChallenge(ctx, challenge, now);
   await ctx.db.patch(challenge._id, {
     status: "accepted",
@@ -151,6 +150,28 @@ function assertRespondableByOpponent(
   }
 }
 
+async function requireChallengeFromNotification(
+  ctx: MutationCtx,
+  notificationId: Id<"notifications">
+): Promise<Doc<"challenges">> {
+  const { user } = await getAuthenticatedUser(ctx);
+
+  const { payload } = await requireCallerOwnedNotificationPayload(ctx, {
+    notificationId,
+    userId: user._id,
+    type: "challenge_invite",
+    payloadGuard: isChallengeInvitePayload,
+    missingPayloadMessage: "Challenge ID not found in notification",
+  });
+
+  const challenge = await ctx.db.get(payload.challengeId);
+  if (!challenge) {
+    throw new ConvexError({ code: "NOT_FOUND", message: "Challenge not found" });
+  }
+  assertRespondableByOpponent(challenge, user._id);
+  return challenge;
+}
+
 async function resolveBossChallengeLives(
   ctx: CtxWithDb,
   challenge: Doc<"challenges">
@@ -178,13 +199,7 @@ export const createChallenge = mutation({
   args: {
     opponentId: v.id("users"),
     themeIds: v.array(v.id("themes")),
-    duelDifficultyPreset: v.optional(
-      v.union(
-        v.literal("easy"),
-        v.literal("medium"),
-        v.literal("hard")
-      )
-    ),
+    duelDifficultyPreset: v.optional(duelDifficultyPresetValidator),
     duelMode: duelModeValidator,
   },
   handler: async (ctx, { opponentId, themeIds, duelDifficultyPreset, duelMode }) => {
@@ -246,13 +261,7 @@ export const createChallenge = mutation({
 export const createSelfDuel = mutation({
   args: {
     themeIds: v.array(v.id("themes")),
-    duelDifficultyPreset: v.optional(
-      v.union(
-        v.literal("easy"),
-        v.literal("medium"),
-        v.literal("hard")
-      )
-    ),
+    duelDifficultyPreset: v.optional(duelDifficultyPresetValidator),
   },
   handler: async (ctx, { themeIds, duelDifficultyPreset }) => {
     const { user } = await getAuthenticatedUser(ctx);
@@ -278,7 +287,7 @@ export const createSelfDuel = mutation({
         opponentId: user._id,
         sessionItems,
         duelMode: SELF_DUEL_FORCED_MODE,
-        duelDifficultyPreset: duelDifficultyPreset as DuelDifficultyPreset | undefined,
+        duelDifficultyPreset,
         createdAt: now,
       })
     );
@@ -315,11 +324,10 @@ export const getPendingChallenges = query({
       )
       .collect();
 
-    const challengerIds = Array.from(
-      new Set(pendingChallenges.map((challenge) => challenge.challengerId))
+    const challengersById = await loadUsersById(
+      ctx,
+      pendingChallenges.map((challenge) => challenge.challengerId)
     );
-    const challengers = await Promise.all(challengerIds.map((id) => ctx.db.get(id)));
-    const challengersById = new Map(challengerIds.map((id, index) => [id, challengers[index] ?? null]));
 
     return pendingChallenges.map((challenge) => ({
       challenge,
@@ -334,10 +342,7 @@ export const acceptChallenge = mutation({
     const { challenge, user } = await getChallengeParticipant(ctx, challengeId);
     assertRespondableByOpponent(challenge, user._id);
 
-    const now = Date.now();
-    rejectExpiredChallenge(challenge, now);
-    const { duelId } = await acceptChallengeCore(ctx, challenge, now);
-    return { duelId };
+    return await acceptChallengeCore(ctx, challenge, Date.now());
   },
 });
 
@@ -373,25 +378,8 @@ export const acceptChallengeFromNotification = mutation({
     notificationId: v.id("notifications"),
   },
   handler: async (ctx, args) => {
-    const { user } = await getAuthenticatedUser(ctx);
-
-    const { payload } = await requireCallerOwnedNotificationPayload(ctx, {
-      notificationId: args.notificationId,
-      userId: user._id,
-      type: "challenge_invite",
-      payloadGuard: isChallengeInvitePayload,
-      missingPayloadMessage: "Challenge ID not found in notification",
-    });
-
-    const challenge = await ctx.db.get(payload.challengeId);
-    if (!challenge) {
-      throw new ConvexError({ code: "NOT_FOUND", message: "Challenge not found" });
-    }
-    assertRespondableByOpponent(challenge, user._id);
-
-    const now = Date.now();
-    rejectExpiredChallenge(challenge, now);
-    const { duelId } = await acceptChallengeCore(ctx, challenge, now);
+    const challenge = await requireChallengeFromNotification(ctx, args.notificationId);
+    const { duelId } = await acceptChallengeCore(ctx, challenge, Date.now());
 
     return { success: true, duelId };
   },
@@ -402,22 +390,7 @@ export const declineChallengeFromNotification = mutation({
     notificationId: v.id("notifications"),
   },
   handler: async (ctx, args) => {
-    const { user } = await getAuthenticatedUser(ctx);
-
-    const { payload } = await requireCallerOwnedNotificationPayload(ctx, {
-      notificationId: args.notificationId,
-      userId: user._id,
-      type: "challenge_invite",
-      payloadGuard: isChallengeInvitePayload,
-      missingPayloadMessage: "Challenge ID not found in notification",
-    });
-
-    const challenge = await ctx.db.get(payload.challengeId);
-    if (!challenge) {
-      throw new ConvexError({ code: "NOT_FOUND", message: "Challenge not found" });
-    }
-    assertRespondableByOpponent(challenge, user._id);
-
+    const challenge = await requireChallengeFromNotification(ctx, args.notificationId);
     await declineChallengeCore(ctx, challenge, Date.now());
 
     return { success: true };
@@ -432,12 +405,12 @@ export const cleanupExpiredChallengeInvites = internalMutation({
   handler: async (ctx) => {
     const now = Date.now();
 
-    const expiredChallenges = await ctx.db
+    const pendingChallenges = await ctx.db
       .query("challenges")
       .withIndex("by_status", (q) => q.eq("status", "pending"))
       .collect();
 
-    for (const challenge of expiredChallenges) {
+    for (const challenge of pendingChallenges) {
       if (!isCreatedAtExpired(challenge.createdAt, now, CHALLENGE_INVITE_TTL_MS)) continue;
 
       await ctx.db.patch(challenge._id, { status: "cancelled", resolvedAt: now });

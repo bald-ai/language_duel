@@ -1,19 +1,16 @@
+import { areUsersFriends, type FriendshipPair } from "./relationshipPolicy";
 import type { Id } from "./types";
 
 export type ThemeAccessData = {
     themeId: Id<"themes">;
     ownerId: Id<"users">;
     visibility: "private" | "shared";
-    friendsCanEdit?: boolean;
 };
 
-export type ChallengeAccessData = {
-    challengerId: Id<"users">;
-    opponentId: Id<"users">;
-    themeIds: Id<"themes">[];
-};
+export type ThemeEditData = Omit<ThemeAccessData, "themeId"> & { friendsCanEdit?: boolean };
 
-export type DuelAccessData = {
+/** A challenge or a duel: both grant their two players access to its themes. */
+export type MatchAccessData = {
     challengerId: Id<"users">;
     opponentId: Id<"users">;
     themeIds: Id<"themes">[];
@@ -38,72 +35,26 @@ export type GoalThemeAttachmentData = {
     partnerId?: Id<"users">;
 };
 
-export type FriendshipData = {
-    userId: Id<"users">;
-    friendId: Id<"users">;
-};
-
 export type ThemeAccessParams = {
     userId: Id<"users">;
     theme: ThemeAccessData;
-    challenges: ChallengeAccessData[];
-    duels: DuelAccessData[];
+    challenges: MatchAccessData[];
+    duels: MatchAccessData[];
     soloPracticeSessions: SoloPracticeAccessData[];
     weeklyGoals: WeeklyGoalAccessData[];
-    friendships: FriendshipData[];
+    friendships: FriendshipPair[];
 };
-
-export function hasFriendshipWithOwner(
-    userId: Id<"users">,
-    ownerId: Id<"users">,
-    friendships: FriendshipData[]
-): boolean {
-    return friendships.some(
-        (f) =>
-            (f.userId === userId && f.friendId === ownerId) ||
-            (f.userId === ownerId && f.friendId === userId)
-    );
-}
 
 export function hasThemeAccess(params: ThemeAccessParams): boolean {
     const { userId, theme, challenges, duels, soloPracticeSessions, weeklyGoals, friendships } = params;
 
-    if (isOwner(userId, theme)) {
-        return true;
-    }
-
-    if (hasAccessViaChallenge(userId, theme.themeId, challenges)) {
-        return true;
-    }
-
-    if (hasAccessViaDuel(userId, theme.themeId, duels)) {
-        return true;
-    }
-
-    if (hasAccessViaSoloPractice(userId, theme.themeId, soloPracticeSessions)) {
-        return true;
-    }
-
-    if (hasAccessViaWeeklyGoal(userId, theme.themeId, weeklyGoals)) {
-        return true;
-    }
-
-    if (hasAccessViaSharedTheme(userId, theme, friendships)) {
-        return true;
-    }
-
-    return false;
-}
-
-function hasAccessViaDuel(
-    userId: Id<"users">,
-    themeId: Id<"themes">,
-    duels: DuelAccessData[]
-): boolean {
-    return duels.some(
-        (duel) =>
-            duel.themeIds.includes(themeId) &&
-            (duel.challengerId === userId || duel.opponentId === userId)
+    return (
+        isOwner(userId, theme) ||
+        hasAccessViaMatch(userId, theme.themeId, challenges) ||
+        hasAccessViaMatch(userId, theme.themeId, duels) ||
+        hasAccessViaSoloPractice(userId, theme.themeId, soloPracticeSessions) ||
+        hasAccessViaWeeklyGoal(userId, theme.themeId, weeklyGoals) ||
+        hasAccessViaSharedTheme(userId, theme, friendships)
     );
 }
 
@@ -117,14 +68,14 @@ function hasAccessViaSoloPractice(
     );
 }
 
-function isOwner(userId: Id<"users">, theme: ThemeAccessData): boolean {
+function isOwner(userId: Id<"users">, theme: Pick<ThemeAccessData, "ownerId">): boolean {
     return theme.ownerId === userId;
 }
 
 export function canEditTheme(
     userId: Id<"users">,
-    theme: ThemeAccessData,
-    friendships: FriendshipData[] = []
+    theme: ThemeEditData,
+    friendships: FriendshipPair[] = []
 ): boolean {
     if (isOwner(userId, theme)) {
         return true;
@@ -133,19 +84,19 @@ export function canEditTheme(
     return (
         theme.visibility === "shared" &&
         theme.friendsCanEdit === true &&
-        hasFriendshipWithOwner(userId, theme.ownerId, friendships)
+        areUsersFriends(userId, theme.ownerId, friendships)
     );
 }
 
-function hasAccessViaChallenge(
+function hasAccessViaMatch(
     userId: Id<"users">,
     themeId: Id<"themes">,
-    challenges: ChallengeAccessData[]
+    matches: MatchAccessData[]
 ): boolean {
-    return challenges.some(
-        (c) =>
-            c.themeIds.includes(themeId) &&
-            (c.challengerId === userId || c.opponentId === userId)
+    return matches.some(
+        (match) =>
+            match.themeIds.includes(themeId) &&
+            (match.challengerId === userId || match.opponentId === userId)
     );
 }
 
@@ -179,11 +130,7 @@ export function canAttachThemeToGoal({
 function hasAccessViaSharedTheme(
     userId: Id<"users">,
     theme: ThemeAccessData,
-    friendships: FriendshipData[]
+    friendships: FriendshipPair[]
 ): boolean {
-    if (theme.visibility !== "shared") {
-        return false;
-    }
-
-    return hasFriendshipWithOwner(userId, theme.ownerId, friendships);
+    return theme.visibility === "shared" && areUsersFriends(userId, theme.ownerId, friendships);
 }

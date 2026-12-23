@@ -8,9 +8,7 @@ import { loadThemesByIds, summarizeSessionItems } from "../helpers/sessionItems"
 import { loadWeeklyGoalSessionThemesByThemeIds } from "../helpers/weeklyGoalSnapshots";
 import { buildChallengeInvite, buildSoloPracticeSession } from "../helpers/sessionCreation";
 import { assertRelayUnavailable, assertTbtUnavailable } from "../rules/duelModeGuards";
-import {
-  dismissChallengeNotifications,
-} from "./notifications";
+import { dismissChallengeNotifications } from "./notifications";
 import {
   createChallengeInviteNotificationAndEmail,
   upsertWeeklyGoalNotificationForGoal,
@@ -24,10 +22,7 @@ import {
 } from "../../lib/weeklyGoals";
 import { ensureRepetitionRecordsForCompletedGoal } from "../weeklyGoalRepetitions";
 import type { BossType } from "./types";
-import {
-  getGoalParticipantIds,
-  isGoalParticipant,
-} from "./participants";
+import { getGoalParticipantIds, isGoalParticipant } from "./participants";
 
 export function getEligibleThemeIdsForBoss(
   goal: Doc<"weeklyGoals">,
@@ -41,7 +36,7 @@ export function getEligibleThemeIdsForBoss(
   return goal.themes.map((t) => t.themeId);
 }
 
-export function buildBossSessionItems(themes: Awaited<ReturnType<typeof loadThemesByIds>>) {
+function buildBossSessionItems(themes: Awaited<ReturnType<typeof loadThemesByIds>>) {
   const fullSessionItems = buildSessionItems(themes);
 
   if (fullSessionItems.length === 0) {
@@ -51,7 +46,7 @@ export function buildBossSessionItems(themes: Awaited<ReturnType<typeof loadThem
   return shuffleArray(fullSessionItems);
 }
 
-export async function loadGoalThemesForBoss(
+async function loadGoalThemesForBoss(
   ctx: MutationCtx,
   goal: Doc<"weeklyGoals">,
   bossType: BossType
@@ -60,7 +55,7 @@ export async function loadGoalThemesForBoss(
   return loadWeeklyGoalSessionThemesByThemeIds(ctx, goal, eligibleThemeIds);
 }
 
-export async function validateAndPrepareBoss(
+async function validateAndPrepareBoss(
   ctx: MutationCtx,
   goalId: Id<"weeklyGoals">,
   bossType: BossType
@@ -156,9 +151,7 @@ export async function handleCreateBossChallenge(
     createdAt: now,
   });
 
-  const challengeId = await ctx.db.insert("challenges", {
-    ...challengeInvite,
-  });
+  const challengeId = await ctx.db.insert("challenges", challengeInvite);
 
   await createChallengeInviteNotificationAndEmail(ctx, {
     challengerId: user._id,
@@ -263,7 +256,7 @@ export async function completeBigBoss(
   );
 }
 
-export function getBossLabel(bossType: BossType): string {
+function getBossLabel(bossType: BossType): string {
   return bossType === "mini" ? "Mini Boss" : "Big Boss";
 }
 
@@ -307,8 +300,6 @@ export async function handleCompleteBossSoloPractice(
 
   return { completed: true };
 }
-
-export { summarizeSessionItems };
 
 async function loadOwnedBossPractice(ctx: MutationCtx, soloPracticeSessionId: Id<"soloPracticeSessions">, userId: Id<"users">) {
   const session = await ctx.db.get(soloPracticeSessionId);

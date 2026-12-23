@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Doc } from "@/convex/_generated/dataModel";
 import {
-  TBT_BOARD_ROLE,
   buildInitialTbtState,
   buildTbtAdvancePatch,
   isTbtLastSentence,
-  otherRole,
   tbtOpener,
 } from "@/lib/duel/tbtEngine";
 
@@ -22,21 +20,12 @@ function deck(n: number): NonNullable<Doc<"duels">["duelQuestions"]> {
 }
 
 describe("tbtEngine", () => {
-  describe("tbtOpener / otherRole / TBT_BOARD_ROLE", () => {
+  describe("tbtOpener", () => {
     it("alternates the opener by sentence index (even → challenger, odd → opponent)", () => {
       expect(tbtOpener(0)).toBe("challenger");
       expect(tbtOpener(1)).toBe("opponent");
       expect(tbtOpener(2)).toBe("challenger");
       expect(tbtOpener(3)).toBe("opponent");
-    });
-
-    it("flips the role", () => {
-      expect(otherRole("challenger")).toBe("opponent");
-      expect(otherRole("opponent")).toBe("challenger");
-    });
-
-    it("uses the challenger slot as the single shared board", () => {
-      expect(TBT_BOARD_ROLE).toBe("challenger");
     });
   });
 

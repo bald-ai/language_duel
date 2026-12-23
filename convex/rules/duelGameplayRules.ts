@@ -11,7 +11,7 @@ import {
   requireWordDuelQuestion,
 } from "./duelScoringRules";
 import { mirrorPatchForSelfDuel } from "./selfDuelMirror";
-import type { PlayerRole } from "../helpers/auth";
+import { assertDuelActive, type PlayerRole } from "../helpers/auth";
 
 export function validateActiveQuestion(
   duel: Doc<"duels">,
@@ -19,12 +19,7 @@ export function validateActiveQuestion(
   staleCode: "STALE_ANSWER" | "STALE_TIMEOUT" | "STALE_TAP",
   staleMessage: string
 ) {
-  if (duel.status !== "active") {
-    throw new ConvexError({
-      code: "DUEL_NOT_ACTIVE",
-      message: "Duel is not active",
-    });
-  }
+  assertDuelActive(duel);
 
   if (duel.currentItemIndex !== questionIndex) {
     throw new ConvexError({

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
-import { WEEKLY_GOAL_REMINDER_MAX_OFFSET_MINUTES } from "@/lib/notificationPreferencesDefaults";
+import { WEEKLY_GOAL_REMINDER_MAX_OFFSET_MINUTES } from "@/lib/notificationPreferences";
 
 type ReminderOffsetInputProps = {
   label: string;

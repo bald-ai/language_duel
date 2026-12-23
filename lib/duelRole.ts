@@ -2,6 +2,10 @@ import type { SabotageState } from "./sabotage/types";
 
 export type DuelRole = "challenger" | "opponent";
 
+export function otherRole(role: DuelRole): DuelRole {
+  return role === "challenger" ? "opponent" : "challenger";
+}
+
 type DuelDoc = {
   challengerScore: number;
   opponentScore: number;
@@ -40,7 +44,7 @@ function participantView(duel: DuelDoc, role: DuelRole) {
 }
 
 export function forRole(duel: DuelDoc, role: DuelRole): DuelRoleView {
-  const theirRole = role === "challenger" ? "opponent" : "challenger";
+  const theirRole = otherRole(role);
   const mine = participantView(duel, role);
   const theirs = participantView(duel, theirRole);
   return {

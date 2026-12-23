@@ -7,19 +7,16 @@ import {
   isFriendRequestPayload,
   isWeeklyGoalPayload,
   isGoalNotificationPayload,
-  type ChallengeInvitePayload,
-  type FriendRequestPayload,
   type WeeklyGoalNotificationEvent,
   type WeeklyGoalPayload,
 } from "./notificationPayloads";
 import type { NotificationPayload } from "./schema";
-import type { NotificationEmailTrigger } from "../lib/notificationPreferences";
+import type { NotificationEmailTrigger } from "../lib/notifications/definitions";
 import type { DuelMode } from "../lib/duelMode";
 
 type NotificationType = Doc<"notifications">["type"];
-type ActiveNotificationStatus = "pending" | "read";
 
-const ACTIVE_NOTIFICATION_STATUSES: ActiveNotificationStatus[] = ["pending", "read"];
+const ACTIVE_NOTIFICATION_STATUSES = ["pending", "read"] as const;
 const WEEKLY_GOAL_NOTIFICATION_TYPES = [
   "weekly_goal_invitation",
   "weekly_goal_draft_expiring",
@@ -28,29 +25,19 @@ const WEEKLY_GOAL_NOTIFICATION_TYPES = [
 async function listActiveNotificationsByType(
   ctx: MutationCtx,
   type: NotificationType,
-  toUserId?: Id<"users">
+  toUserId: Id<"users">
 ) {
-  if (toUserId) {
-    const batches = await Promise.all(
-      ACTIVE_NOTIFICATION_STATUSES.map((status) =>
-        ctx.db
-          .query("notifications")
-          .withIndex("by_type_status", (q) =>
-            q.eq("type", type).eq("toUserId", toUserId).eq("status", status)
-          )
-          .collect()
-      )
-    );
-    return batches.flat();
-  }
-
-  const notifications = await ctx.db
-    .query("notifications")
-    .withIndex("by_type_only", (q) => q.eq("type", type))
-    .collect();
-  return notifications.filter((notification) =>
-    ACTIVE_NOTIFICATION_STATUSES.includes(notification.status as ActiveNotificationStatus)
+  const batches = await Promise.all(
+    ACTIVE_NOTIFICATION_STATUSES.map((status) =>
+      ctx.db
+        .query("notifications")
+        .withIndex("by_type_status", (q) =>
+          q.eq("type", type).eq("toUserId", toUserId).eq("status", status)
+        )
+        .collect()
+    )
   );
+  return batches.flat();
 }
 
 type NotificationInput = {
@@ -68,8 +55,6 @@ export async function scheduleNotificationEmail(
     toUserId: Id<"users">;
     fromUserId?: Id<"users">;
     challengeId?: Id<"challenges">;
-    duelId?: Id<"duels">;
-    soloPracticeSessionId?: Id<"soloPracticeSessions">;
     weeklyGoalId?: Id<"weeklyGoals">;
     reminderOffsetMinutes?: number;
     dedupeKey?: string;
@@ -185,15 +170,13 @@ export async function dismissFriendRequestNotifications(
 export async function dismissChallengeInviteNotificationsByChallengeId(
   ctx: MutationCtx,
   challengeId: Id<"challenges">,
-  toUserIds?: Id<"users">[]
+  toUserIds: Id<"users">[]
 ) {
-  const notifications = toUserIds?.length
-    ? (await Promise.all(
-        toUserIds.map((toUserId) =>
-          listActiveNotificationsByType(ctx, "challenge_invite", toUserId)
-        )
-      )).flat()
-    : await listActiveNotificationsByType(ctx, "challenge_invite");
+  const notifications = (
+    await Promise.all(
+      toUserIds.map((toUserId) => listActiveNotificationsByType(ctx, "challenge_invite", toUserId))
+    )
+  ).flat();
 
   for (const notification of notifications) {
     if (
@@ -277,13 +260,3 @@ export async function upsertWeeklyGoalNotificationForGoal(
     createdAt: args.createdAt,
   });
 }
-
-export {
-  isChallengeInvitePayload,
-  isFriendRequestPayload,
-  isWeeklyGoalPayload,
-  type ChallengeInvitePayload,
-  type FriendRequestPayload,
-  type WeeklyGoalNotificationEvent,
-  type WeeklyGoalPayload,
-};

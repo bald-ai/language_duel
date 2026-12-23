@@ -1,13 +1,11 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
-import { canEditTheme } from "../../lib/themeAccess";
 import {
-  collectTtsStorageIds,
+  collectThemeTtsStorageIds,
   getSnapshotReferencedStorageIdsForTheme,
 } from "../helpers/themeTtsStorage";
-import { loadFriendshipsBetweenUsers } from "../helpers/relationshipPolicy";
+import { canUserEditTheme } from "../helpers/permissions";
 import { loadThemeWithViewerAccess } from "../helpers/themeAccess";
-import type { SentenceRoundWithTts, ThemeWordWithTts } from "./ttsPipeline";
 
 export async function loadThemeForStoredTtsEditor(
   ctx: QueryCtx,
@@ -16,26 +14,7 @@ export async function loadThemeForStoredTtsEditor(
   const theme = await ctx.db.get(args.themeId);
   if (!theme) return null;
 
-  const friendships = theme.ownerId
-    ? await loadFriendshipsBetweenUsers(ctx, args.viewerId, theme.ownerId)
-    : [];
-
-  if (
-    !canEditTheme(
-      args.viewerId,
-      {
-        themeId: theme._id,
-        ownerId: theme.ownerId,
-        visibility: theme.visibility,
-        friendsCanEdit: theme.friendsCanEdit,
-      },
-      friendships
-    )
-  ) {
-    return null;
-  }
-
-  return theme;
+  return (await canUserEditTheme(ctx, theme, args.viewerId)) ? theme : null;
 }
 
 export async function loadTtsStorageUrlForViewer(
@@ -45,13 +24,7 @@ export async function loadTtsStorageUrlForViewer(
   const theme = await loadThemeWithViewerAccess(ctx, args.viewerId, args.themeId);
   if (!theme) return null;
 
-  // Both content types contribute live TTS references: word themes on `words`,
-  // sentence themes on `sentenceRounds`.
-  const liveStorageIds =
-    theme.contentType === "word"
-      ? collectTtsStorageIds(theme.words as ThemeWordWithTts[])
-      : collectTtsStorageIds(theme.sentenceRounds as SentenceRoundWithTts[]);
-  if (!liveStorageIds.has(args.storageId)) {
+  if (!collectThemeTtsStorageIds(theme).has(args.storageId)) {
     const snapshotStorageIds = await getSnapshotReferencedStorageIdsForTheme(
       ctx,
       args.themeId

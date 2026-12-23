@@ -13,7 +13,7 @@ import {
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { ConvexError, v } from "convex/values";
-import { getDuelParticipant, type PlayerRole } from "./helpers/auth";
+import { assertDuelActive, getDuelParticipant, type PlayerRole } from "./helpers/auth";
 import { assertDuelMode } from "./rules/duelModeGuards";
 import { requireRelayValue, requireRelayState } from "../lib/duel/relayState";
 import { RELAY_QUESTION_POINTS } from "../lib/duelConstants";
@@ -34,15 +34,6 @@ import {
   clearSentenceBoard,
   confirmSentenceRound,
 } from "./rules/sentenceGameplayRules";
-
-function assertActive(duel: Doc<"duels">) {
-  if (duel.status !== "active") {
-    throw new ConvexError({
-      code: "DUEL_NOT_ACTIVE",
-      message: "Duel is not active",
-    });
-  }
-}
 
 /**
  * Apply a hand-off patch (advance or timeout), completing the duel inline when
@@ -112,7 +103,7 @@ export const relayPick = mutation({
   handler: async (ctx, { duelId, position, hardUpgrade }) => {
     const { duel, playerRole } = await getDuelParticipant(ctx, duelId);
     assertDuelMode(duel, "relay", "relayPick");
-    assertActive(duel);
+    assertDuelActive(duel);
 
     validateRelayPick(duel, playerRole, position);
     validateRelayHardUpgrade(duel, playerRole, position, hardUpgrade);
@@ -145,7 +136,7 @@ export const relayAnswer = mutation({
   handler: async (ctx, { duelId, value }) => {
     const { duel, playerRole } = await getDuelParticipant(ctx, duelId);
     assertDuelMode(duel, "relay", "relayAnswer");
-    assertActive(duel);
+    assertDuelActive(duel);
 
     if (duel.relayPhase !== "answer") {
       throw new ConvexError({
@@ -198,7 +189,7 @@ function assertRelaySentenceTurn(
   action: string,
 ): number {
   assertDuelMode(duel, "relay", action);
-  assertActive(duel);
+  assertDuelActive(duel);
   if (duel.relayPhase !== "answer") {
     throw new ConvexError({
       code: "INVALID_STATE",
@@ -353,7 +344,7 @@ export const relayAdvance = mutation({
   handler: async (ctx, { duelId }) => {
     const { duel, playerRole } = await getDuelParticipant(ctx, duelId);
     assertDuelMode(duel, "relay", "relayAdvance");
-    assertActive(duel);
+    assertDuelActive(duel);
 
     if (duel.relayPhase !== "feedback") {
       throw new ConvexError({

@@ -1,40 +1,14 @@
 import { ConvexError, v } from "convex/values";
 import { query, mutation, internalMutation } from "./_generated/server";
-import type { Doc, Id } from "./_generated/dataModel";
 import { getAuthenticatedUser, getAuthenticatedUserOrNull } from "./helpers/auth";
+import { loadUsersById } from "./helpers/users";
 import { toUserSummary } from "./helpers/userSummary";
 import { DISMISSED_NOTIFICATION_TTL_MS } from "./constants";
-import {
-    DISMISSABLE_NOTIFICATION_TYPES,
-    isDismissedNotificationPastRetention,
-} from "../lib/cleanupRetention";
+import { DISMISSABLE_NOTIFICATION_TYPES } from "../lib/notifications/definitions";
 
 // ===========================================
 // Queries
 // ===========================================
-
-type NotificationDoc = Doc<"notifications">;
-type UserDoc = Doc<"users">;
-
-async function enrichNotificationsWithSender(
-    ctx: { db: { get: (id: Id<"users">) => Promise<UserDoc | null> } },
-    notifications: NotificationDoc[]
-) {
-    const uniqueFromUserIds = Array.from(new Set(notifications.map((n) => n.fromUserId)));
-    const users = await Promise.all(uniqueFromUserIds.map((id) => ctx.db.get(id)));
-    const usersById = new Map<Id<"users">, UserDoc | null>();
-    uniqueFromUserIds.forEach((id, index) => {
-        usersById.set(id, users[index] ?? null);
-    });
-
-    return notifications.map((notification) => {
-        const fromUser = usersById.get(notification.fromUserId) ?? null;
-        return {
-            ...notification,
-            fromUser: toUserSummary(fromUser),
-        };
-    });
-}
 
 /**
  * Get all pending/unread notifications for the current user, grouped by type
@@ -61,10 +35,15 @@ export const getNotifications = query({
         ]);
 
         const activeNotifications = [...pendingNotifications, ...readNotifications];
-        const enrichedNotifications = await enrichNotificationsWithSender(ctx, activeNotifications);
+        const sendersById = await loadUsersById(ctx, activeNotifications.map((n) => n.fromUserId));
 
-        // Sort by createdAt descending (newest first)
-        return enrichedNotifications.sort((a, b) => b.createdAt - a.createdAt);
+        return activeNotifications
+            .map((notification) => ({
+                ...notification,
+                fromUser: toUserSummary(sendersById.get(notification.fromUserId) ?? null),
+            }))
+            // Newest first
+            .sort((a, b) => b.createdAt - a.createdAt);
     },
 });
 
@@ -146,8 +125,7 @@ export const markNotificationRead = mutation({
 export const cleanupDismissedNotifications = internalMutation({
     args: {},
     handler: async (ctx) => {
-        const now = Date.now();
-        const cutoff = now - DISMISSED_NOTIFICATION_TTL_MS;
+        const cutoff = Date.now() - DISMISSED_NOTIFICATION_TTL_MS;
         let deletedCount = 0;
 
         for (const type of DISMISSABLE_NOTIFICATION_TYPES) {
@@ -159,16 +137,6 @@ export const cleanupDismissedNotifications = internalMutation({
                 .collect();
 
             for (const notification of notifications) {
-                if (
-                    !isDismissedNotificationPastRetention(
-                        notification,
-                        now,
-                        DISMISSED_NOTIFICATION_TTL_MS
-                    )
-                ) {
-                    continue;
-                }
-
                 await ctx.db.delete(notification._id);
                 deletedCount++;
             }

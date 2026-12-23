@@ -2,10 +2,8 @@ import { ConvexError, v } from "convex/values";
 import { internalAction } from "../_generated/server";
 import { internal } from "../_generated/api";
 import { emailNotificationTriggerValidator } from "../schema";
-import {
-  isNotificationEnabled,
-  type NotificationEmailTrigger,
-} from "../../lib/notificationPreferences";
+import { isNotificationEnabled } from "../../lib/notificationPreferences";
+import type { NotificationEmailTrigger } from "../../lib/notifications/definitions";
 import { renderNotificationEmail } from "../../lib/notificationTemplates";
 import { buildEmailData } from "./notificationEmailData";
 

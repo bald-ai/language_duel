@@ -2,9 +2,9 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
 import { ConvexError } from "convex/values";
 import type { SessionThemeInput } from "../../lib/sessionItems";
-import { loadThemesByIds } from "./sessionItems";
+import { loadThemesByIds, toSessionThemeInput } from "./sessionItems";
 import {
-  collectTtsStorageIds,
+  collectThemeTtsStorageIds,
   deleteUnreferencedStorageIdsForTheme,
 } from "./themeTtsStorage";
 
@@ -15,12 +15,10 @@ export async function listWeeklyGoalThemeSnapshots(
   ctx: CtxWithDb,
   weeklyGoalId: Id<"weeklyGoals">
 ): Promise<WeeklyGoalThemeSnapshot[]> {
-  const snapshots = await ctx.db
+  return await ctx.db
     .query("weeklyGoalThemeSnapshots")
     .withIndex("by_weeklyGoal_order", (q) => q.eq("weeklyGoalId", weeklyGoalId))
     .collect();
-
-  return [...snapshots].sort((left, right) => left.order - right.order);
 }
 
 export async function deleteWeeklyGoalThemeSnapshots(
@@ -33,12 +31,7 @@ export async function deleteWeeklyGoalThemeSnapshots(
   for (const snapshot of snapshots) {
     const existingStorageIds =
       storageIdsByThemeId.get(snapshot.originalThemeId) ?? new Set<Id<"_storage">>();
-    // Both content types carry per-row TTS storage ids.
-    const snapshotStorageIds =
-      snapshot.contentType === "word"
-        ? collectTtsStorageIds(snapshot.words)
-        : collectTtsStorageIds(snapshot.sentenceRounds);
-    for (const storageId of snapshotStorageIds) {
+    for (const storageId of collectThemeTtsStorageIds(snapshot)) {
       existingStorageIds.add(storageId);
     }
     storageIdsByThemeId.set(snapshot.originalThemeId, existingStorageIds);
@@ -73,68 +66,25 @@ export async function createWeeklyGoalThemeSnapshots(
     });
   }
 
-  for (const [index, liveTheme] of liveThemes.entries()) {
-    const theme = liveTheme;
-    if (!theme) {
-      continue;
-    }
+  for (const [order, theme] of liveThemes.entries()) {
+    if (!theme) continue;
 
-    if (theme.contentType === "word") {
-      await ctx.db.insert("weeklyGoalThemeSnapshots", {
-        weeklyGoalId: goal._id,
-        originalThemeId: theme._id,
-        order: index,
-        name: theme.name,
-        description: theme.description,
-        contentType: theme.contentType,
-        wordType: theme.wordType,
-        words: theme.words,
-        lockedAt,
-        createdAt: lockedAt,
-      });
-    } else {
-      await ctx.db.insert("weeklyGoalThemeSnapshots", {
-        weeklyGoalId: goal._id,
-        originalThemeId: theme._id,
-        order: index,
-        name: theme.name,
-        description: theme.description,
-        contentType: theme.contentType,
-        sentenceRounds: theme.sentenceRounds,
-        lockedAt,
-        createdAt: lockedAt,
-      });
-    }
+    await ctx.db.insert("weeklyGoalThemeSnapshots", {
+      weeklyGoalId: goal._id,
+      originalThemeId: theme._id,
+      order,
+      name: theme.name,
+      description: theme.description,
+      ...(theme.contentType === "word"
+        ? { contentType: theme.contentType, wordType: theme.wordType, words: theme.words }
+        : { contentType: theme.contentType, sentenceRounds: theme.sentenceRounds }),
+      lockedAt,
+      createdAt: lockedAt,
+    });
   }
 }
 
-function toSessionThemeInput(
-  snapshot: WeeklyGoalThemeSnapshot
-): SessionThemeInput {
-  if (snapshot.contentType === "word") {
-    return {
-      _id: snapshot.originalThemeId,
-      name: snapshot.name,
-      contentType: snapshot.contentType,
-      words: snapshot.words,
-    };
-  }
-  return {
-    _id: snapshot.originalThemeId,
-    name: snapshot.name,
-    contentType: snapshot.contentType,
-    sentenceRounds: snapshot.sentenceRounds,
-  };
-}
-
-export async function loadLiveWeeklyGoalSessionThemesByThemeIds(
-  ctx: CtxWithDb,
-  themeIds: Id<"themes">[]
-): Promise<SessionThemeInput[]> {
-  return loadThemesByIds(ctx, themeIds);
-}
-
-export async function loadStrictWeeklyGoalSnapshotSessionThemesByThemeIds(
+async function loadStrictWeeklyGoalSnapshotSessionThemesByThemeIds(
   ctx: CtxWithDb,
   goal: Pick<Doc<"weeklyGoals">, "_id">,
   themeIds: Id<"themes">[]
@@ -152,7 +102,7 @@ export async function loadStrictWeeklyGoalSnapshotSessionThemesByThemeIds(
         message: "Weekly goal snapshot is missing for a locked goal",
       });
     }
-    return toSessionThemeInput(snapshot);
+    return toSessionThemeInput(themeId, snapshot);
   });
 }
 
@@ -162,7 +112,7 @@ export async function loadWeeklyGoalSessionThemesByThemeIds(
   themeIds: Id<"themes">[]
 ): Promise<SessionThemeInput[]> {
   if (goal.status === "draft") {
-    return loadLiveWeeklyGoalSessionThemesByThemeIds(ctx, themeIds);
+    return loadThemesByIds(ctx, themeIds);
   }
 
   return loadStrictWeeklyGoalSnapshotSessionThemesByThemeIds(ctx, goal, themeIds);

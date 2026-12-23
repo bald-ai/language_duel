@@ -5,9 +5,7 @@
 import { mutation, query, internalQuery, internalMutation } from "./_generated/server";
 import { v } from "convex/values";
 import { isGoalNotificationPayload } from "./notificationPayloads";
-import {
-  createNotification,
-} from "./notificationHelpers";
+import { createNotification } from "./notificationHelpers";
 import { getAuthenticatedUserOrNull } from "./helpers/auth";
 import {
   DRAFT_EXPIRY_REMINDER_LEAD_MS,
@@ -252,14 +250,7 @@ export const getGoalsInGraceWindow = internalQuery({
       .filter((q) => q.neq(q.field("bigBossStatus"), "defeated"))
       .collect();
 
-    const goals = [...lockedPastEndDate, ...gracePeriodGoals];
-    const seen = new Set<string>();
-    return goals.filter((goal) => {
-      const key = String(goal._id);
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
+    return [...lockedPastEndDate, ...gracePeriodGoals];
   },
 });
 

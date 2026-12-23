@@ -7,16 +7,14 @@ import { loadFriendshipDocsBetweenUsers } from "./helpers/relationshipPolicy";
 import {
   createFriendRequestNotification,
   dismissFriendRequestNotifications,
-  isFriendRequestPayload,
   requireCallerOwnedNotificationPayload,
 } from "./notificationHelpers";
+import { isFriendRequestPayload } from "./notificationPayloads";
 import { closeVisibleGoalsBetweenParticipants } from "./weeklyGoals";
 import {
   FRIEND_REQUEST_TTL_MS,
   RESOLVED_FRIEND_REQUEST_TTL_MS,
 } from "./constants";
-import { isCreatedAtExpired } from "../lib/cleanupExpiry";
-import { isResolvedFriendRequestPastRetention } from "../lib/cleanupRetention";
 
 // Friend with user details
 export type FriendWithDetails = {
@@ -250,10 +248,7 @@ export const sendFriendRequest = mutation({
     const existingSentRequest = await ctx.db
       .query("friendRequests")
       .withIndex("by_sender_status", (q) => q.eq("senderId", user._id).eq("status", "pending"))
-      .filter((q) => q.and(
-        q.eq(q.field("receiverId"), args.receiverId),
-        q.eq(q.field("status"), "pending")
-      ))
+      .filter((q) => q.eq(q.field("receiverId"), args.receiverId))
       .first();
 
     if (existingSentRequest) {
@@ -304,8 +299,6 @@ export const removeFriend = mutation({
   handler: async (ctx, args) => {
     const { user } = await getAuthenticatedUser(ctx);
 
-    // Load both directions via the canonical indexed-pair helper (O(1) per
-    // direction) instead of scanning each user's whole friend list.
     const friendships = await loadFriendshipDocsBetweenUsers(ctx, user._id, args.friendId);
 
     if (friendships.length === 0) {
@@ -332,8 +325,7 @@ export const removeFriend = mutation({
 export const cleanupExpiredFriendRequests = internalMutation({
   args: {},
   handler: async (ctx) => {
-    const now = Date.now();
-    const cutoff = now - FRIEND_REQUEST_TTL_MS;
+    const cutoff = Date.now() - FRIEND_REQUEST_TTL_MS;
     const requests = await ctx.db
       .query("friendRequests")
       .withIndex("by_status_createdAt", (q) =>
@@ -343,8 +335,6 @@ export const cleanupExpiredFriendRequests = internalMutation({
     const expiredPendingRequestIds = new Set<string>();
 
     for (const request of requests) {
-      if (!isCreatedAtExpired(request.createdAt, now, FRIEND_REQUEST_TTL_MS)) continue;
-
       await ctx.db.patch(request._id, { status: "rejected" });
       expiredPendingRequestIds.add(String(request._id));
     }
@@ -378,8 +368,7 @@ export const cleanupExpiredFriendRequests = internalMutation({
 export const cleanupResolvedFriendRequests = internalMutation({
   args: {},
   handler: async (ctx) => {
-    const now = Date.now();
-    const cutoff = now - RESOLVED_FRIEND_REQUEST_TTL_MS;
+    const cutoff = Date.now() - RESOLVED_FRIEND_REQUEST_TTL_MS;
     let deletedCount = 0;
 
     for (const status of ["accepted", "rejected"] as const) {
@@ -391,16 +380,6 @@ export const cleanupResolvedFriendRequests = internalMutation({
         .collect();
 
       for (const request of requests) {
-        if (
-          !isResolvedFriendRequestPastRetention(
-            request,
-            now,
-            RESOLVED_FRIEND_REQUEST_TTL_MS
-          )
-        ) {
-          continue;
-        }
-
         await ctx.db.delete(request._id);
         deletedCount++;
       }

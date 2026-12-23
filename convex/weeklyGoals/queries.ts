@@ -1,5 +1,6 @@
 import type { QueryCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
+import { summarizeSessionItems } from "../helpers/sessionItems";
 import { loadUsersById } from "../helpers/users";
 import { loadWeeklyGoalSessionThemesByThemeIds } from "../helpers/weeklyGoalSnapshots";
 import { buildSessionItems } from "../../lib/sessionItems";
@@ -14,10 +15,7 @@ import {
   shouldIncludeGoal,
   sortGoalsByRecency,
 } from "./readModels";
-import {
-  getEligibleThemeIdsForBoss,
-  summarizeSessionItems,
-} from "./bossWorkflows";
+import { getEligibleThemeIdsForBoss } from "./bossWorkflows";
 import {
   getWeeklyGoalPracticeSource,
   loadLiveWeeklyGoalPracticeThemes,
@@ -38,24 +36,10 @@ export async function getVisibleGoalsForViewer(
   const goalsAsCreator = await ctx.db
     .query("weeklyGoals")
     .withIndex("by_creator", (q) => q.eq("creatorId", userId))
-    .filter((q) =>
-      q.or(
-        q.eq(q.field("status"), "draft"),
-        q.eq(q.field("status"), "locked"),
-        q.eq(q.field("status"), "grace_period")
-      )
-    )
     .collect();
   const goalsAsPartner = await ctx.db
     .query("weeklyGoals")
     .withIndex("by_partner", (q) => q.eq("partnerId", userId))
-    .filter((q) =>
-      q.or(
-        q.eq(q.field("status"), "draft"),
-        q.eq(q.field("status"), "locked"),
-        q.eq(q.field("status"), "grace_period")
-      )
-    )
     .collect();
 
   const visibleGoalsAsCreator = goalsAsCreator.filter((goal) =>

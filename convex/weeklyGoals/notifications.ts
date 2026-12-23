@@ -1,24 +1,19 @@
 import type { MutationCtx } from "../_generated/server";
-import type { Id } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import {
   dismissChallengeInviteNotificationsByChallengeId,
   dismissWeeklyGoalNotificationsForParticipants,
 } from "../notificationHelpers";
 import { getGoalParticipantIds } from "./participants";
 
-export { getGoalParticipantIds } from "./participants";
-
 export async function dismissGoalNotifications(
   ctx: MutationCtx,
-  goalId: Id<"weeklyGoals">
+  goal: Doc<"weeklyGoals">
 ) {
-  const goal = await ctx.db.get(goalId);
-  if (!goal) return;
-
   await dismissWeeklyGoalNotificationsForParticipants(
     ctx,
     getGoalParticipantIds(goal),
-    [goalId]
+    [goal._id]
   );
 }
 
@@ -27,8 +22,6 @@ export async function dismissChallengeNotifications(
   participantIds: Id<"users">[],
   challengeIds: Id<"challenges">[]
 ) {
-  if (challengeIds.length === 0) return;
-
   for (const challengeId of challengeIds) {
     await dismissChallengeInviteNotificationsByChallengeId(ctx, challengeId, participantIds);
   }

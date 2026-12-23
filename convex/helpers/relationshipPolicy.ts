@@ -5,8 +5,7 @@ import { areUsersFriends } from "../../lib/relationshipPolicy";
 type CtxWithDb = QueryCtx | MutationCtx;
 
 /**
- * Load the (at most two) friendship rows between two users via the indexed pair
- * query — O(1) per direction rather than scanning a user's whole friend list.
+ * Load the (at most two) friendship rows between two users.
  * Returns the full docs so callers that need to delete can use `_id`.
  */
 export async function loadFriendshipDocsBetweenUsers(

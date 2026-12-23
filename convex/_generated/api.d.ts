@@ -50,8 +50,7 @@ import type * as rules_sentenceGameplayRules from "../rules/sentenceGameplayRule
 import type * as sabotage from "../sabotage.js";
 import type * as tbtDuel from "../tbtDuel.js";
 import type * as themes from "../themes.js";
-import type * as themes_archiveDuplicate from "../themes/archiveDuplicate.js";
-import type * as themes_cleanupHelpers from "../themes/cleanupHelpers.js";
+import type * as themes_duplicateThemePayload from "../themes/duplicateThemePayload.js";
 import type * as themes_generateThemeTtsAction from "../themes/generateThemeTtsAction.js";
 import type * as themes_listQueries from "../themes/listQueries.js";
 import type * as themes_mutations from "../themes/mutations.js";
@@ -134,8 +133,7 @@ declare const fullApi: ApiFromModules<{
   sabotage: typeof sabotage;
   tbtDuel: typeof tbtDuel;
   themes: typeof themes;
-  "themes/archiveDuplicate": typeof themes_archiveDuplicate;
-  "themes/cleanupHelpers": typeof themes_cleanupHelpers;
+  "themes/duplicateThemePayload": typeof themes_duplicateThemePayload;
   "themes/generateThemeTtsAction": typeof themes_generateThemeTtsAction;
   "themes/listQueries": typeof themes_listQueries;
   "themes/mutations": typeof themes_mutations;

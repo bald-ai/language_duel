@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_NOTIFICATION_PREFS,
-  NOTIFICATION_EMAIL_TRIGGERS,
-  NOTIFICATION_EMAIL_TRIGGER_DEFINITIONS,
   WEEKLY_GOAL_REMINDER_1_DEFAULT_OFFSET_MINUTES,
   WEEKLY_GOAL_REMINDER_2_DEFAULT_OFFSET_MINUTES,
   WEEKLY_GOAL_REMINDER_MAX_OFFSET_MINUTES,
@@ -10,8 +8,12 @@ import {
   WEEKLY_GOAL_REMINDER_WINDOW_MS,
   isNotificationEnabled,
   shouldSendWeeklyGoalReminder,
-  formatScheduledTimeForEmail,
 } from "@/lib/notificationPreferences";
+import {
+  NOTIFICATION_EMAIL_TRIGGERS,
+  NOTIFICATION_EMAIL_TRIGGER_DEFINITIONS,
+} from "@/lib/notifications/definitions";
+import { formatScheduledTimeForEmail } from "@/lib/timeUtils";
 
 describe("notificationPreferences", () => {
   describe("DEFAULT_NOTIFICATION_PREFS", () => {

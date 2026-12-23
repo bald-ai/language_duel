@@ -5,7 +5,7 @@ import { TTSProviderSelector } from "@/app/settings/components/TTSProviderSelect
 import { ReminderOffsetInput } from "@/app/settings/notifications/components/ReminderOffsetInput";
 import { useExperimentalFeatures } from "@/app/settings/hooks/useExperimentalFeatures";
 import { useTTSProvider } from "@/app/settings/hooks/useTTSProvider";
-import { WEEKLY_GOAL_REMINDER_MAX_OFFSET_MINUTES } from "@/lib/notificationPreferencesDefaults";
+import { WEEKLY_GOAL_REMINDER_MAX_OFFSET_MINUTES } from "@/lib/notificationPreferences";
 const state = vi.hoisted(() => ({ preferences: undefined as undefined | { showExperimentalFeatures?: boolean; ttsProvider?: "resemble" | "elevenlabs" }, experiment: vi.fn(), provider: vi.fn(), success: vi.fn(), error: vi.fn() }));
 vi.mock("@/app/components/UserPreferencesProvider", () => ({ useUserPreferences: () => ({ userPreferences: state.preferences, updateShowExperimentalFeatures: state.experiment, updateTtsProvider: state.provider }) }));
 vi.mock("sonner", () => ({ toast: { success: state.success, error: state.error } }));

@@ -31,10 +31,6 @@ export interface TbtInitialState {
   tbtTurn: DuelRole;
 }
 
-export function otherRole(role: DuelRole): DuelRole {
-  return role === "challenger" ? "opponent" : "challenger";
-}
-
 /**
  * Who opens a given sentence. Alternating openers keeps it fair: even-indexed
  * sentences open with the challenger, odd-indexed with the opponent.

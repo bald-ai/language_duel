@@ -1,7 +1,7 @@
 import type { Doc } from "./_generated/dataModel";
 import { mutation } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
-import { getDuelParticipant } from "./helpers/auth";
+import { assertDuelActive, getDuelParticipant } from "./helpers/auth";
 import { hintTypeValidator, sentenceHintTypeValidator } from "./schema";
 import { assertDuelMode } from "./rules/duelModeGuards";
 import { canFireHint, resolveEffect } from "../lib/hintPool/rules";
@@ -139,12 +139,7 @@ function requireHintAvailable(
   used: readonly string[],
   hintType: string,
 ) {
-  if (duel.status !== "active") {
-    throw new ConvexError({
-      code: "DUEL_NOT_ACTIVE",
-      message: "Duel is not active",
-    });
-  }
+  assertDuelActive(duel);
   if (used.includes(hintType)) {
     throw new ConvexError({
       code: "HINT_ALREADY_USED",

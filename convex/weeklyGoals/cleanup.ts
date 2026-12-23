@@ -1,20 +1,11 @@
 import type { MutationCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
-import {
-  deleteWeeklyGoalThemeSnapshots,
-} from "../helpers/weeklyGoalSnapshots";
+import { deleteWeeklyGoalThemeSnapshots } from "../helpers/weeklyGoalSnapshots";
 import { dismissWeeklyGoalNotificationsForParticipants } from "../notificationHelpers";
 import { GRACE_PERIOD_MS, WEEKLY_GOAL_DRAFT_TTL_MS } from "../constants";
-import {
-  isCreatedAtExpired,
-  isGoalPastGracePeriod,
-} from "../../lib/cleanupExpiry";
-import { shouldIncludeGoal } from "./readModels";
-import {
-  dismissChallengeNotifications,
-  dismissGoalNotifications,
-} from "./notifications";
-import { getGoalParticipantIds } from "./participants";
+import { isGoalPastGracePeriod } from "../../lib/cleanupExpiry";
+import { dismissChallengeNotifications } from "./notifications";
+import { getGoalParticipantIds, loadVisibleGoalsBetweenUsers } from "./participants";
 
 export async function deleteGoalPlayRecordsForGoal(
   ctx: MutationCtx,
@@ -63,49 +54,17 @@ export async function closeVisibleGoalsBetweenParticipants(
   firstUserId: Id<"users">,
   secondUserId: Id<"users">
 ): Promise<number> {
-  const now = Date.now();
-
-  const goalsAsFirstCreator = (
-    await ctx.db
-      .query("weeklyGoals")
-      .withIndex("by_creator", (q) => q.eq("creatorId", firstUserId))
-      .collect()
-  ).filter(
-    (goal) =>
-      goal.partnerId === secondUserId &&
-      shouldIncludeGoal(goal, now)
+  const visibleGoals = await loadVisibleGoalsBetweenUsers(
+    ctx,
+    firstUserId,
+    secondUserId,
+    Date.now()
   );
-
-  const goalsAsSecondCreator = (
-    await ctx.db
-      .query("weeklyGoals")
-      .withIndex("by_creator", (q) => q.eq("creatorId", secondUserId))
-      .collect()
-  ).filter(
-    (goal) =>
-      goal.partnerId === firstUserId &&
-      shouldIncludeGoal(goal, now)
-  );
-
-  const seenGoalIds = new Set<string>();
-  const visibleGoals = [...goalsAsFirstCreator, ...goalsAsSecondCreator].filter((goal) => {
-    const goalId = String(goal._id);
-    if (seenGoalIds.has(goalId)) {
-      return false;
-    }
-    seenGoalIds.add(goalId);
-    return true;
-  });
-
-  for (const goal of visibleGoals) {
-    await dismissGoalNotifications(ctx, goal._id);
-    await deleteGoalAndRelatedData(ctx, goal);
-  }
-
+  await dismissAndDeleteGoals(ctx, visibleGoals);
   return visibleGoals.length;
 }
 
-export async function dismissAndDeleteGoals(
+async function dismissAndDeleteGoals(
   ctx: MutationCtx,
   goals: Doc<"weeklyGoals">[]
 ) {
@@ -127,7 +86,6 @@ export async function dismissAndDeleteGoals(
 
 export async function runWeeklyGoalRetentionCleanup(ctx: MutationCtx) {
   const now = Date.now();
-  const draftCutoff = now - WEEKLY_GOAL_DRAFT_TTL_MS;
 
   const lockedGoalsPastEndDate = await ctx.db
     .query("weeklyGoals")
@@ -143,10 +101,10 @@ export async function runWeeklyGoalRetentionCleanup(ctx: MutationCtx) {
     )
     .collect();
 
-  const draftGoals = await ctx.db
+  const expiredDraftGoals = await ctx.db
     .query("weeklyGoals")
     .withIndex("by_status_createdAt", (q) =>
-      q.eq("status", "draft").lt("createdAt", draftCutoff)
+      q.eq("status", "draft").lt("createdAt", now - WEEKLY_GOAL_DRAFT_TTL_MS)
     )
     .collect();
 
@@ -155,9 +113,7 @@ export async function runWeeklyGoalRetentionCleanup(ctx: MutationCtx) {
       isGoalPastGracePeriod(goal.endDate, now, GRACE_PERIOD_MS)
     ),
     ...gracePeriodGoalsPastGrace,
-    ...draftGoals.filter((goal) =>
-      isCreatedAtExpired(goal.createdAt, now, WEEKLY_GOAL_DRAFT_TTL_MS)
-    ),
+    ...expiredDraftGoals,
   ];
 
   const goalsToMoveToGracePeriod = lockedGoalsPastEndDate.filter(
@@ -168,15 +124,5 @@ export async function runWeeklyGoalRetentionCleanup(ctx: MutationCtx) {
     await ctx.db.patch(goal._id, { status: "grace_period" });
   }
 
-  if (goalsToDelete.length === 0) return;
-
-  const seen = new Set<string>();
-  const uniqueGoalsToDelete = goalsToDelete.filter((goal) => {
-    const key = String(goal._id);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-
-  await dismissAndDeleteGoals(ctx, uniqueGoalsToDelete);
+  await dismissAndDeleteGoals(ctx, goalsToDelete);
 }

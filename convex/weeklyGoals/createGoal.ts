@@ -6,6 +6,7 @@ import {
   createNotification,
   scheduleNotificationEmail,
 } from "../notificationHelpers";
+import { loadVisibleGoalsBetweenUsers } from "./participants";
 import { shouldIncludeGoal } from "./readModels";
 
 export async function handleCreateSharedGoal(
@@ -26,47 +27,8 @@ export async function handleCreateSharedGoal(
 
   if (!friendship) throw new ConvexError({ code: "NOT_AUTHORIZED", message: "You can only create goals with friends" });
 
-  const existingGoalUserAsCreator = await ctx.db
-    .query("weeklyGoals")
-    .withIndex("by_creator", (q) => q.eq("creatorId", user._id))
-    .filter((q) =>
-      q.and(
-        q.eq(q.field("partnerId"), partnerId),
-        q.or(
-          q.eq(q.field("status"), "draft"),
-          q.eq(q.field("status"), "locked"),
-          q.eq(q.field("status"), "grace_period")
-        )
-      )
-    )
-    .collect();
-  const visibleUserAsCreator = existingGoalUserAsCreator.filter((goal) =>
-    shouldIncludeGoal(goal, now)
-  );
-
-  if (visibleUserAsCreator.length > 0) {
-    throw new ConvexError({ code: "CONFLICT", message: "You already have a goal with this partner" });
-  }
-
-  const existingGoalUserAsPartner = await ctx.db
-    .query("weeklyGoals")
-    .withIndex("by_creator", (q) => q.eq("creatorId", partnerId))
-    .filter((q) =>
-      q.and(
-        q.eq(q.field("partnerId"), user._id),
-        q.or(
-          q.eq(q.field("status"), "draft"),
-          q.eq(q.field("status"), "locked"),
-          q.eq(q.field("status"), "grace_period")
-        )
-      )
-    )
-    .collect();
-  const visibleUserAsPartner = existingGoalUserAsPartner.filter((goal) =>
-    shouldIncludeGoal(goal, now)
-  );
-
-  if (visibleUserAsPartner.length > 0) {
+  const existingGoals = await loadVisibleGoalsBetweenUsers(ctx, user._id, partnerId, now);
+  if (existingGoals.length > 0) {
     throw new ConvexError({ code: "CONFLICT", message: "You already have a goal with this partner" });
   }
 

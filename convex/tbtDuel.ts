@@ -22,23 +22,17 @@
 import { mutation, type MutationCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { ConvexError, v } from "convex/values";
-import { getDuelParticipant } from "./helpers/auth";
+import { assertDuelActive, getDuelParticipant } from "./helpers/auth";
 import { assertDuelMode } from "./rules/duelModeGuards";
 import { applySentenceTap } from "./rules/sentenceGameplayRules";
 import { TBT_QUESTION_TIMEOUT_MS } from "../lib/duelConstants";
+import { otherRole } from "../lib/duelRole";
 import { getEffectiveQuestionStartTime } from "../lib/duelTiming";
 import {
   TBT_BOARD_ROLE,
-  otherRole,
   isTbtLastSentence,
   buildTbtAdvancePatch,
 } from "../lib/duel/tbtEngine";
-
-function assertActive(duel: Doc<"duels">) {
-  if (duel.status !== "active") {
-    throw new ConvexError({ code: "DUEL_NOT_ACTIVE", message: "Duel is not active" });
-  }
-}
 
 interface ActiveTbtState {
   questionIndex: number;
@@ -47,7 +41,7 @@ interface ActiveTbtState {
 }
 
 function requireActiveTbtState(duel: Doc<"duels">): ActiveTbtState {
-  assertActive(duel);
+  assertDuelActive(duel);
 
   const questionIndex = duel.currentItemIndex;
   const question = duel.duelQuestions[questionIndex];

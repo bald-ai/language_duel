@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_NOTIFICATION_PREFS, normalizeNotificationPreferences } from "@/lib/notificationPreferencesDefaults";
+import { DEFAULT_NOTIFICATION_PREFS, normalizeNotificationPreferences } from "@/lib/notificationPreferences";
 
 describe("notification preference normalization", () => {
   it.each([null, undefined, {}])("defaults absent preferences (%s)", prefs => {

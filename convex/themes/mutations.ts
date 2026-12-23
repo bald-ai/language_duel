@@ -7,7 +7,8 @@ import { computeCreditConsumption } from "../credits";
 import { SENTENCE_HINT_REFRESH_CREDITS } from "../../lib/credits/constants";
 import { requireThemeOwner, requireThemeEditor } from "../helpers/permissions";
 import {
-  collectTtsStorageIds,
+  cleanupThemeTtsAfterContentUpdate,
+  collectThemeTtsStorageIds,
   deleteUnreferencedStorageIdsForTheme,
 } from "../helpers/themeTtsStorage";
 import {
@@ -37,8 +38,7 @@ import {
 import {
   buildDuplicateSentenceThemePayload,
   buildDuplicateWordThemePayload,
-} from "./archiveDuplicate";
-import { cleanupThemeTtsAfterContentUpdate } from "./cleanupHelpers";
+} from "./duplicateThemePayload";
 import { loadThemeWithViewerAccess } from "../helpers/themeAccess";
 import { loadDraftGoalsForUser } from "./listQueries";
 import {
@@ -394,7 +394,7 @@ export async function handleUpdateThemeVisibility(
   const { user } = await getAuthenticatedUser(ctx);
 
   await requireThemeOwner(
-    ctx.db,
+    ctx,
     args.themeId,
     user._id,
     "You can only change visibility of your own themes",
@@ -411,7 +411,7 @@ export async function handleUpdateThemeFriendsCanEdit(
   const { user } = await getAuthenticatedUser(ctx);
 
   await requireThemeOwner(
-    ctx.db,
+    ctx,
     args.themeId,
     user._id,
     "You can only change edit permissions of your own themes",
@@ -428,7 +428,7 @@ export async function handleDeleteTheme(
   const { user } = await getAuthenticatedUser(ctx);
 
   const theme = await requireThemeOwner(
-    ctx.db,
+    ctx,
     args.themeId,
     user._id,
     "You can only delete your own themes",
@@ -445,17 +445,11 @@ export async function handleDeleteTheme(
     });
   }
 
-  const themeStorageIds =
-    theme.contentType === "word"
-      ? collectTtsStorageIds((theme.words) as ThemeWordWithTts[])
-      : collectTtsStorageIds(
-          (theme.sentenceRounds) as SentenceRoundWithTts[],
-        );
   await ctx.db.delete(args.themeId);
   await deleteUnreferencedStorageIdsForTheme(
     ctx,
     args.themeId,
-    themeStorageIds,
+    collectThemeTtsStorageIds(theme),
     "[Theme TTS] Failed to delete deleted-theme storage file:",
   );
 }

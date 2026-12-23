@@ -21,16 +21,6 @@ export function buildThemeWithOwner(args: {
     ownerNickname: owner?.nickname,
     ownerDiscriminator: owner?.discriminator,
     isOwner: theme.ownerId === currentUserId,
-    canEdit: canEditTheme(
-      currentUserId,
-      {
-        themeId: theme._id,
-        ownerId: theme.ownerId,
-        visibility: theme.visibility,
-        friendsCanEdit: theme.friendsCanEdit,
-      },
-      friendshipsWithOwner
-    ),
+    canEdit: canEditTheme(currentUserId, theme, friendshipsWithOwner),
   };
 }
-

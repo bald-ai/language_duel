@@ -4,7 +4,7 @@
 
 import { mutation } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
-import { getDuelParticipant, isDuelActive } from "./helpers/auth";
+import { assertDuelActive, getDuelParticipant } from "./helpers/auth";
 import { forRole } from "../lib/duelRole";
 import { MAX_SABOTAGES } from "../lib/sabotage/constants";
 import { assertDuelMode } from "./rules/duelModeGuards";
@@ -19,9 +19,7 @@ export const sendSabotage = mutation({
     const { duel, playerRole, isChallenger } = await getDuelParticipant(ctx, duelId);
     assertDuelMode(duel, "pvp", "sendSabotage");
 
-    if (!isDuelActive(duel)) {
-      throw new ConvexError({ code: "DUEL_NOT_ACTIVE", message: "Duel is not active" });
-    }
+    assertDuelActive(duel);
 
     // A sabotage only has meaning against a live question. Movement effects are
     // bound to the in-flight question, so with no question started there is

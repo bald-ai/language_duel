@@ -214,7 +214,6 @@ export async function handleToggleCompletion(
   const { user } = await getAuthenticatedUser(ctx);
 
   const goal = await requireParticipantGoal(ctx, goalId, user._id);
-  const isCreator = goal.creatorId === user._id;
 
   if (
     !canToggleGoalThemeCompletion({
@@ -227,32 +226,19 @@ export async function handleToggleCompletion(
     });
   }
 
-  const themeIndex = goal.themes.findIndex(
-    (theme) => theme.themeId === themeId,
-  );
-  if (themeIndex === -1)
+  if (!goal.themes.some((theme) => theme.themeId === themeId))
     throw new ConvexError({
       code: "INVALID_INPUT",
       message: "Theme not in goal",
     });
 
-  const updatedThemes = [...goal.themes];
-  if (goal.mode === "solo") {
-    updatedThemes[themeIndex] = {
-      ...updatedThemes[themeIndex],
-      creatorCompleted: !updatedThemes[themeIndex].creatorCompleted,
-    };
-  } else if (isCreator) {
-    updatedThemes[themeIndex] = {
-      ...updatedThemes[themeIndex],
-      creatorCompleted: !updatedThemes[themeIndex].creatorCompleted,
-    };
-  } else {
-    updatedThemes[themeIndex] = {
-      ...updatedThemes[themeIndex],
-      partnerCompleted: !updatedThemes[themeIndex].partnerCompleted,
-    };
-  }
+  const isCreator = goal.creatorId === user._id;
+  const updatedThemes = goal.themes.map((theme) => {
+    if (theme.themeId !== themeId) return theme;
+    return isCreator
+      ? { ...theme, creatorCompleted: !theme.creatorCompleted }
+      : { ...theme, partnerCompleted: !theme.partnerCompleted };
+  });
 
   await ctx.db.patch(goalId, { themes: updatedThemes });
 }
@@ -359,6 +345,6 @@ export async function handleDeleteGoal(
 
   const goal = await requireParticipantGoal(ctx, goalId, user._id);
 
-  await dismissGoalNotifications(ctx, goalId);
+  await dismissGoalNotifications(ctx, goal);
   await deleteGoalAndRelatedData(ctx, goal);
 }

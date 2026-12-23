@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { sendNotificationEmail } from "@/convex/emails/notificationEmails";
-import type { NotificationEmailTrigger } from "@/lib/notificationPreferences";
+import type { NotificationEmailTrigger } from "@/lib/notifications/definitions";
 
 const handler = (sendNotificationEmail as unknown as { _handler: (ctx: unknown, args: { trigger: NotificationEmailTrigger; toUserId: string; weeklyGoalId?: string; challengeId?: string; dedupeKey?: string; reminderOffsetMinutes?: number }) => Promise<unknown> })._handler;
 describe("notification context validation before provider access", () => {

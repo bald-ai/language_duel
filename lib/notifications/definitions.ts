@@ -1,4 +1,4 @@
-import type { NotificationPreferences } from "../notificationPreferencesDefaults";
+import type { NotificationPreferences } from "../notificationPreferences";
 
 export const NOTIFICATION_DEFINITIONS = {
   friend_request: {

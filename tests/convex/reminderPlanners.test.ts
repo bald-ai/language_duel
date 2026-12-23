@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Id } from "@/convex/_generated/dataModel";
-import {
-  planDailyReminderEmail,
-  planDraftExpiryDecision,
-  planFixedReminderEmails,
-  planGracePeriodReminderEmail,
-} from "@/convex/emails/reminderPlanners";
+import { planFixedReminderEmails } from "@/convex/emails/reminderPlanners";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/notificationPreferences";
 
 function buildGoal(overrides: Partial<{ endDate?: number; status: string; bigBossStatus?: string }> = {}) {
@@ -63,55 +58,5 @@ describe("reminder planners", () => {
     });
 
     expect(planned).toEqual([]);
-  });
-
-  it("plans daily and grace-period reminder descriptors", () => {
-    const goal = buildGoal();
-
-    expect(
-      planDailyReminderEmail({
-        goal,
-        toUserId: "user_1" as Id<"users">,
-        dedupeKey: "2026-05-13",
-      })
-    ).toEqual({
-      trigger: "weekly_goal_daily_reminder",
-      toUserId: "user_1",
-      weeklyGoalId: "goal_1",
-      dedupeKey: "2026-05-13",
-    });
-
-    expect(
-      planGracePeriodReminderEmail({
-        goal,
-        toUserId: "user_1" as Id<"users">,
-        dedupeKey: "2026-05-13",
-      })
-    ).toEqual({
-      trigger: "weekly_goal_grace_period_reminder",
-      toUserId: "user_1",
-      weeklyGoalId: "goal_1",
-      dedupeKey: "2026-05-13",
-    });
-  });
-
-  it("draft-expiry creates in-app and plans email unless already sent", () => {
-    expect(
-      planDraftExpiryDecision({
-        alreadySent: false,
-      })
-    ).toEqual({
-      shouldCreateInAppNotification: true,
-      shouldSendEmail: true,
-    });
-
-    expect(
-      planDraftExpiryDecision({
-        alreadySent: true,
-      })
-    ).toEqual({
-      shouldCreateInAppNotification: false,
-      shouldSendEmail: false,
-    });
   });
 });

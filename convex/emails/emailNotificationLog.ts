@@ -6,7 +6,7 @@ import {
 } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
 import { emailNotificationTriggerValidator } from "../schema";
-import { type NotificationEmailTrigger } from "../../lib/notificationPreferences";
+import type { NotificationEmailTrigger } from "../../lib/notifications/definitions";
 import { EMAIL_LOG_TTL_MS, EMAIL_SEND_CLAIM_STALE_MS } from "../constants";
 
 type EmailNotificationLogLookupArgs = {
@@ -16,14 +16,6 @@ type EmailNotificationLogLookupArgs = {
   weeklyGoalId?: Id<"weeklyGoals">;
   dedupeKey?: string;
 };
-
-async function checkEmailNotificationSent(
-  ctx: Pick<QueryCtx, "db">,
-  args: EmailNotificationLogLookupArgs
-): Promise<boolean> {
-  const log = await findEmailNotificationLog(ctx, args);
-  return log?.status === "sent";
-}
 
 async function findEmailNotificationLog(
   ctx: Pick<QueryCtx, "db">,
@@ -43,16 +35,10 @@ async function findEmailNotificationLog(
   if (!weeklyGoalId) {
     throw new ConvexError({ code: "INVALID_INPUT", message: "Weekly goal email log requires weeklyGoalId" });
   }
-  if (args.dedupeKey) {
-    return ctx.db.query("emailNotificationLog")
-      .withIndex("by_user_trigger_weeklyGoal_dedupeKey", q =>
-        q.eq("toUserId", args.toUserId).eq("trigger", args.trigger)
-          .eq("weeklyGoalId", weeklyGoalId).eq("dedupeKey", args.dedupeKey))
-      .first();
-  }
   return ctx.db.query("emailNotificationLog")
-    .withIndex("by_user_trigger_weeklyGoal", q =>
-      q.eq("toUserId", args.toUserId).eq("trigger", args.trigger).eq("weeklyGoalId", weeklyGoalId))
+    .withIndex("by_user_trigger_weeklyGoal_dedupeKey", q =>
+      q.eq("toUserId", args.toUserId).eq("trigger", args.trigger)
+        .eq("weeklyGoalId", weeklyGoalId).eq("dedupeKey", args.dedupeKey))
     .first();
 }
 
@@ -65,7 +51,8 @@ export const checkNotificationSent = internalQuery({
     dedupeKey: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    return await checkEmailNotificationSent(ctx, args);
+    const log = await findEmailNotificationLog(ctx, args);
+    return log?.status === "sent";
   },
 });
 
