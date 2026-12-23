@@ -190,4 +190,71 @@ describe("/api/generate theme generation", () => {
     expect(mutationMock).toHaveBeenCalledTimes(1);
     expect(responsesCreateMock).toHaveBeenCalledTimes(2);
   });
+
+  describe("adding a language to a theme", () => {
+    const references = [
+      { english: "water", language: "es", translation: "el agua" },
+      { english: "street", language: "es", translation: "la calle" },
+    ];
+    const frenchWords = [
+      {
+        word: "Water",
+        answer: "l'eau (f)",
+        wrongAnswers: ["le feu", "la terre", "l'air", "la mer", "le lac", "la pluie"],
+      },
+      {
+        word: "street",
+        answer: "la rue",
+        wrongAnswers: ["la route", "le chemin", "la place", "le pont", "la ville", "le rue"],
+      },
+    ];
+
+    async function addFrench(...outputs: unknown[]) {
+      for (const words of outputs) {
+        responsesCreateMock.mockResolvedValueOnce({ output_text: JSON.stringify({ words }) });
+      }
+      const { POST } = await import("@/app/api/generate/route");
+      return POST(
+        createJsonRequest({
+          type: "add-language-words",
+          language: "fr",
+          themeName: "Town",
+          wordType: "nouns",
+          references,
+        })
+      );
+    }
+
+    it("returns the same items in the new language, with their English text untouched", async () => {
+      const response = await addFrench(frenchWords);
+      expect(response.status).toBe(200);
+      const { data } = await response.json();
+      expect(data).toEqual([{ ...frenchWords[0], word: "water" }, frenchWords[1]]);
+
+      const prompt = JSON.stringify(responsesCreateMock.mock.calls[0]);
+      expect(prompt).toContain("(Spanish: el agua)");
+      expect(prompt).toContain("French");
+    });
+
+    it("retries when the model changes an item or breaks a French rule", async () => {
+      const broken = [
+        { ...frenchWords[0], answer: "l'eau" },
+        { ...frenchWords[1], word: "road" },
+      ];
+      const response = await addFrench(broken, frenchWords);
+      expect(response.status).toBe(200);
+      const retry = JSON.stringify(responsesCreateMock.mock.calls[1]);
+      expect(retry).toContain("hides the gender");
+      expect(retry).toContain("Word 2: must be");
+    });
+
+    it("refunds when the model never gets it right", async () => {
+      const swapped = [frenchWords[1], frenchWords[0]];
+      const response = await addFrench(swapped, swapped);
+      expect(response.status).toBe(502);
+      expect(mutationMock).toHaveBeenLastCalledWith("credits.refundConsumedCredits", {
+        creditTransactionId: "creditTransaction_1",
+      });
+    });
+  });
 });

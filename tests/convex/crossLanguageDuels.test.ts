@@ -1,4 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { tbtQuestionTimeout, tbtTap } from "@/convex/tbtDuel";
+import {
+  TBT_MIXED_QUESTION_TIMEOUT_SECONDS,
+  TBT_QUESTION_TIMEOUT_SECONDS,
+} from "@/lib/duelConstants";
 import { answerDuel } from "@/convex/gameplay";
 import type { LearningLanguage } from "@/lib/languages";
 import { expectNoOpenAnswers } from "./testUtils/duelSecrets";
@@ -217,5 +222,31 @@ describe("Tag Team", () => {
     await playSentence(game, true);
     expect(game.stored.status).toBe("completed");
     expect(game.stored).toMatchObject({ challengerScore: 2, opponentScore: 2 });
+  });
+
+  it("times out both boards together, after the longer clock, without a point", async () => {
+    const table = new DuelTable();
+    const game = await table.start([table.addSentenceTheme()], { challenger: "es", opponent: "fr" }, "tbt");
+    await game.tagTeamTap("challenger");
+    const giveUp = () => game.act("opponent", tbtQuestionTimeout, { questionIndex: 0 });
+
+    vi.setSystemTime(Date.now() + TBT_QUESTION_TIMEOUT_SECONDS * 1000);
+    await giveUp();
+    expect(game.stored.currentItemIndex).toBe(0);
+
+    vi.setSystemTime(game.stored.questionStartTime! + TBT_MIXED_QUESTION_TIMEOUT_SECONDS * 1000);
+    await giveUp();
+    expect(game.stored).toMatchObject({ currentItemIndex: 1, challengerScore: 0, opponentScore: 0 });
+    await expectNoOpenAnswers(game);
+  });
+
+  it("keeps a wrong tile on the board of the player who tried it", async () => {
+    const table = new DuelTable();
+    const game = await table.start([table.addSentenceTheme()], { challenger: "es", opponent: "fr" }, "tbt");
+    const wrongTile = game.solutionTiles("challenger")[1];
+    await game.act("challenger", tbtTap, { tileIndex: wrongTile });
+    expect((await game.view("challenger")).tbtLastWrongTileIndex).toBe(wrongTile);
+    expect((await game.view("opponent")).tbtLastWrongTileIndex).toBeUndefined();
+    expect(game.stored.tbtTurn).toBe("opponent");
   });
 });

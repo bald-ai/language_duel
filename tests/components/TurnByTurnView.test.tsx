@@ -6,6 +6,7 @@ import { TurnByTurnView } from "@/app/duel/[duelId]/components/TurnByTurnView";
 import type { SentenceBuildBoard } from "@/app/duel/[duelId]/components/SentenceBuildBoard";
 import type { Id } from "@/convex/_generated/dataModel";
 import {
+  TBT_MIXED_QUESTION_TIMEOUT_SECONDS,
   TBT_QUESTION_TIMEOUT_MS,
   TBT_QUESTION_TIMEOUT_SECONDS,
   TRANSITION_COUNTDOWN_SECONDS,
@@ -351,5 +352,51 @@ describe("Tag Team view and shared clock", () => {
     await act(async () => vi.advanceTimersByTime(TBT_QUESTION_TIMEOUT_MS * 2));
     expect(state.timeout).not.toHaveBeenCalled();
     expect(board().secondsLeft).toBe(TBT_QUESTION_TIMEOUT_SECONDS);
+  });
+});
+
+describe("Tag Team between two languages", () => {
+  const twinBoards: Partial<ViewerSafeDuel> = {
+    partnerLanguage: "fr",
+    tbtPartnerBoard: { placedWords: ["je", "mange"], isFinished: false },
+    sentenceProgress: [
+      {
+        questionIndex: 0,
+        role: "opponent",
+        placedTileIndices: [0],
+        mistakes: 0,
+        completed: false,
+        finalized: false,
+      },
+    ],
+  };
+
+  it("shows the viewer's own board, the partner's sentence and the longer clock", () => {
+    render(<TurnByTurnView duel={duel(twinBoards)} viewerRole="opponent" {...people} />);
+    expect(board()).toMatchObject({
+      placedTileIndices: [0],
+      secondsLeft: TBT_MIXED_QUESTION_TIMEOUT_SECONDS,
+    });
+    const partnerBoard = screen.getByTestId("tbt-partner-board");
+    expect(partnerBoard).toHaveTextContent("je mange");
+    expect(partnerBoard).toHaveTextContent("FR");
+    expect(partnerBoard).not.toHaveTextContent("done");
+  });
+
+  it("says who is still building once one board is finished", () => {
+    const [row] = twinBoards.sentenceProgress!;
+    render(
+      <TurnByTurnView
+        duel={duel({ ...twinBoards, sentenceProgress: [{ ...row, completed: true }] })}
+        viewerRole="opponent"
+        {...people}
+      />,
+    );
+    expect(screen.getByText("Yours is done — Alice is finishing")).toBeInTheDocument();
+  });
+
+  it("shows no partner board when both learn the same language", () => {
+    render(<TurnByTurnView duel={duel()} viewerRole="challenger" {...people} />);
+    expect(screen.queryByTestId("tbt-partner-board")).not.toBeInTheDocument();
   });
 });

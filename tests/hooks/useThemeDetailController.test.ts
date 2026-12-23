@@ -10,6 +10,7 @@ import type { ThemeWithOwner } from "@/convex/themes";
 import type { Id } from "@/convex/_generated/dataModel";
 import { toEditedRows } from "@/lib/themes/languageVersions";
 import { themeWord } from "@/tests/testUtils/languageFixtures";
+import { MULTILINGUAL_WORDS } from "@/tests/testUtils/multilingualThemes";
 const mocks = vi.hoisted(() => ({ visibility: vi.fn(), edit: vi.fn(), success: vi.fn(), error: vi.fn() }));
 vi.mock("convex/react", () => ({ useQuery: () => ({ llmCreditsRemaining: 100 }), useMutation: (ref: Parameters<typeof getFunctionName>[0]) => getFunctionName(ref).endsWith("updateThemeVisibility") ? mocks.visibility : mocks.edit }));
 vi.mock("sonner", () => ({ toast: { success: mocks.success, error: mocks.error } }));
@@ -127,5 +128,85 @@ describe("word theme detail controller", () => {
     act(() => h.result.current[action]());
     expect(h.result.current.selectedTheme).toBeNull(); expect(h.result.current.localWords).toEqual([]);
     if (action === "handleCancelTheme") expect(h.result.current.viewMode).toBe("list");
+  });
+});
+
+describe("a theme written in several languages", () => {
+  const multilingualTheme: ThemeWithOwner = { ...theme, words: MULTILINGUAL_WORDS } as ThemeWithOwner;
+  const [firstWord] = MULTILINGUAL_WORDS;
+
+  function openInSpanish() {
+    const h = mount();
+    act(() => h.result.current.openTheme(multilingualTheme));
+    return h;
+  }
+
+  function renameFirstWord(h: ReturnType<typeof mount>) {
+    act(() =>
+      h.result.current.setLocalWords((rows) =>
+        rows.map((row, index) => (index === 0 ? { ...row, word: "renamed" } : row))
+      )
+    );
+  }
+
+  it("shows one language at a time and switches between them", () => {
+    const h = openInSpanish();
+    expect(h.result.current.language).toBe("es");
+    expect(h.result.current.languageProgress?.map(({ writtenCount }) => writtenCount)).toEqual([3, 3, 3]);
+
+    act(() => h.result.current.handleSelectLanguage("de"));
+    expect(h.result.current.language).toBe("de");
+    expect(h.result.current.localWords[0]).toMatchObject({
+      word: firstWord.word,
+      answer: firstWord.versions.de!.answer,
+      sourcePrompt: firstWord.word,
+    });
+    expect(h.result.current.hasUnsavedThemeChanges).toBe(false);
+  });
+
+  it("stays in the open language while there are unsaved changes", () => {
+    const h = openInSpanish();
+    renameFirstWord(h);
+    act(() => h.result.current.handleSelectLanguage("de"));
+    expect(h.result.current.language).toBe("es");
+    expect(h.result.current.localWords[0].word).toBe("renamed");
+  });
+
+  it("opens in a language the theme has when it lacks the player's own", () => {
+    const h = mount();
+    act(() =>
+      h.result.current.openTheme({ ...theme, words: [themeWord(word, "fr")] } as ThemeWithOwner)
+    );
+    expect(h.result.current.language).toBe("fr");
+  });
+
+  it.each([true, false])("asks about the other languages after a rename (keep=%s)", async (keep) => {
+    const h = openInSpanish();
+    renameFirstWord(h);
+    await act(async () => h.result.current.handleSaveTheme());
+    expect(h.themeActions.update).not.toHaveBeenCalled();
+    expect(h.result.current.renamedLanguages).toEqual(["fr", "de"]);
+
+    await act(async () => h.result.current.saveWithRename(keep));
+    expect(h.themeActions.update).toHaveBeenCalledExactlyOnceWith(
+      theme._id,
+      expect.objectContaining({ language: "es", keepOtherLanguagesOnRename: keep })
+    );
+    expect(h.result.current.renamedLanguages).toEqual([]);
+  });
+
+  it("goes back to the edit when the rename question is dismissed", async () => {
+    const h = openInSpanish();
+    renameFirstWord(h);
+    await act(async () => h.result.current.handleSaveTheme());
+    act(() => h.result.current.cancelRename());
+    expect(h.themeActions.update).not.toHaveBeenCalled();
+    expect(h.result.current.localWords[0].word).toBe("renamed");
+  });
+
+  it("names the languages a deleted word is lost in", () => {
+    const h = openInSpanish();
+    act(() => h.result.current.handleDeleteWord(0));
+    expect(h.result.current.deleteConfirm).toMatchObject({ otherLanguages: ["fr", "de"] });
   });
 });

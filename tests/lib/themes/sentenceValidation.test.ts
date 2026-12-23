@@ -24,6 +24,20 @@ describe("tokenizeTargetSentence", () => {
     expect(tokenizeTargetSentence("  Quiero  cafe.  ")).toEqual(["Quiero", "cafe."]);
   });
 
+  it("keeps elided French words whole and never makes a tile of a sentence mark", () => {
+    expect(tokenizeTargetSentence("Qu’est-ce que tu veux\u00a0?")).toEqual([
+      "Qu'est-ce",
+      "que",
+      "tu",
+      "veux?",
+    ]);
+    expect(tokenizeTargetSentence("J'ai soif !")).toEqual(["J'ai", "soif!"]);
+  });
+
+  it("gives a German separable prefix its own tile", () => {
+    expect(tokenizeTargetSentence("Ich stehe früh auf.")).toEqual(["Ich", "stehe", "früh", "auf."]);
+  });
+
   it("returns empty array on empty input", () => {
     expect(tokenizeTargetSentence("")).toEqual([]);
     expect(tokenizeTargetSentence("   ")).toEqual([]);

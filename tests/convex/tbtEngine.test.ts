@@ -3,7 +3,10 @@ import {
   TBT_SHARED_BOARD_ROLE,
   buildInitialTbtState,
   buildTbtAdvancePatch,
+  getNextTbtTurn,
+  getTbtBoardRole,
   isTbtLastSentence,
+  isTbtSentenceBuilt,
   otherRole,
   tbtOpener,
 } from "@/lib/duel/tbtEngine";
@@ -126,5 +129,37 @@ describe("tbtEngine", () => {
       expect(challengerScore).toBe(3);
       expect(opponentScore).toBe(3);
     });
+  });
+});
+
+describe("Tag Team boards", () => {
+  const board = (role: "challenger" | "opponent", completed: boolean, questionIndex = 0) => ({
+    questionIndex,
+    role,
+    placedTileIndices: [],
+    mistakes: 0,
+    completed,
+    finalized: false,
+  });
+
+  it("share one board in one language and split in two", () => {
+    expect(getTbtBoardRole("opponent", false)).toBe(TBT_SHARED_BOARD_ROLE);
+    expect(getTbtBoardRole("opponent", true)).toBe("opponent");
+  });
+
+  it("finish the sentence once every board is done", () => {
+    const oneDone = [board("challenger", true), board("opponent", false)];
+    expect(isTbtSentenceBuilt(oneDone, 0, false)).toBe(true);
+    expect(isTbtSentenceBuilt(oneDone, 0, true)).toBe(false);
+    expect(isTbtSentenceBuilt([board("challenger", true), board("opponent", true)], 0, true)).toBe(true);
+    // A board of an earlier sentence does not count.
+    expect(isTbtSentenceBuilt([board("challenger", true), board("opponent", true, 1)], 0, true)).toBe(false);
+  });
+
+  it("leave the remaining turns to the player who still has tiles to place", () => {
+    const partnerDone = [board("challenger", false), board("opponent", true)];
+    expect(getNextTbtTurn([], 0, "challenger", true)).toBe("opponent");
+    expect(getNextTbtTurn(partnerDone, 0, "challenger", true)).toBe("challenger");
+    expect(getNextTbtTurn([board("challenger", true)], 0, "challenger", true)).toBe("opponent");
   });
 });
