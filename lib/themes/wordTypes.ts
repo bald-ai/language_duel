@@ -3,7 +3,7 @@ export type FieldType = "word" | "answer" | "wrong";
 
 export const DEFAULT_WORD_TYPE = "nouns" as const;
 
-export const WORD_TYPE_CONFIG = {
+const WORD_TYPE_CONFIG = {
   nouns: {
     label: "Nouns",
     singularLabel: "noun",

@@ -33,7 +33,7 @@ export type SentenceProgressEntry = NonNullable<
 >[number];
 
 /** Look up the progress row for a (questionIndex, role), or undefined. */
-export function findSentenceProgress(
+function findSentenceProgress(
   duel: Pick<Doc<"duels">, "sentenceProgress">,
   questionIndex: number,
   role: PlayerRole,
@@ -366,7 +366,7 @@ function repeatsFailedConfirmation(current: SentenceProgressEntry): boolean {
 }
 
 /** Mark a progress row finalized so further taps are rejected. */
-export function finalizeSentenceProgress(
+function finalizeSentenceProgress(
   duel: Pick<Doc<"duels">, "sentenceProgress">,
   questionIndex: number,
   role: PlayerRole,

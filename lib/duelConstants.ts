@@ -25,7 +25,7 @@ export const TIMER_UPDATE_INTERVAL_MS = 100;
 export const RELAY_QUESTION_POINTS = 1;
 
 /** Answer-phase countdown for relay; the only timed phase (decision #7). */
-export const RELAY_ANSWER_TIMEOUT_SECONDS = 21;
+const RELAY_ANSWER_TIMEOUT_SECONDS = 21;
 export const RELAY_ANSWER_TIMEOUT_MS = RELAY_ANSWER_TIMEOUT_SECONDS * 1000;
 
 /** Each player's hard-upgrade tokens = ceil(poolSize / divisor) (decision #13). */

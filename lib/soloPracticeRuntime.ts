@@ -11,9 +11,9 @@ import {
   POOL_EXPANSION_THRESHOLD,
 } from "./constants";
 
-export const LEVEL_UP_PROBABILITY = 0.66;
-export const LEVEL_2_TYPING_PROBABILITY = 0.5;
-export const LEVEL_1_REVERSE_PROBABILITY = 0.5;
+const LEVEL_UP_PROBABILITY = 0.66;
+const LEVEL_2_TYPING_PROBABILITY = 0.5;
+const LEVEL_1_REVERSE_PROBABILITY = 0.5;
 export const SOLO_CORRECT_ADVANCE_DELAY_MS = 750;
 export const SOLO_INCORRECT_ADVANCE_DELAY_MS = 2250;
 export const SOLO_SENTENCE_INCORRECT_ADVANCE_DELAY_MS = 850;
@@ -101,14 +101,14 @@ function shuffle<T>(items: T[], random: RandomSource): T[] {
   return result;
 }
 
-export function clampSoloMasteryLevel(
+function clampSoloMasteryLevel(
   level: number,
   maxLevel: SoloMasteryLevel
 ): SoloMasteryLevel {
   return Math.max(0, Math.min(maxLevel, level)) as SoloMasteryLevel;
 }
 
-export function pickSoloQuestionLevel(
+function pickSoloQuestionLevel(
   mastery: SoloMasteryLevel,
   random: RandomSource
 ): SoloQuestionLevel {
@@ -118,7 +118,7 @@ export function pickSoloQuestionLevel(
   return 3;
 }
 
-export function pickSoloQuestionDirection(
+function pickSoloQuestionDirection(
   questionLevel: SoloQuestionLevel,
   random: RandomSource
 ): SoloTranslationDirection {
@@ -126,7 +126,7 @@ export function pickSoloQuestionDirection(
   return random() < LEVEL_1_REVERSE_PROBABILITY ? "reverse" : "forward";
 }
 
-export function pickSoloLevel2Mode(random: RandomSource): SoloLevel2Mode {
+function pickSoloLevel2Mode(random: RandomSource): SoloLevel2Mode {
   return random() < LEVEL_2_TYPING_PROBABILITY ? "typing" : "multiple_choice";
 }
 

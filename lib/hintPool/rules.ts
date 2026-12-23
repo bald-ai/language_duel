@@ -59,7 +59,7 @@ export function resolveEffect(
   };
 }
 
-export function getWordLetterCounts(answer: string): number[] {
+function getWordLetterCounts(answer: string): number[] {
   return stripIrr(answer)
     .split(/\s+/)
     .map((word) => word.length)

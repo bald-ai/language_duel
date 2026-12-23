@@ -7,7 +7,7 @@ import { isGoalPastGracePeriod } from "../../lib/cleanupExpiry";
 import { dismissChallengeNotifications } from "./notifications";
 import { getGoalParticipantIds, loadVisibleGoalsBetweenUsers } from "./participants";
 
-export async function deleteGoalPlayRecordsForGoal(
+async function deleteGoalPlayRecordsForGoal(
   ctx: MutationCtx,
   goal: Doc<"weeklyGoals">
 ) {

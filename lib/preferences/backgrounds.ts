@@ -5,7 +5,7 @@ export const BACKGROUND_OPTIONS = [
 
 export type BackgroundFilename = (typeof BACKGROUND_OPTIONS)[number]["filename"];
 
-export const VALID_BACKGROUNDS: readonly BackgroundFilename[] = BACKGROUND_OPTIONS.map(
+const VALID_BACKGROUNDS: readonly BackgroundFilename[] = BACKGROUND_OPTIONS.map(
   (option) => option.filename
 );
 

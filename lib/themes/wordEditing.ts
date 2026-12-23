@@ -20,7 +20,7 @@ export function getWordFieldValue(word: WordEntry, field: FieldType, wrongIndex 
   return word.wrongAnswers[wrongIndex] ?? "";
 }
 
-export function invalidateWordTtsIfNeeded(previousWord: WordEntry, nextWord: WordEntry): WordEntry {
+function invalidateWordTtsIfNeeded(previousWord: WordEntry, nextWord: WordEntry): WordEntry {
   const hasWordOrAnswerChange =
     previousWord.word !== nextWord.word || previousWord.answer !== nextWord.answer;
 

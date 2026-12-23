@@ -9,7 +9,7 @@ import type { DifficultyPillData } from "./DuelView";
  * shows through the play area. Pair with a `backdrop-blur` on the element so the
  * see-through band stays a soft wash rather than busy detail.
  */
-export function duelCardBackground(colors: ThemeColors): string {
+function duelCardBackground(colors: ThemeColors): string {
   const base = colors.background.DEFAULT;
   const solid = `${base}F2`; // ~95% — top & bottom bands
   const sheer = `${base}73`; // ~45% — see-through middle

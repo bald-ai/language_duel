@@ -26,12 +26,12 @@ export type SentenceHintType = (typeof SENTENCE_HINT_TYPES)[number];
 
 // Every sentence hint grants this universal time bump (mirrors the word pool's
 // +5, scaled up for the longer 60s sentence round). Decision Q5.
-export const SENTENCE_HINT_UNIVERSAL_TIMER_BONUS_SECONDS = 10;
+const SENTENCE_HINT_UNIVERSAL_TIMER_BONUS_SECONDS = 10;
 // The freeze hint adds this ON TOP of the universal bump → 10 + 20 = 30s total.
-export const SENTENCE_HINT_FREEZE_EXTRA_SECONDS = 20;
+const SENTENCE_HINT_FREEZE_EXTRA_SECONDS = 20;
 // reveal_tiles marks at most this many slots (clamped to tokenCount − 1 so a
 // short sentence is never fully solved). Decision Q9 allows any slot, incl. 1.
-export const SENTENCE_HINT_REVEAL_COUNT = 2;
+const SENTENCE_HINT_REVEAL_COUNT = 2;
 
 /**
  * A revealed slot. Keyed by POSITION (slot), not a single tile: repeated words

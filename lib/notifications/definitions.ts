@@ -1,38 +1,5 @@
 import type { NotificationPreferences } from "../notificationPreferences";
 
-export const NOTIFICATION_DEFINITIONS = {
-  friend_request: {
-    type: "friend_request",
-    payloadKind: "friend_request",
-    label: "Friend request",
-    category: "friends",
-    dismissible: true,
-  },
-  weekly_goal_invitation: {
-    type: "weekly_goal_invitation",
-    payloadKind: "weekly_goal",
-    label: "Weekly goal",
-    category: "weekly_goals",
-    dismissible: true,
-  },
-  weekly_goal_draft_expiring: {
-    type: "weekly_goal_draft_expiring",
-    payloadKind: "weekly_goal",
-    label: "Weekly goal draft expiry",
-    category: "weekly_goals",
-    dismissible: true,
-  },
-  challenge_invite: {
-    type: "challenge_invite",
-    payloadKind: "challenge_invite",
-    label: "Challenge invite",
-    category: "challenges",
-    dismissible: true,
-  },
-} as const;
-
-export type NotificationType = keyof typeof NOTIFICATION_DEFINITIONS;
-
 export const NOTIFICATION_TYPES = {
   FRIEND_REQUEST: "friend_request",
   WEEKLY_GOAL_INVITATION: "weekly_goal_invitation",
@@ -40,13 +7,7 @@ export const NOTIFICATION_TYPES = {
   CHALLENGE_INVITE: "challenge_invite",
 } as const;
 
-export const NOTIFICATION_TYPE_VALUES = Object.keys(
-  NOTIFICATION_DEFINITIONS
-) as NotificationType[];
-
-export const DISMISSABLE_NOTIFICATION_TYPES = NOTIFICATION_TYPE_VALUES.filter(
-  (type) => NOTIFICATION_DEFINITIONS[type].dismissible
-);
+export const NOTIFICATION_TYPE_VALUES = Object.values(NOTIFICATION_TYPES);
 
 type BooleanPreferenceKey = {
   [K in keyof NotificationPreferences]: NotificationPreferences[K] extends boolean ? K : never;

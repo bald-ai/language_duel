@@ -1,8 +1,8 @@
 import type { BackendErrorCode } from "./backendErrorCodes";
 
-export const GENERIC_USER_ERROR_MESSAGE = "Something went wrong. Please try again.";
+const GENERIC_USER_ERROR_MESSAGE = "Something went wrong. Please try again.";
 export const AI_CREDITS_EXHAUSTED_MESSAGE = "You are out of AI generation credits.";
-export const AUDIO_CREDITS_EXHAUSTED_MESSAGE = "You are out of audio credits.";
+const AUDIO_CREDITS_EXHAUSTED_MESSAGE = "You are out of audio credits.";
 
 export function withRetry(message: string): string {
   const trimmed = message.trim();

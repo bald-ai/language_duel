@@ -274,17 +274,17 @@ ${buildAnswerAndWrongsOutputFormat(config)}`;
 // Human-Readable Summary Builders
 // ============================================================================
 
-export function buildWordFieldSummary(themeName: string, wordType: WordType): string {
+function buildWordFieldSummary(themeName: string, wordType: WordType): string {
   const config = getWordTypeConfig(wordType);
   return `Generate a new ${config.englishWordLabel} for your theme "${themeName}" with its ${config.answerLabel} and ${WRONG_ANSWER_COUNT} challenging wrong answers.`;
 }
 
-export function buildAnswerFieldSummary(currentWord: string, wordType: WordType): string {
+function buildAnswerFieldSummary(currentWord: string, wordType: WordType): string {
   const config = getWordTypeConfig(wordType);
   return `Provide a better ${config.answerLabel} for "${currentWord}".`;
 }
 
-export function buildWrongFieldSummary(currentWord: string, wrongIndex: number, wordType: WordType): string {
+function buildWrongFieldSummary(currentWord: string, wrongIndex: number, wordType: WordType): string {
   const config = getWordTypeConfig(wordType);
   return `Generate a new challenging wrong ${config.answerLabel} #${wrongIndex + 1} for "${currentWord}".`;
 }

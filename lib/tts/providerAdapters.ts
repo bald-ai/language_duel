@@ -4,7 +4,7 @@ import {
   type TtsProvider,
 } from "./providers";
 
-export const TTS_TIMEOUT_MS = 30_000;
+const TTS_TIMEOUT_MS = 30_000;
 
 const ELEVENLABS_VOICE_ID = "zl1Ut8dvwcVSuQSB9XkG";
 const ELEVENLABS_MODEL_ID = "eleven_multilingual_v2";
@@ -270,7 +270,7 @@ export async function generateElevenLabsTtsAudio(
   return response.arrayBuffer();
 }
 
-export function getTtsProviderAdapter(provider: TtsProvider): TtsProviderAdapter {
+function getTtsProviderAdapter(provider: TtsProvider): TtsProviderAdapter {
   if (provider === TTS_PROVIDER_IDS.ELEVENLABS) {
     return {
       id: TTS_PROVIDER_IDS.ELEVENLABS,

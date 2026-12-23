@@ -185,7 +185,7 @@ const BODY_TEMPLATES = new Map<NotificationEmailTrigger, (data: EmailData) => Em
   }],
 ]);
 
-export function getBodyForTrigger(trigger: NotificationEmailTrigger, data: EmailData): EmailBody {
+function getBodyForTrigger(trigger: NotificationEmailTrigger, data: EmailData): EmailBody {
   const render = BODY_TEMPLATES.get(trigger);
   if (render) return render(data);
   return {

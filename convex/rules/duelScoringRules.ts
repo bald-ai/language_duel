@@ -25,7 +25,7 @@ export function getHintClearFields(): Partial<Doc<"duels">> {
   };
 }
 
-export function getBossAttemptEndFields(): Partial<Doc<"duels">> {
+function getBossAttemptEndFields(): Partial<Doc<"duels">> {
   return {
     status: "completed",
     questionStartTime: undefined,
@@ -38,7 +38,7 @@ export function isBossAttempt(duel: Doc<"duels">): boolean {
   return Boolean(duel.weeklyGoalId && duel.bossType);
 }
 
-export function isLivesAttempt(duel: Doc<"duels">): boolean {
+function isLivesAttempt(duel: Doc<"duels">): boolean {
   return isBossAttempt(duel) || duel.sourceType === "spaced_repetition";
 }
 

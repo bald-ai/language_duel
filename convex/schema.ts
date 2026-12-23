@@ -52,7 +52,7 @@ type AssertContentTypeMatches = [Infer<typeof themeContentTypeValidator>] extend
 const _contentTypeValidatorMatches: AssertContentTypeMatches = true;
 void _contentTypeValidatorMatches;
 
-export const wordTypeValidator = v.union(
+const wordTypeValidator = v.union(
   v.literal("nouns"),
   v.literal("verbs"),
   v.literal("adjectives"),
@@ -284,14 +284,6 @@ const sessionSourceFields = {
 // ===========================================
 // Schema Definition
 // ===========================================
-
-// Notification type validator
-export const notificationTypeValidator = v.union(
-  v.literal("friend_request"),
-  v.literal("weekly_goal_invitation"),
-  v.literal("weekly_goal_draft_expiring"),
-  v.literal("challenge_invite")
-);
 
 const notificationStatusValidator = v.union(
   v.literal("pending"),

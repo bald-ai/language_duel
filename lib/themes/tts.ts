@@ -75,7 +75,7 @@ function withoutTtsStorageId<TRow extends ThemeTtsRow>(row: TRow): TRow {
  * Generic over the row type so the caller's storage-ID brand (`Id<"_storage">`
  * in Convex, plain `string` in tests) is preserved on the returned rows.
  */
-export function reconcileThemeTts<TRow extends ThemeTtsRow>(
+function reconcileThemeTts<TRow extends ThemeTtsRow>(
   shape: ThemeTtsShape<TRow>,
   previousRows: readonly TRow[],
   nextRows: readonly TRow[]

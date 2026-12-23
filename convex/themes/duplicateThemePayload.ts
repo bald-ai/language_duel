@@ -10,7 +10,7 @@ import type { ThemeWordWithTts } from "./ttsPipeline";
 
 const DUPLICATE_THEME_SUFFIX = "(DUPLICATE)";
 
-export function buildDuplicateThemeName(originalName: string): string {
+function buildDuplicateThemeName(originalName: string): string {
   const normalizedBaseName = originalName.trim().toUpperCase();
   if (
     normalizedBaseName.length + DUPLICATE_THEME_SUFFIX.length <=

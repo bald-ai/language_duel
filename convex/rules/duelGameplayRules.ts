@@ -110,7 +110,7 @@ export function haveBothPlayersAnswered(duel: Doc<"duels">): boolean {
  * "already played" guard and a reveal-phase wipe), but the sentence board rebuilds
  * per question and re-fired the leftover effect. Clearing at the source fixes both.
  */
-export function getSabotageClearFields(): Partial<Doc<"duels">> {
+function getSabotageClearFields(): Partial<Doc<"duels">> {
   return {
     challengerSabotage: undefined,
     opponentSabotage: undefined,

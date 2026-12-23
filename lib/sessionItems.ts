@@ -48,7 +48,7 @@ export type SessionThemeInput = SessionThemeIdentity & (
 );
 
 /** Flatten one theme into its session items. Word and sentence themes diverge here. */
-export function buildSessionItemsForTheme(theme: SessionThemeInput): SessionItem[] {
+function buildSessionItemsForTheme(theme: SessionThemeInput): SessionItem[] {
   if (isSentenceTheme(theme)) {
     const rounds = theme.sentenceRounds;
     return rounds.map((round): SessionSentenceItem => ({

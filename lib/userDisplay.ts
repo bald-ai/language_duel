@@ -5,7 +5,7 @@ export type VisibleUser = {
   email?: string | null;
 };
 
-export const UNKNOWN_USER_LABEL = "Someone";
+const UNKNOWN_USER_LABEL = "Someone";
 
 function clean(value: string | null | undefined): string | null {
   const trimmed = value?.trim();

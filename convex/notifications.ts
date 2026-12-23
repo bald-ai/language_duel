@@ -4,7 +4,7 @@ import { getAuthenticatedUser, getAuthenticatedUserOrNull } from "./helpers/auth
 import { loadUsersById } from "./helpers/users";
 import { toUserSummary } from "./helpers/userSummary";
 import { DISMISSED_NOTIFICATION_TTL_MS } from "./constants";
-import { DISMISSABLE_NOTIFICATION_TYPES } from "../lib/notifications/definitions";
+import { NOTIFICATION_TYPE_VALUES } from "../lib/notifications/definitions";
 
 // ===========================================
 // Queries
@@ -103,7 +103,7 @@ export const cleanupDismissedNotifications = internalMutation({
         const cutoff = Date.now() - DISMISSED_NOTIFICATION_TTL_MS;
         let deletedCount = 0;
 
-        for (const type of DISMISSABLE_NOTIFICATION_TYPES) {
+        for (const type of NOTIFICATION_TYPE_VALUES) {
             const notifications = await ctx.db
                 .query("notifications")
                 .withIndex("by_type_status_createdAt", (q) =>

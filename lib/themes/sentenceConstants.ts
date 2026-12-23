@@ -71,7 +71,7 @@ export const SENTENCE_FORBIDDEN_PUNCTUATION = [",", ";", '"', "'", "(", ")", "/"
  */
 export const SENTENCE_TIMER_SECONDS = 60;
 /** Relay serves sentence positions on its own turn clock (separate budget). */
-export const SENTENCE_RELAY_TIMER_SECONDS = 60;
+const SENTENCE_RELAY_TIMER_SECONDS = 60;
 
 /**
  * Relay answer window for a sentence position, in ms. Lives here (next to the

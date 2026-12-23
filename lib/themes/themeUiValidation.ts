@@ -22,7 +22,7 @@ export interface ThemeRepairIssue {
   priority: number;
 }
 
-export const EMPTY_THEME_SAVE_MESSAGE =
+const EMPTY_THEME_SAVE_MESSAGE =
   "Add at least one word before saving this theme.";
 
 const THEME_REPAIR_ISSUE_PRIORITY: readonly ThemeRepairIssueDefinition[] = [

@@ -5,10 +5,7 @@ import {
   getMyNotificationPreferences,
   updateNotificationPreferences,
 } from "@/convex/notificationPreferences";
-import {
-  emailNotificationTriggerValidator,
-  notificationTypeValidator,
-} from "@/convex/schema";
+import { emailNotificationTriggerValidator } from "@/convex/schema";
 import {
   DEFAULT_NOTIFICATION_PREFS,
   WEEKLY_GOAL_REMINDER_MIN_OFFSET_MINUTES,
@@ -18,7 +15,6 @@ import {
 import {
   NOTIFICATION_EMAIL_TRIGGER_DEFINITIONS,
   NOTIFICATION_EMAIL_TRIGGERS,
-  NOTIFICATION_TYPE_VALUES,
 } from "@/lib/notifications/definitions";
 import { createAuthCtx, createIndexedQuery } from "./testUtils/inMemoryDb";
 
@@ -74,10 +70,7 @@ describe("notificationPreferences.getByUserId", () => {
 
   });
 
-  it("keeps explicit notification validators aligned with shared definitions", () => {
-    expect(getLiteralUnionValues(notificationTypeValidator)).toEqual(
-      NOTIFICATION_TYPE_VALUES,
-    );
+  it("accepts exactly the email triggers that have a definition", () => {
     expect(getLiteralUnionValues(emailNotificationTriggerValidator)).toEqual(
       NOTIFICATION_EMAIL_TRIGGERS,
     );

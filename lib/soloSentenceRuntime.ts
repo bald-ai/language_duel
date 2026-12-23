@@ -120,7 +120,7 @@ export function buildSoloSentenceCloze(
   };
 }
 
-export function isSoloSentenceTokenMatch(candidate: string, expected: string): boolean {
+function isSoloSentenceTokenMatch(candidate: string, expected: string): boolean {
   return normalizeForComparison(candidate) === normalizeForComparison(expected);
 }
 

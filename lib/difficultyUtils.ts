@@ -27,14 +27,14 @@ export const DIFFICULTY_WRONG_COUNT = {
 } as const;
 
 /** Total number of answer options (correct + wrong) per difficulty level */
-export const DIFFICULTY_OPTION_COUNT = {
+const DIFFICULTY_OPTION_COUNT = {
   easy: 4,
   medium: 6,
   hard: 6,
 } as const;
 
 /** Progressive distribution ratios (40/30/30 split) */
-export const PROGRESSIVE_RATIOS = {
+const PROGRESSIVE_RATIOS = {
   easy: 0.4,
   medium: 0.3,
   hard: 0.3,
