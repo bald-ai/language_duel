@@ -288,6 +288,24 @@ export function getTtsProviderAdapter(provider: TtsProvider): TtsProviderAdapter
   };
 }
 
+/**
+ * An unreachable provider counts as "no audio" so the other provider still gets
+ * its turn. Once the shared time budget is spent, the abort is passed on.
+ */
+async function generateAudioOrNull(
+  adapter: TtsProviderAdapter,
+  text: string,
+  signal: AbortSignal
+): Promise<ArrayBuffer | null> {
+  try {
+    return await adapter.generateAudio(text, signal);
+  } catch (error) {
+    if (signal.aborted) throw error;
+    console.error(`[TTS] ${adapter.id} request failed:`, error);
+    return null;
+  }
+}
+
 export async function generateTtsAudioWithFallback(params: {
   text: string;
   preferredProvider?: TtsProvider;
@@ -313,7 +331,7 @@ export async function generateTtsAudioWithFallback(params: {
         continue;
       }
 
-      const audioBuffer = await adapter.generateAudio(params.text, controller.signal);
+      const audioBuffer = await generateAudioOrNull(adapter, params.text, controller.signal);
       if (audioBuffer) {
         return {
           audioBuffer,

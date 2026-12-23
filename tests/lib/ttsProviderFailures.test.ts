@@ -98,6 +98,16 @@ describe("TTS provider failure and polling contracts", () => {
     expect(result?.contentType).toBe("audio/wav");
     expect(JSON.parse(fetchMock.mock.calls[3][1].body)).not.toHaveProperty("voice_settings_preset_uuid");
   });
+  it("tries the alternate provider when the preferred provider cannot be reached", async () => {
+    const fetchMock = vi.fn().mockRejectedValueOnce(new TypeError("fetch failed"))
+      .mockResolvedValueOnce(json([{ name: "spanish-teacher-preset", uuid: "preset" }]))
+      .mockResolvedValueOnce(json({ uuid: "clip", audio_src: "https://audio.example.test/result" }))
+      .mockResolvedValueOnce(new Response(new Uint8Array([8])));
+    vi.stubGlobal("fetch", fetchMock);
+    const service = await import("@/lib/tts/providerAdapters");
+    const result = await service.generateTtsAudioWithFallback({ text: "hola", preferredProvider: "elevenlabs" });
+    expect(result?.provider).toBe("resemble");
+  });
   it("enforces one overall timeout and clears its timer after an abort", async () => {
     vi.useFakeTimers();
     vi.stubGlobal("fetch", vi.fn((_url: string, options: RequestInit) => new Promise((_resolve, reject) => {
