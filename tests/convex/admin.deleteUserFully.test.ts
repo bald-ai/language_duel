@@ -96,9 +96,8 @@ describe("admin deleteUserFully", () => {
       notifications: 2,
       notificationPreferences: 1,
       emailNotificationLog: 1,
-      creditTransactions: 1,
     });
-    expect(db.creditTransactions).toEqual([{ _id: "credit_2", userId: "user_2" }]);
+    expect(db.creditTransactions.map((row) => row._id)).toEqual(["credit_1", "credit_2"]);
     expect(db.users).toEqual([{ _id: "user_2", email: "keep@example.com" }]);
     expect(db.weeklyGoals).toHaveLength(0);
     expect(db.weeklyGoalRepetitions).toHaveLength(0);

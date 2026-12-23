@@ -129,8 +129,6 @@ export const cleanupEmailNotificationLog = internalMutation({
   args: {},
   handler: async (ctx) => {
     const cutoff = Date.now() - EMAIL_LOG_TTL_MS;
-    // Convex sorts missing values first, so this range also returns every row
-    // that was never sent (failed or stuck pending).
     const logs = await ctx.db
       .query("emailNotificationLog")
       .withIndex("by_sentAt", (q) => q.lt("sentAt", cutoff))
@@ -138,8 +136,9 @@ export const cleanupEmailNotificationLog = internalMutation({
     let deletedCount = 0;
 
     for (const log of logs) {
-      const lastActivityAt = log.sentAt ?? log.claimedAt ?? log._creationTime;
-      if (lastActivityAt >= cutoff) continue;
+      // Convex sorts missing values first, so the range also returns rows that
+      // were never sent. Those are kept.
+      if (log.status !== "sent" || log.sentAt === undefined) continue;
 
       await ctx.db.delete(log._id);
       deletedCount++;

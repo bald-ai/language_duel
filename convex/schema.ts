@@ -414,7 +414,7 @@ export default defineSchema({
     status: v.union(v.literal("consumed"), v.literal("refunded")),
     createdAt: v.number(),
     refundedAt: v.optional(v.number()),
-  }).index("by_user", ["userId"]),
+  }),
 
   // -------------------------------------------
   // Themes Table

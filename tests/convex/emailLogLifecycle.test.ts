@@ -194,23 +194,23 @@ describe("email log claim and retention", () => {
     });
   });
 
-  it("cleans sent and abandoned logs older than the retention cutoff", async () => {
+  it("cleans only sent logs older than the indexed cutoff", async () => {
     const cutoff = now - EMAIL_LOG_TTL_MS;
     const f = fixture([
       log("old", { sentAt: cutoff - 1 }),
       log("boundary", { sentAt: cutoff }),
       log("new"),
-      log("pending", { status: "pending", sentAt: undefined, claimedAt: now }),
-      log("abandoned", { status: "pending", sentAt: undefined, claimedAt: cutoff - 1 }),
-      log("failed", { status: "failed", sentAt: undefined, claimedAt: cutoff - 1 }),
+      log("pending", { status: "pending", sentAt: undefined }),
+      log("failed", { status: "failed", sentAt: cutoff - 1 }),
     ]);
     await expect(call(cleanupEmailNotificationLog, f.ctx)).resolves.toEqual({
-      deletedCount: 3,
+      deletedCount: 1,
     });
     expect(f.rows.map((row) => row._id)).toEqual([
       "boundary",
       "new",
       "pending",
+      "failed",
     ]);
     await expect(call(cleanupEmailNotificationLog, f.ctx)).resolves.toEqual({
       deletedCount: 0,

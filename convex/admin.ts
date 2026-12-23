@@ -42,7 +42,6 @@ export const deleteUserFully = internalMutation({
       notifications: 0,
       notificationPreferences: 0,
       emailNotificationLog: 0,
-      creditTransactions: 0,
     };
 
     const deletedIds = new Set<string>();
@@ -298,14 +297,6 @@ export const deleteUserFully = internalMutation({
       }
     };
 
-    const deleteCreditTransactions = async () => {
-      const creditTransactions = await ctx.db
-        .query("creditTransactions")
-        .withIndex("by_user", (q) => q.eq("userId", userId))
-        .collect();
-      await deleteRowsAndCount(creditTransactions, "creditTransactions");
-    };
-
     await deleteOwnedThemes();
     await deleteFriendRequests();
     await deleteFriendships();
@@ -316,7 +307,6 @@ export const deleteUserFully = internalMutation({
     await deleteUserNotifications();
     await deletePreferences();
     await deleteEmailLogs();
-    await deleteCreditTransactions();
 
     if (await deleteOnce(userId)) deletionReport.user = 1;
 
