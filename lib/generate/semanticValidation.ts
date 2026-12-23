@@ -36,9 +36,15 @@ function looksLikeSpanishInfinitive(value: string): boolean {
   return INFINITIVE_ENDINGS.some((ending) => withoutMarker.endsWith(ending));
 }
 
-function hasObviousPluralForm(value: string): boolean {
+/** Everyday adverbs that end like a plural but are not one (normalized: no accents). */
+const PLURAL_LOOKING_ADVERBS = new Set([
+  "ademas", "apenas", "atras", "detras", "jamas", "lejos", "mas", "menos", "mientras", "quizas",
+]);
+
+function hasObviousPluralForm(value: string, wordType: WordType): boolean {
   return normalizeForComparison(value)
     .split(/\s+/)
+    .filter((token) => wordType !== "adverbs" || !PLURAL_LOOKING_ADVERBS.has(token))
     .some((token) => token.endsWith("os") || token.endsWith("as"));
 }
 
@@ -81,7 +87,7 @@ function validateNonVerbValue(value: string, wordType: WordType, fieldLabel: str
   if (hasCorrectAnswerMarker(value)) {
     issues.push(`${fieldLabel} must not include the "(Irr)" or "*" marker.`);
   }
-  if ((wordType === "adjectives" || wordType === "adverbs") && hasObviousPluralForm(value)) {
+  if ((wordType === "adjectives" || wordType === "adverbs") && hasObviousPluralForm(value, wordType)) {
     issues.push(`${fieldLabel} must not use an obvious plural form.`);
   }
   return issues;

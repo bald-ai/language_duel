@@ -54,6 +54,13 @@ describe("generated theme semantic validation", () => {
     ).toContain("must not use an obvious plural form");
   });
 
+  it.each(["más", "menos", "lejos", "además", "jamás", "quizás", "detrás", "más tarde"])(
+    "accepts the adverb %s even though it ends like a plural",
+    (adverb) => {
+      expect(validateGeneratedAnswer("word", adverb, [], "adverbs")).toEqual([]);
+    }
+  );
+
   it("rejects generated answers that are empty, too long, or collide with wrong answers after normalization", () => {
     expect(validateGeneratedAnswer("cat", "", [], "adjectives").join("\n")).toContain(
       "answer must be at least 1 character"
