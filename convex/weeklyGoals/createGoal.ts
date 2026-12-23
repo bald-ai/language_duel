@@ -6,7 +6,6 @@ import {
   createNotification,
   scheduleNotificationEmail,
 } from "../notificationHelpers";
-import { WeeklyGoalRuleViolation } from "../../lib/weeklyGoals";
 import { shouldIncludeGoal } from "./readModels";
 
 export async function handleCreateSharedGoal(
@@ -117,7 +116,7 @@ export async function handleCreateSoloGoal(ctx: MutationCtx) {
     .collect();
 
   if (existingSoloGoals.some((goal) => shouldIncludeGoal(goal, now))) {
-    throw new WeeklyGoalRuleViolation("INVALID_STATE", "You already have an active solo goal");
+    throw new ConvexError({ code: "INVALID_STATE", message: "You already have an active solo goal" });
   }
 
   return await ctx.db.insert("weeklyGoals", {
