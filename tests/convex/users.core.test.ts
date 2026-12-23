@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { consumeCredits } from "@/convex/credits";
+import { isUserOnline } from "@/convex/helpers/users";
 import {
   getCurrentUser,
-  isUserOnline,
   searchUsers,
   syncUser,
   updateNickname,
@@ -22,6 +22,7 @@ import {
   insertRow,
   patchRow,
 } from "./testUtils/inMemoryDb";
+import { MAX_USERS_QUERY } from "@/convex/constants";
 import { NICKNAME_ERRORS } from "@/lib/users/constants";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -213,6 +214,19 @@ describe("users core handlers", () => {
     const result = await callConvex(searchUsers, createCtx(db, "clerk_1"), { searchTerm: "Alex#1234" });
 
     expect(result.map((user: { _id: Id<"users"> }) => user._id)).toEqual(["user_2"]);
+  });
+
+  it("searchUsers finds an exact handle beyond the prefix-scan limit", async () => {
+    const db = new InMemoryDb();
+    db.users.push(userDoc());
+    for (let index = 2; index <= MAX_USERS_QUERY + 1; index += 1) {
+      db.users.push(userDoc({ _id: `user_${index}` as Id<"users">, clerkId: `clerk_${index}`, nickname: "Someone" }));
+    }
+    db.users.push(userDoc({ _id: "late_user" as Id<"users">, clerkId: "clerk_late", nickname: "Alex", discriminator: 1234 }));
+
+    const result = await callConvex(searchUsers, createCtx(db, "clerk_1"), { searchTerm: "Alex#1234" });
+
+    expect(result.map((user: { _id: Id<"users"> }) => user._id)).toEqual(["late_user"]);
   });
 
   it("searchUsers marks friend and pending states", async () => {

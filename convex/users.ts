@@ -31,8 +31,6 @@ import {
 } from "../lib/credits/constants";
 import { DEFAULT_TTS_PROVIDER, type TtsProvider } from "../lib/tts/providers";
 
-export { isUserOnline } from "./helpers/users";
-
 // Public user profile (no sensitive fields)
 export type PublicUser = {
   _id: Id<"users">;
@@ -188,6 +186,19 @@ export const updateNickname = mutation({
   },
 });
 
+async function findUsersByHandle(
+  ctx: QueryCtx,
+  nickname: string,
+  discriminator: number,
+) {
+  return await ctx.db
+    .query("users")
+    .withIndex("by_nickname_discriminator", (q) =>
+      q.eq("nickname", nickname).eq("discriminator", discriminator),
+    )
+    .collect();
+}
+
 /**
  * Search users by exact padded handle (nickname#1234) or strict nickname prefix.
  */
@@ -203,36 +214,22 @@ export const searchUsers = query({
     if (!searchTerm) return [];
 
     const nicknameMatch = searchTerm.match(/^([A-Za-z0-9_]+)#(\d{4})$/);
-    const nicknamePrefix = searchTerm.match(/^[A-Za-z0-9_]{3,}$/)
-      ? searchTerm.toLowerCase()
-      : null;
+    const isNicknamePrefix = /^[A-Za-z0-9_]{3,}$/.test(searchTerm);
 
-    if (!nicknameMatch && !nicknamePrefix) {
+    if (!nicknameMatch && !isNicknamePrefix) {
       return [];
     }
 
-    const users = await ctx.db.query("users").take(MAX_USERS_QUERY);
+    const matchingUsers = nicknameMatch
+      ? await findUsersByHandle(ctx, nicknameMatch[1], parseInt(nicknameMatch[2], 10))
+      : (await ctx.db.query("users").take(MAX_USERS_QUERY)).filter((u) =>
+          u.nickname.toLowerCase().startsWith(searchTerm.toLowerCase()),
+        );
 
     const relationshipMap = await getRelationshipMapForUser(ctx, auth.user._id);
 
-    return users
-      .filter((u) => {
-        // Exclude current user
-        if (u._id === auth.user._id) return false;
-
-        if (nicknameMatch) {
-          const [, nickname, discriminator] = nicknameMatch;
-          return (
-            u.nickname === nickname &&
-            u.discriminator === parseInt(discriminator, 10)
-          );
-        }
-
-        return Boolean(
-          nicknamePrefix &&
-          u.nickname.toLowerCase().startsWith(nicknamePrefix),
-        );
-      })
+    return matchingUsers
+      .filter((u) => u._id !== auth.user._id)
       .slice(0, MAX_USER_SEARCH_RESULTS)
       .map((u) => ({
         _id: u._id,
