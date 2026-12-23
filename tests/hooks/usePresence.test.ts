@@ -37,12 +37,12 @@ describe("presence owner", () => {
     update.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
     const hook = renderHook(() => usePresence());
     await act(async () => {
-      await hook.result.current.updatePresence();
+      document.dispatchEvent(new Event("visibilitychange"));
       await vi.advanceTimersByTimeAsync(30000);
     });
     expect(update).toHaveBeenCalledTimes(1);
     await act(async () => { finish(); });
-    await act(async () => { await hook.result.current.updatePresence(); });
+    await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
     expect(update).toHaveBeenCalledTimes(2);
     hook.unmount();
   });
