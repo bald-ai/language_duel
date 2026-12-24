@@ -106,6 +106,23 @@ describe("Spanish words keep their own rules", () => {
     expect(answerIssues("rojos", "adjectives", "es").join()).toContain("plural");
   });
 
+  it("accepts adverbs that end like a plural", () => {
+    for (const adverb of ["más", "menos", "lejos", "detrás", "además", "quizás", "apenas"]) {
+      expect(answerIssues(adverb, "adverbs", "es")).toEqual([]);
+      expect(wrongAnswerIssues(adverb, "adverbs", "es")).toEqual([]);
+    }
+  });
+
+  it("accepts reflexive infinitives, which French and German themes can ask for", () => {
+    for (const verb of ["lavarse", "ponerse(Irr)", "irse(Irr)", "reírse(Irr)"]) {
+      expect(answerIssues(verb, "verbs", "es")).toEqual([]);
+    }
+    expect(wrongAnswerIssues("peinarse", "verbs", "es")).toEqual([]);
+    for (const verb of ["lavase", "se lava", "clase"]) {
+      expect(answerIssues(verb, "verbs", "es").join()).toContain("a Spanish infinitive");
+    }
+  });
+
   it("does not take a French or German article", () => {
     expect(answerIssues("le livre", "nouns", "es")).toHaveLength(1);
     expect(answerIssues("der Tisch", "nouns", "es")).toHaveLength(1);

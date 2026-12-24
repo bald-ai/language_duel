@@ -35,7 +35,10 @@ function getDefiniteArticle(value: string, language: LearningLanguage): string |
 }
 
 const INFINITIVE_RULES: Record<LearningLanguage, { endings: readonly string[]; description: string }> = {
-  es: { endings: ["ar", "er", "ir"], description: "a Spanish infinitive ending in -ar, -er, or -ir" },
+  es: {
+    endings: ["ar", "er", "ir", "arse", "erse", "irse"],
+    description: "a Spanish infinitive ending in -ar, -er, or -ir, with -se if it is reflexive",
+  },
   fr: { endings: ["er", "ir", "re"], description: "a French infinitive ending in -er, -ir, -oir, or -re" },
   de: { endings: ["n"], description: "a German infinitive ending in -n" },
 };
@@ -46,12 +49,13 @@ function looksLikeInfinitive(value: string, language: LearningLanguage): boolean
 }
 
 /**
- * Only Spanish plurals are recognizable by their ending. French masculine
+ * Only Spanish adjectives show a plural by their ending. Adverbs have no plural,
+ * and everyday ones end the same way ("más", "lejos", "detrás"). French masculine
  * singulars can end in -s or -x ("gris", "heureux") and German adjectives have
  * no plural of their own.
  */
-function hasObviousPluralForm(value: string, language: LearningLanguage): boolean {
-  if (language !== "es") return false;
+function hasObviousPluralForm(value: string, wordType: WordType, language: LearningLanguage): boolean {
+  if (language !== "es" || wordType !== "adjectives") return false;
   return normalizeForComparison(value)
     .split(/\s+/)
     .some((token) => token.endsWith("os") || token.endsWith("as"));
@@ -136,12 +140,17 @@ function validateVerbValue(
   return issues;
 }
 
-function validateModifierValue(value: string, language: LearningLanguage, fieldLabel: string): string[] {
+function validateModifierValue(
+  value: string,
+  wordType: WordType,
+  language: LearningLanguage,
+  fieldLabel: string
+): string[] {
   const issues: string[] = [];
   if (hasCorrectAnswerMarker(value)) {
     issues.push(`${fieldLabel} must not include the "(Irr)" or "*" marker.`);
   }
-  if (hasObviousPluralForm(value, language)) {
+  if (hasObviousPluralForm(value, wordType, language)) {
     issues.push(`${fieldLabel} must not use an obvious plural form.`);
   }
   if (LEARNING_LANGUAGE_CONFIG[language].capitalizesNouns && startsWithCapital(value)) {
@@ -160,7 +169,7 @@ function validateWordTypeAnswerValue(params: WordTypeValue): string[] {
     getDefiniteArticle(value, language) === null ? [] : [`${fieldLabel} must not include an article.`];
   return [...issues, ...(wordType === "verbs"
     ? validateVerbValue(value, language, role, label, fieldLabel)
-    : validateModifierValue(value, language, fieldLabel))];
+    : validateModifierValue(value, wordType, language, fieldLabel))];
 }
 
 export function validateGeneratedTheme(

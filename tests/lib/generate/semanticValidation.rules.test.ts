@@ -45,12 +45,12 @@ describe("generated theme semantic validation", () => {
     expect(issues.join("\n")).toContain("Candidate 2: wrong answers must contain");
   });
 
-  it("rejects plural-looking adjective and adverb answers", () => {
+  it("rejects plural-looking adjectives as answers and as wrong answers", () => {
     expect(validateGeneratedAnswer("fast", "rapidos", [], "adjectives", "es").join("\n")).toContain(
       "must not use an obvious plural form"
     );
     expect(
-      validateGeneratedWrongAnswer("quickly", "rapidamente", [], 0, "lentas", "adverbs", "es").join("\n")
+      validateGeneratedWrongAnswer("fast", "rapido", [], 0, "lentas", "adjectives", "es").join("\n")
     ).toContain("must not use an obvious plural form");
   });
 
