@@ -198,7 +198,7 @@ Weekly goal lifecycle:
 
 ## Risks And Active Decisions
 
-- French and German recordings are unverified. Both TTS providers get plain text without a language setting, and the default Resemble voice and preset were set up for Spanish. Listen to a few before relying on them.
+- French and German recordings are unverified. Both TTS providers get plain text without a language setting, and the default Resemble voice and preset were set up for Spanish. ElevenLabs documents `language_code` as not supported for `eleven_multilingual_v2`, the model used here. Resemble documents SSML with `xml:lang` for its separate `/synthesize` endpoint, and `<lang>` only if the voice supports the language. It does not say whether the clips endpoint used here accepts markup. Its older voice models have reached end of life, and voices not upgraded to Resemble Ultra can no longer generate audio. Check the configured voice in the Resemble account, for Spanish too. Listen to a few recordings before relying on them. If a language setting is added later, add the language to the live clip cache key in `hooks/useTTS.ts` too: "la radio" is spelled the same in Spanish and French.
 - The French and German prompts and rules are covered by tests with fixed model answers, not by a run against the real model.
 - Product positioning is still unsettled. The current experience is more collaborative than the name "Language Duel" suggests.
 - Naming tension matters: some code and UI language still lean competitive, while the broader product thesis is moving toward learning together.
