@@ -14,7 +14,7 @@ import type { PlayerLanguages } from "@/lib/duel/decks";
 import { ChallengeRespondSurface } from "./ChallengeRespondSurface";
 import { OpponentSelector } from "./OpponentSelector";
 import { DifficultySelector } from "./DifficultySelector";
-import { CheckmarkIcon } from "./CheckmarkIcon";
+import { BackIcon, CloseIcon, translucent, WizardProgress } from "./WizardParts";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { formatVisibleUser } from "@/lib/userDisplay";
 import { DUEL_DIFFICULTY_OPTIONS, DUEL_MODE_OPTIONS } from "./challengeOptions";
@@ -65,10 +65,6 @@ const STEP_LABEL: Record<WizardStep, string> = {
 
 const stepPromptClassName =
   "mb-5 text-center text-xs font-bold uppercase tracking-widest";
-
-function translucent(color: string, percentage: number) {
-  return `color-mix(in srgb, ${color} ${percentage}%, transparent)`;
-}
 
 export function ChallengeModal({
   users,
@@ -173,7 +169,12 @@ export function ChallengeModal({
               className="flex-shrink-0 px-7 py-5"
               style={{ backgroundColor: translucent(colors.text.muted, 4) }}
             >
-              <WizardProgress steps={steps} activeStep={activeStep} colors={colors} />
+              <WizardProgress
+                steps={steps}
+                activeStep={activeStep}
+                labels={STEP_LABEL}
+                colors={colors}
+              />
             </div>
 
             <div
@@ -240,99 +241,6 @@ export function ChallengeModal({
       </div>
     </div>,
     document.body
-  );
-}
-
-function BackIcon() {
-  return (
-    <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M15 18l-6-6 6-6"
-        stroke="currentColor"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function CloseIcon() {
-  return (
-    <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M6 6l12 12M18 6L6 18"
-        stroke="currentColor"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function WizardProgress({
-  steps,
-  activeStep,
-  colors,
-}: {
-  steps: WizardStep[];
-  activeStep: WizardStep;
-  colors: ThemeColors;
-}) {
-  const activeIndex = steps.indexOf(activeStep);
-
-  return (
-    <div
-      className="grid items-start"
-      style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}
-      aria-label="Duel creation progress"
-    >
-      {steps.map((step, index) => {
-        const isDone = index < activeIndex;
-        const isActive = index === activeIndex;
-        const lineBeforeColor =
-          index <= activeIndex ? colors.primary.DEFAULT : translucent(colors.primary.DEFAULT, 24);
-        const lineAfterColor =
-          index < activeIndex ? colors.primary.DEFAULT : translucent(colors.primary.DEFAULT, 24);
-        const dotStyle = progressDotStyle(colors, isDone, isActive);
-
-        return (
-          <div
-            key={step}
-            className="relative grid min-w-0 justify-items-center gap-1.5 text-center"
-            aria-current={isActive ? "step" : undefined}
-          >
-            {index > 0 && (
-              <span
-                className="absolute left-0 top-[13px] h-0.5 w-1/2"
-                style={{ backgroundColor: lineBeforeColor }}
-                aria-hidden="true"
-              />
-            )}
-            {index < steps.length - 1 && (
-              <span
-                className="absolute right-0 top-[13px] h-0.5 w-1/2"
-                style={{ backgroundColor: lineAfterColor }}
-                aria-hidden="true"
-              />
-            )}
-            <span
-              className="relative z-10 grid h-7 w-7 place-items-center rounded-full border-2 text-xs font-black"
-              style={dotStyle}
-            >
-              {isDone ? <CheckmarkIcon /> : index + 1}
-            </span>
-            <span
-              className="max-w-full text-[10px] font-black uppercase leading-tight tracking-[0.04em]"
-              style={{ color: isActive ? colors.primary.dark : colors.text.muted }}
-            >
-              {STEP_LABEL[step]}
-            </span>
-          </div>
-        );
-      })}
-    </div>
   );
 }
 
@@ -542,28 +450,6 @@ function ReviewSummary({ args }: { args: StepBodyArgs }) {
       ))}
     </div>
   );
-}
-
-function progressDotStyle(colors: ThemeColors, isDone: boolean, isActive: boolean): CSSProperties {
-  return isDone
-          ? {
-              backgroundColor: colors.primary.DEFAULT,
-              borderColor: colors.primary.DEFAULT,
-              color: "#ffffff",
-            }
-          : isActive
-          ? {
-              backgroundColor: colors.cta.DEFAULT,
-              borderColor: colors.cta.DEFAULT,
-              color: "#ffffff",
-              boxShadow: `0 0 0 4px ${translucent(colors.cta.DEFAULT, 16)}`,
-            }
-          : {
-              backgroundColor: colors.background.elevated,
-              borderColor: translucent(colors.primary.DEFAULT, 35),
-              color: colors.text.muted,
-              boxShadow: "0 0 0 4px rgba(255, 255, 255, 0.9)",
-            };
 }
 
 function reviewOpponentLabel(isSelfSelected: boolean, selectedOpponent: LobbyUser | null): string {

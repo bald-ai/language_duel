@@ -19,7 +19,7 @@ import {
   requireFriendToChallenge,
 } from "./helpers/challengeRules";
 import { requireThemesReadyForLanguage } from "./helpers/languageReadiness";
-import { buildOwnWordsDuelSession } from "./helpers/ownWordsDuelSession";
+import { buildOwnWordsDuelSession, countOwnWordsRounds } from "./helpers/ownWordsDuelSession";
 import { resolveAccessibleThemes } from "./helpers/resolveAccessibleThemes";
 import { buildChallengeInvite } from "./helpers/sessionCreation";
 import { loadThemesByIds } from "./helpers/sessionItems";
@@ -29,7 +29,6 @@ import {
   dismissChallengeInviteNotificationsByChallengeId,
 } from "./notificationHelpers";
 import { duelDifficultyPresetValidator, learningLanguageValidator } from "./schema";
-import { countThemeRounds } from "../lib/duel/ownWords";
 import { resolveLearningLanguage } from "../lib/languages";
 import { summarizeThemes } from "../lib/sessionItems";
 import { isThemeReadyForLanguage } from "../lib/themes/languageVersions";
@@ -91,7 +90,7 @@ async function buildInvite(ctx: QueryCtx, challenge: Doc<"challenges">) {
     challenger: toUserSummary(challenger),
     challengerLanguage,
     challengerThemeNames: themes.map((theme) => theme.name),
-    challengerRounds: countThemeRounds(themes),
+    challengerRounds: countOwnWordsRounds(themes),
     // A theme can be deleted or get new words after the invite was sent.
     isChallengerReady:
       themes.length > 0 &&

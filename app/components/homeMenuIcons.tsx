@@ -25,6 +25,14 @@ export const DuelIcon = () => (
   </svg>
 );
 
+/** Two speech bubbles: each player brings their own words. */
+export const OwnWordsIcon = () => (
+  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="var(--color-cta-light)" strokeWidth={2}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M4 4h9a2 2 0 012 2v4a2 2 0 01-2 2H8l-3 3v-3H4a2 2 0 01-2-2V6a2 2 0 012-2z" />
+    <path strokeLinecap="round" strokeLinejoin="round" d="M18 10h2a2 2 0 012 2v4a2 2 0 01-2 2h-1v3l-3-3h-5a2 2 0 01-2-2" />
+  </svg>
+);
+
 export const ThemesIcon = () => (
   <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="var(--color-cta-light)" strokeWidth={2}>
     <path strokeLinecap="round" strokeLinejoin="round" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />

@@ -5,7 +5,9 @@ import { InviteLanguageChoice } from "@/app/components/InviteLanguageChoice";
 import type { LearningLanguage } from "@/lib/languages";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { formatVisibleUser } from "@/lib/userDisplay";
+import { OWN_WORDS_DUEL_NAME } from "@/lib/duel/ownWords";
 import { DUEL_MODE_LABELS } from "@/lib/duelMode";
+import { getLanguageName } from "@/lib/languages";
 import {
   isChallengeInvitePayload,
   isWeeklyGoalPayload,
@@ -49,6 +51,7 @@ export function ChallengeInviteCard({ notification, actions }: NotificationCardP
   const id = notification._id;
   const payload = notification.payload;
   if (!isChallengeInvitePayload(payload)) throw new Error("Challenge notification has an invalid payload");
+  if (payload.ownWords) return <OwnWordsInviteCard notification={notification} payload={payload} actions={actions} />;
   const themeName = payload.themeName;
   const language = pickedLanguage ?? payload.languages.opponent;
   return (
@@ -76,6 +79,48 @@ export function ChallengeInviteCard({ notification, actions }: NotificationCardP
             Accept
           </ActionButton>
           <ActionButton onClick={() => actions.declineChallenge(id)} variant="reject" dataTestId={`notification-${id}-decline-challenge`}>
+            Decline
+          </ActionButton>
+        </NotificationActions>
+      }
+    />
+  );
+}
+
+/** Accepting needs the viewer's own language and themes, so it opens a picker. */
+function OwnWordsInviteCard({
+  notification,
+  payload,
+  actions,
+}: NotificationCardProps & { payload: ChallengeInvitePayload }) {
+  const id = notification._id;
+  return (
+    <NotificationCardShell
+      notificationId={id}
+      icon={<SwordIcon />}
+      createdAt={notification.createdAt}
+      message={
+        <>
+          {formatVisibleUser(notification.fromUser)} challenged you to an {OWN_WORDS_DUEL_NAME}. They play{" "}
+          <span className="font-semibold">{payload.themeName}</span> in{" "}
+          {getLanguageName(payload.languages.challenger)}, you play your own words.
+          <ChallengeInviteChips payload={payload} />
+        </>
+      }
+      actions={
+        <NotificationActions>
+          <ActionButton
+            onClick={() => actions.pickOwnWords(payload.challengeId)}
+            variant="accept"
+            dataTestId={`notification-${id}-pick-own-words`}
+          >
+            Pick your words
+          </ActionButton>
+          <ActionButton
+            onClick={() => actions.declineChallenge(id)}
+            variant="reject"
+            dataTestId={`notification-${id}-decline-challenge`}
+          >
             Decline
           </ActionButton>
         </NotificationActions>

@@ -5,6 +5,7 @@ import { PVP_HINT_ELIMINATION_PICKS } from "@/lib/hintPool/constants";
 import {
   getPartnerAnswer,
   getRevealedAnswerText,
+  isOwnWordsView,
   requireWordQuestion,
   requireWordSessionItem,
 } from "./duelSessionTypes";
@@ -37,6 +38,8 @@ export function deriveHintFlags(args: {
   eliminatedOptions: string[];
   myRole: DuelRole;
   theirRole: DuelRole;
+  /** In own-words duels the game removes the options, so the helper picks none. */
+  gameEliminates?: boolean;
 }): DuelHintFlags {
   if (args.isPve) {
     return {
@@ -54,7 +57,7 @@ export function deriveHintFlags(args: {
   const theyRequestedHint = args.hintRequestedBy === args.theirRole;
   const canOfferHint = args.hasAnswered && theyRequestedHint;
   const canAcceptHint = canOfferHint && !args.hintAccepted;
-  const isHintProvider = canOfferHint && !!args.hintAccepted;
+  const isHintProvider = canOfferHint && !!args.hintAccepted && !args.gameEliminates;
   const canEliminate =
     isHintProvider && args.eliminatedOptions.length < PVP_HINT_ELIMINATION_PICKS;
 
@@ -84,13 +87,15 @@ export function deriveScoreNames(
 
 /**
  * The opponent's pick, to mark on the viewer's own options. With different
- * languages it came from other options, so there is nothing to mark here and
- * `partnerAnswer` tells the story instead.
+ * languages or their own words it came from other options, so there is nothing to
+ * mark here and `partnerAnswer` tells the story instead.
  */
 export function getOpponentPickOnMyBoard(
-  duel: Pick<ViewerSafeDuel, "viewerLanguage" | "partnerLanguage">,
+  duel: Pick<ViewerSafeDuel, "viewerLanguage" | "partnerLanguage"> &
+    Partial<Pick<ViewerSafeDuel, "ownWordsRounds">>,
   theirLastAnswer: string | null | undefined
 ): string | null {
+  if (isOwnWordsView(duel)) return null;
   return duel.viewerLanguage === duel.partnerLanguage ? (theirLastAnswer ?? null) : null;
 }
 

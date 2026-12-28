@@ -6,8 +6,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { useSyncUser } from "@/hooks/useSyncUser";
 import { useChallengeLobby } from "@/hooks/useChallengeLobby";
+import { useOwnWordsLobby } from "@/hooks/useOwnWordsLobby";
 import { useSoloDeepLink } from "@/hooks/useSoloDeepLink";
 import { LearningLanguageSetting } from "@/app/components/LearningLanguageSetting";
+import { OWN_WORDS_DUEL_NAME } from "@/lib/duel/ownWords";
 import { resolveLearningLanguage } from "@/lib/languages";
 import { MenuButton } from "@/app/components/MenuButton";
 import { ThemedPage } from "@/app/components/ThemedPage";
@@ -16,6 +18,7 @@ import { AuthButtons, LeftNavButtons } from "@/app/components/auth";
 import {
   SoloIcon,
   DuelIcon,
+  OwnWordsIcon,
   ThemesIcon,
   MockFeaturesIcon,
   OnlineMockIcon,
@@ -37,6 +40,10 @@ function HomeChrome({ flash }: { flash?: boolean }) {
 
 const ChallengeLobbyModals = dynamic(
   () => import("@/hooks/ChallengeLobbyModals").then((mod) => mod.ChallengeLobbyModals),
+  { loading: () => null }
+);
+const OwnWordsLobbyModals = dynamic(
+  () => import("@/hooks/OwnWordsLobbyModals").then((mod) => mod.OwnWordsLobbyModals),
   { loading: () => null }
 );
 const SoloPracticeModal = dynamic(
@@ -73,6 +80,7 @@ export default function Home() {
 
   const searchParams = useSearchParams();
   const lobby = useChallengeLobby();
+  const ownWordsLobby = useOwnWordsLobby();
   const handledSoloDeepLinkRef = useRef<string | null>(null);
   const { openSoloPracticeModal } = lobby;
 
@@ -192,6 +200,13 @@ export default function Home() {
                 </MenuButton>
               </div>
 
+              <div className="animate-slide-up delay-400">
+                <MenuButton onClick={() => guardAuth(ownWordsLobby.openCreate)} dataTestId="home-own-words-duel">
+                  <OwnWordsIcon />
+                  {OWN_WORDS_DUEL_NAME}
+                </MenuButton>
+              </div>
+
               <div className="animate-slide-up delay-500">
                 <MenuButton onClick={() => guardAuth(() => router.push("/themes"))} dataTestId="home-manage-themes">
                   <ThemesIcon />
@@ -222,6 +237,7 @@ export default function Home() {
       </main>
 
       <ChallengeLobbyModals lobby={lobby} />
+      <OwnWordsLobbyModals lobby={ownWordsLobby} />
 
       {lobby.showSoloPracticeModal && (
         <SoloPracticeModal

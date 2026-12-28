@@ -18,6 +18,7 @@ export interface NotificationCardActions {
   rejectFriendRequest: (notificationId: Id<"notifications">) => void;
   acceptChallenge: (notificationId: Id<"notifications">, language: LearningLanguage) => void;
   declineChallenge: (notificationId: Id<"notifications">) => void;
+  pickOwnWords: (challengeId: Id<"challenges">) => void;
   viewWeeklyGoal: () => void;
   declineWeeklyGoal: (notificationId: Id<"notifications">) => void;
   dismissWeeklyGoal: (notificationId: Id<"notifications">) => void;

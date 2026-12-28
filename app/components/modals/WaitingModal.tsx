@@ -7,14 +7,19 @@ import { outlineButtonClassName } from "./modalButtonStyles";
 interface WaitingModalProps {
   isCancelling: boolean;
   onCancel: () => void;
+  message?: string;
 }
 
-export function WaitingModal({ isCancelling, onCancel }: WaitingModalProps) {
+export function WaitingModal({
+  isCancelling,
+  onCancel,
+  message = "Your duel invite has been sent. Waiting for the other player to accept.",
+}: WaitingModalProps) {
   const colors = useAppearanceColors();
   return (
     <ModalShell title="Waiting for opponent...">
       <p className="mb-4 text-sm text-center" style={{ color: colors.text.muted }}>
-        Your duel invite has been sent. Waiting for the other player to accept.
+        {message}
       </p>
       <div
         className="animate-spin rounded-full h-10 w-10 border-b-2 mx-auto mb-5"

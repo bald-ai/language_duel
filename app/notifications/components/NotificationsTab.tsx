@@ -1,4 +1,6 @@
 "use client";
+import { useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useAppearanceColors } from "@/app/components/AppearanceProvider";
 import { getErrorMessage } from "@/lib/errors";
@@ -8,6 +10,11 @@ import { toast } from "sonner";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { LearningLanguage } from "@/lib/languages";
 import { themeCountLabel, type NotificationCardActions } from "./notificationCardModel";
+
+const OwnWordsInviteModal = dynamic(
+    () => import("@/app/components/modals/OwnWordsInviteModal").then((mod) => mod.OwnWordsInviteModal),
+    { loading: () => null }
+);
 
 interface NotificationsTabProps {
     onClose: () => void;
@@ -24,6 +31,7 @@ export function NotificationsTab({ onClose }: NotificationsTabProps) {
   const colors = useAppearanceColors();
     const router = useRouter();
     const { notifications, isLoading, actions } = useNotifications();
+    const [ownWordsChallengeId, setOwnWordsChallengeId] = useState<Id<"challenges"> | null>(null);
 
     const handleAcceptFriendRequest = async (notificationId: Id<"notifications">) => {
         try {
@@ -116,6 +124,7 @@ export function NotificationsTab({ onClose }: NotificationsTabProps) {
         rejectFriendRequest: handleRejectFriendRequest,
         acceptChallenge: handleAcceptChallenge,
         declineChallenge: handleDeclineChallenge,
+        pickOwnWords: setOwnWordsChallengeId,
         viewWeeklyGoal: handleViewWeeklyGoal,
         declineWeeklyGoal: handleDeclineWeeklyGoalInvitation,
         dismissWeeklyGoal: handleDismissWeeklyGoal,
@@ -132,6 +141,11 @@ export function NotificationsTab({ onClose }: NotificationsTabProps) {
                 />
             </div>
         );
+    }
+
+    // Outlives its notification, which disappears as soon as the challenge is accepted.
+    if (ownWordsChallengeId) {
+        return <OwnWordsInviteModal challengeId={ownWordsChallengeId} onClose={onClose} />;
     }
 
     if (notifications.length === 0) {

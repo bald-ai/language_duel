@@ -20,6 +20,7 @@ import {
   formatRoundCounts,
   getSharedRounds,
   getTotalRounds,
+  type RoundCounts,
 } from "../../lib/duel/ownWords";
 import type { LearningLanguage } from "../../lib/languages";
 import {
@@ -30,6 +31,7 @@ import {
   type SessionThemeInput,
 } from "../../lib/sessionItems";
 import { normalizeEnglishPrompt } from "../../lib/stringUtils";
+import { getThemeItemCount } from "../../lib/themes/themeContent";
 
 const OWN_WORDS_DUEL_MODE = "pvp";
 
@@ -70,12 +72,19 @@ function buildRounds(challengerItems: SessionItem[], opponentItems: SessionItem[
   );
 }
 
+/** How many words and sentences these themes bring to an own-words duel. */
+export function countOwnWordsRounds(themes: readonly SessionThemeInput[]): RoundCounts {
+  return countThemeRounds(
+    themes.map((theme) => ({ contentType: theme.contentType, itemCount: getThemeItemCount(theme) }))
+  );
+}
+
 function requireSharedRounds(
   challengerThemes: SessionThemeInput[],
   opponentThemes: SessionThemeInput[]
 ) {
-  const challengerRounds = countThemeRounds(challengerThemes);
-  const opponentRounds = countThemeRounds(opponentThemes);
+  const challengerRounds = countOwnWordsRounds(challengerThemes);
+  const opponentRounds = countOwnWordsRounds(opponentThemes);
   if (getTotalRounds(getSharedRounds(challengerRounds, opponentRounds)) > 0) return;
   throw new ConvexError({
     code: "INVALID_INPUT",

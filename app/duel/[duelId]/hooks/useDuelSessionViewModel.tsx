@@ -8,6 +8,8 @@ import { NONE_OF_ABOVE } from "@/lib/answerShuffle";
 import { getLanguageName } from "@/lib/languages";
 import { forRole } from "@/lib/duelRole";
 import { LanguageComparison } from "@/app/game/components/duel/LanguageComparison";
+import { OwnWordsResults } from "@/app/game/components/duel/OwnWordsResults";
+import { PVP_HINT_ELIMINATION_PICKS } from "@/lib/hintPool/constants";
 import { getScoreboardLanguages } from "@/app/game/components/duel/Scoreboard";
 import { MAX_SABOTAGES } from "@/lib/sabotage/constants";
 import type { DuelViewProps, FrozenData } from "../components/DuelView";
@@ -18,6 +20,7 @@ import {
 } from "./duelViewModelHelpers";
 import {
   getRevealedAnswerText,
+  isOwnWordsView,
   isWordQuestion,
   requireWordQuestion,
   requireWordSessionItem,
@@ -156,6 +159,7 @@ export function useDuelSessionViewModel({
   const isRoundOver = !currentSessionWord;
 
   const isPve = duel.duelMode === "pve";
+  const isOwnWords = isOwnWordsView(duel);
 
   const hasAnswered = getHasAnsweredForIndex(index, myAnswered);
   const eliminatedOptions = duel.eliminatedOptions || [];
@@ -191,7 +195,10 @@ export function useDuelSessionViewModel({
     eliminatedOptions,
     myRole: viewerRole,
     theirRole,
+    gameEliminates: isOwnWords,
   });
+  // The helper is not shown which options the game removed, only that it did.
+  const gaveOwnWordsHint = isOwnWords && hints.theyRequestedHint && hints.hintAccepted;
   const handleConfirmAnswer = () => {
     if (!selectedAnswer) return;
     void actions.submitAnswer(selectedAnswer, index);
@@ -264,7 +271,9 @@ export function useDuelSessionViewModel({
     },
     hints: {
       ...hints,
-      eliminatedOptionsCount: eliminatedOptions.length,
+      eliminatedOptionsCount: gaveOwnWordsHint
+        ? PVP_HINT_ELIMINATION_PICKS
+        : eliminatedOptions.length,
       pool: {
         usedHints: hintPool.usedHints,
         usedCount: hintPool.usedCount,
@@ -287,7 +296,11 @@ export function useDuelSessionViewModel({
       livesRemaining: duel.livesRemaining,
       livesTotal: duel.livesTotal,
       languages: getScoreboardLanguages(duel),
-      comparison: <LanguageComparison duel={duel} theirName={theirName} />,
+      comparison: isOwnWords ? (
+        <OwnWordsResults duel={duel} theirName={theirName} />
+      ) : (
+        <LanguageComparison duel={duel} theirName={theirName} />
+      ),
     },
     actions: {
       onPauseCountdown: actions.pauseCountdown,

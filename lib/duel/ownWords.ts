@@ -8,8 +8,7 @@
  * with more gets a random selection, so nobody has to answer extra rounds.
  */
 
-import type { ThemeItems } from "../themes/languageVersions";
-import { getThemeItems } from "../themes/languageVersions";
+import type { ThemeContentType } from "../themes/sentenceTypes";
 
 export const OWN_WORDS_DUEL_NAME = "Own Words Duel";
 
@@ -19,11 +18,13 @@ export interface RoundCounts {
   sentences: number;
 }
 
-export function countThemeRounds(themes: readonly ThemeItems[]): RoundCounts {
-  const countItems = (contentType: ThemeItems["contentType"]) =>
+export function countThemeRounds(
+  themes: ReadonlyArray<{ contentType: ThemeContentType; itemCount: number }>
+): RoundCounts {
+  const countItems = (contentType: ThemeContentType) =>
     themes
       .filter((theme) => theme.contentType === contentType)
-      .reduce((total, theme) => total + getThemeItems(theme).length, 0);
+      .reduce((total, theme) => total + theme.itemCount, 0);
   return { words: countItems("word"), sentences: countItems("sentence") };
 }
 
@@ -45,4 +46,39 @@ export function formatRoundCounts({ words, sentences }: RoundCounts): string {
   if (words > 0) parts.push(`${words} ${words === 1 ? "word" : "words"}`);
   if (sentences > 0) parts.push(`${sentences} ${sentences === 1 ? "sentence" : "sentences"}`);
   return parts.join(" and ") || "nothing";
+}
+
+/**
+ * What a player should know about the rounds while they pick their themes. It
+ * only mentions left-out items when there are any.
+ */
+export function describeSharedRounds(
+  mine: RoundCounts,
+  theirs: RoundCounts,
+  theirName: string
+): { canPlay: boolean; text: string } {
+  if (getTotalRounds(mine) === 0) {
+    return { canPlay: false, text: `${theirName} brings ${formatRoundCounts(theirs)}. What do you bring?` };
+  }
+  const total = getTotalRounds(getSharedRounds(mine, theirs));
+  if (total === 0) {
+    const kind = theirs.words > 0 ? "word" : "sentence";
+    return {
+      canPlay: false,
+      text: `${theirName} only brings ${kind}s, so pick a ${kind} theme to play together.`,
+    };
+  }
+  const rounds = `${total} ${total === 1 ? "round" : "rounds"} each.`;
+  const leavesMineOut = getTotalRounds(mine) > total;
+  const leavesTheirsOut = getTotalRounds(theirs) > total;
+  if (leavesMineOut && leavesTheirsOut) {
+    return { canPlay: true, text: `${rounds} Some of yours and some of theirs are left out to keep it even.` };
+  }
+  if (leavesMineOut) {
+    return { canPlay: true, text: `${rounds} You bring more, so a random ${total} of yours are used.` };
+  }
+  if (leavesTheirsOut) {
+    return { canPlay: true, text: `${rounds} ${theirName} brings more, so a random ${total} of theirs are used.` };
+  }
+  return { canPlay: true, text: rounds };
 }

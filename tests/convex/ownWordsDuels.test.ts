@@ -197,10 +197,10 @@ describe("playing with your own words", () => {
     expect(await game.view("opponent")).toMatchObject({ opponentSabotage: { effect: "sticky" } });
   });
 
-  it("names both players' themes", async () => {
+  it("only names the viewer's own themes", async () => {
     const game = await startWordDuel({ languages: ["es", "fr"] });
-    const forAlice = await game.act<{ themeSummary: string; partnerThemeSummary: string }>("challenger", getDuel);
-    expect(forAlice).toMatchObject({ themeSummary: "TRAVEL", partnerThemeSummary: "KITCHEN" });
+    const forAlice = await game.act("challenger", getDuel);
+    expect(forAlice).toMatchObject({ themeSummary: "TRAVEL", themes: [{ name: "TRAVEL" }] });
   });
 });
 

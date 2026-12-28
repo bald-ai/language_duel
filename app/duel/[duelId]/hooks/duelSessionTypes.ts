@@ -22,25 +22,44 @@ export type ViewerSafeSentenceQuestion = Extract<ViewerSafeDuelQuestion, { kind:
 export type ViewerSafeWordSessionItem = Extract<RawSessionItem, { kind: "word" }>;
 export type ViewerSafeSentenceSessionItem = Extract<RawSessionItem, { kind: "sentence" }>;
 
-/** The partner's side of a finished round in a mixed-language duel. */
+/** The partner's side of a finished round in a mixed-language or own-words duel. */
 export interface PartnerAnswer {
   name: string;
   language: LearningLanguage;
   text: string;
   /** Null when the round's result isn't known, such as after a page reload. */
   isCorrect: boolean | null;
+  /** What the partner was asked. Only set in own-words duels, where it differs. */
+  prompt?: string;
+}
+
+/** Whether each player answers their own words, so the boards have nothing in common. */
+export function isOwnWordsView(duel: Partial<Pick<ViewerSafeDuel, "ownWordsRounds">>): boolean {
+  return Boolean(duel.ownWordsRounds);
 }
 
 /**
- * The partner's answer at a position, or null while it is hidden or when both
- * players learn the same language.
+ * The partner's answer at a position. Null while it is hidden, or when both
+ * players got the same item in the same language.
  */
 export function getPartnerAnswer(
-  duel: Pick<ViewerSafeDuel, "partnerAnswers" | "partnerLanguage" | "itemOrder">,
+  duel: Pick<ViewerSafeDuel, "partnerAnswers" | "partnerLanguage" | "itemOrder"> &
+    Partial<Pick<ViewerSafeDuel, "ownWordsRounds">>,
   position: number,
   partnerName: string,
   isCorrect: boolean | null
 ): PartnerAnswer | null {
+  const ownWordsRound = duel.ownWordsRounds?.[position];
+  if (ownWordsRound) {
+    const { prompt, answer, isCorrect: partnerWasRight } = ownWordsRound.partner;
+    return {
+      name: partnerName,
+      language: duel.partnerLanguage,
+      text: answer,
+      isCorrect: partnerWasRight,
+      prompt,
+    };
+  }
   const text = duel.partnerAnswers?.[duel.itemOrder[position]];
   if (!text) return null;
   return { name: partnerName, language: duel.partnerLanguage, text, isCorrect };
