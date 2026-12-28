@@ -42,7 +42,7 @@ export function OwnWordsLobbyModals({ lobby }: { lobby: ReturnType<typeof useOwn
         <WaitingModal
           isCancelling={lobby.isCancelling}
           onCancel={() => void lobby.cancelWaiting()}
-          message="Challenge sent. The duel starts as soon as your friend has picked their words."
+          message="Keep this screen open. The duel starts as soon as your friend has picked their words."
         />
       );
   }

@@ -254,8 +254,8 @@ function Review({
         </div>
       ))}
       <p className="mt-4 text-center text-sm" style={{ color: colors.text.muted }}>
-        {friendName} picks their own language and words. If one of you brings fewer, that sets the
-        number of rounds.
+        {friendName} picks their own language and themes. Words play against words and sentences
+        against sentences. Whoever brings fewer sets the number of rounds.
       </p>
     </div>
   );

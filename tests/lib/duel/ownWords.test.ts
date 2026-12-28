@@ -64,6 +64,20 @@ describe("describeSharedRounds", () => {
       "4 rounds each. Alice brings more, so a random 4 of theirs are used.",
     ],
     [
+      "sentences the friend can't answer",
+      { words: 8, sentences: 3 },
+      words(8),
+      true,
+      "8 rounds each. Alice brings no sentences, so yours are left out.",
+    ],
+    [
+      "sentences only the friend brings",
+      words(5),
+      { words: 8, sentences: 2 },
+      true,
+      "5 rounds each. You bring no sentences, so theirs are left out.",
+    ],
+    [
       "more words but fewer sentences",
       { words: 8, sentences: 2 },
       { words: 5, sentences: 3 },

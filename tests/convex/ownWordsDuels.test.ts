@@ -148,6 +148,28 @@ describe("playing with your own words", () => {
     expect(positionOf("challenger")).toBe(positionOf("opponent"));
   });
 
+  it("plays a shared word before a player's second copy of it", async () => {
+    // Alice's two themes overlap. Her extra copy must not reveal Bob's word early.
+    const [shared, ...others] = MULTILINGUAL_WORDS;
+    const aliceThemes = ["TRAVEL", "TRIPS", "TOURS"].map((name) =>
+      table.addWordTheme([shared, ...makeWords(name.toLowerCase(), 1, "fr")], name)
+    );
+    const bobTheme = table.addWordTheme(
+      [...others, ...makeWords("kitchen", 5, "fr"), shared],
+      "TOWN",
+      table.bob
+    );
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const challengeId = await table.inviteOwnWords(aliceThemes, "fr");
+      const game = await table.acceptOwnWords(challengeId, [bobTheme], "fr");
+      const firstRoundWithShared = (role: "challenger" | "opponent") =>
+        getPlayerDeck(game.stored, role).sessionItems.findIndex(
+          (item) => item.kind === "word" && item.word === shared.word
+        );
+      expect(firstRoundWithShared("challenger")).toBe(firstRoundWithShared("opponent"));
+    }
+  });
+
   it("shows both sides of a round once both have answered, and keeps them for the results", async () => {
     const game = await startWordDuel({ languages: ["es", "fr"], counts: [2, 2] });
 

@@ -76,4 +76,37 @@ describe("the reveal of an answered word", () => {
 
     expect(screen.getByText(revealed).style.borderColor).toBe(colors.status.success.DEFAULT);
   });
+
+  it("puts the partner's own word above the options, where a small phone shows it", () => {
+    const { open, answered } = wordRound("der Hund", "de");
+    const ownWordsRounds = [
+      {
+        viewer: { prompt: "prompt", answer: "der Hund", pickedOption: "der Hund", isCorrect: true },
+        partner: { prompt: "knife", answer: "el cuchillo", pickedOption: "el tenedor", isCorrect: false },
+      },
+    ];
+    const view = render(
+      <DuelSession {...PLAYERS} duel={{ ...open, ownWordsRounds: [] }} viewerRole="challenger" />
+    );
+    fireEvent.click(screen.getByText("der Hund"));
+    fireEvent.click(screen.getByTestId("duel-confirm"));
+    expect(screen.queryByTestId("partner-answer")).not.toBeInTheDocument();
+    // Both have answered, so the duel moves on while this round is still shown.
+    const roundOver = {
+      ...answered,
+      ownWordsRounds,
+      sessionItems: [...answered.sessionItems, ...open.sessionItems],
+      duelQuestions: [...answered.duelQuestions, ...open.duelQuestions],
+      itemOrder: [0, 1],
+      currentItemIndex: 1,
+      challengerAnswered: false,
+    };
+    view.rerender(<DuelSession {...PLAYERS} duel={roundOver} viewerRole="challenger" />);
+
+    const partnerLine = screen.getByTestId("partner-answer");
+    expect(partnerLine).toHaveTextContent("knife →el cuchillomissed it");
+    expect(partnerLine.compareDocumentPosition(screen.getByText("der Hund"))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
+  });
 });

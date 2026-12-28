@@ -37,6 +37,11 @@ const OWN_WORDS_DUEL_MODE = "pvp";
 
 type ItemPair = { challenger: SessionItem; opponent: SessionItem };
 
+const getPromptKey = (item: SessionItem) => normalizeEnglishPrompt(getSessionItemPrompt(item));
+
+const isSharedPrompt = ({ challenger, opponent }: ItemPair) =>
+  getPromptKey(challenger) === getPromptKey(opponent);
+
 /**
  * Pair up one kind of item. Items both players brought are paired with each
  * other: in the same language, seeing the partner's answer first would otherwise
@@ -47,10 +52,8 @@ function pairItems(challengerItems: SessionItem[], opponentItems: SessionItem[])
   const challengerOnly: SessionItem[] = [];
   const opponentOnly = shuffleArray(opponentItems);
   for (const item of shuffleArray(challengerItems)) {
-    const prompt = normalizeEnglishPrompt(getSessionItemPrompt(item));
-    const match = opponentOnly.findIndex(
-      (other) => normalizeEnglishPrompt(getSessionItemPrompt(other)) === prompt
-    );
+    const prompt = getPromptKey(item);
+    const match = opponentOnly.findIndex((other) => getPromptKey(other) === prompt);
     if (match === -1) challengerOnly.push(item);
     else pairs.push({ challenger: item, opponent: opponentOnly.splice(match, 1)[0] });
   }
@@ -61,8 +64,26 @@ function pairItems(challengerItems: SessionItem[], opponentItems: SessionItem[])
   return pairs;
 }
 
+/**
+ * A player whose themes overlap can have a second copy of a prompt both brought.
+ * Move the round both answer ahead of it, so the copy gives nothing away.
+ */
+function playSharedPromptsFirst(rounds: ItemPair[]): ItemPair[] {
+  const ordered = [...rounds];
+  for (let index = 0; index < ordered.length; index++) {
+    if (isSharedPrompt(ordered[index])) continue;
+    const prompts = [ordered[index].challenger, ordered[index].opponent].map(getPromptKey);
+    const shared = ordered.findIndex(
+      (round, later) =>
+        later > index && isSharedPrompt(round) && prompts.includes(getPromptKey(round.challenger))
+    );
+    if (shared !== -1) [ordered[index], ordered[shared]] = [ordered[shared], ordered[index]];
+  }
+  return ordered;
+}
+
 function buildRounds(challengerItems: SessionItem[], opponentItems: SessionItem[]): ItemPair[] {
-  return shuffleArray(
+  const rounds = shuffleArray(
     (["word", "sentence"] as const).flatMap((kind) =>
       pairItems(
         challengerItems.filter((item) => item.kind === kind),
@@ -70,6 +91,7 @@ function buildRounds(challengerItems: SessionItem[], opponentItems: SessionItem[
       )
     )
   );
+  return playSharedPromptsFirst(rounds);
 }
 
 /** How many words and sentences these themes bring to an own-words duel. */

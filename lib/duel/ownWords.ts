@@ -69,6 +69,14 @@ export function describeSharedRounds(
     };
   }
   const rounds = `${total} ${total === 1 ? "round" : "rounds"} each.`;
+  for (const kind of ["words", "sentences"] as const) {
+    if (mine[kind] > 0 && theirs[kind] === 0) {
+      return { canPlay: true, text: `${rounds} ${theirName} brings no ${kind}, so yours are left out.` };
+    }
+    if (theirs[kind] > 0 && mine[kind] === 0) {
+      return { canPlay: true, text: `${rounds} You bring no ${kind}, so theirs are left out.` };
+    }
+  }
   const leavesMineOut = getTotalRounds(mine) > total;
   const leavesTheirsOut = getTotalRounds(theirs) > total;
   if (leavesMineOut && leavesTheirsOut) {

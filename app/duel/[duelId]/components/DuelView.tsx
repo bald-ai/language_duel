@@ -309,6 +309,9 @@ function WordDuelAnswerArea({
     phase,
   );
 
+  const partnerAnswer = round.frozenData?.partnerAnswer;
+  const isOwnWordsRound = partnerAnswer?.prompt !== undefined;
+
   const optionContext: OptionContext = {
     answer: "",
     selectedAnswer: answers.selectedAnswer,
@@ -342,6 +345,14 @@ function WordDuelAnswerArea({
         </div>
       )}
 
+      {/* In own-words duels this is the only trace of the partner's round, so it
+          comes first: below six options it would fall off a small phone. */}
+      {isOwnWordsRound && partnerAnswer && (
+        <div className="mb-4 flex justify-center">
+          <PartnerAnswerLine partnerAnswer={partnerAnswer} />
+        </div>
+      )}
+
       {/* Answer Options */}
       <DuelAnswerGrid
         answers={answers.shuffledAnswers}
@@ -356,8 +367,8 @@ function WordDuelAnswerArea({
         isShowingFeedback={isShowingFeedback}
       />
 
-      {round.frozenData?.partnerAnswer && (
-        <PartnerAnswerLine partnerAnswer={round.frozenData.partnerAnswer} />
+      {!isOwnWordsRound && partnerAnswer && (
+        <PartnerAnswerLine partnerAnswer={partnerAnswer} />
       )}
     </>
   );
