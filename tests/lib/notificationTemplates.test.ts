@@ -15,6 +15,18 @@ describe("renderNotificationEmail", () => {
       expect(html).toContain("Challenger");
       expect(html).toContain("Spanish Verbs");
     });
+
+    it("asks for the recipient's own words in an own-words challenge", () => {
+      const { html } = renderNotificationEmail(
+        "immediate_challenge_invite",
+        { recipientName: "Bob", senderName: "Alice", themeName: "AIRPORT", isOwnWordsChallenge: true },
+        renderOptions
+      );
+
+      expect(html).toContain("Own Words Duel");
+      expect(html).toContain("They play <strong>AIRPORT</strong> and you play your own words");
+      expect(html).toContain("Pick your words");
+    });
   });
 
   describe("weekly goal invite", () => {

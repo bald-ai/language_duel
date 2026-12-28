@@ -39,7 +39,7 @@ export function OwnWordsResults({ duel, theirName }: OwnWordsResultsProps) {
           correct={countCorrect("partner")}
         />
       </div>
-      <ol className="max-h-72 overflow-y-auto">
+      <ol>
         {rounds.map((round, index) => (
           <li
             key={index}
@@ -78,10 +78,7 @@ function RoundSide({ side, language }: { side: OwnWordsRoundSide; language: Lear
   const tone = side.isCorrect ? colors.status.success.dark : colors.status.danger.dark;
   return (
     <div className="flex min-w-0 gap-1.5">
-      <span className="flex-shrink-0 font-bold" style={{ color: tone }}>
-        <span aria-hidden="true">{side.isCorrect ? "✓" : "✗"}</span>
-        <span className="sr-only">{side.isCorrect ? "Right:" : "Wrong:"}</span>
-      </span>
+      <ResultMark isCorrect={side.isCorrect} color={tone} />
       <div className="min-w-0">
         <div className="text-xs" style={{ color: colors.text.muted }}>
           {side.prompt}
@@ -100,5 +97,25 @@ function RoundSide({ side, language }: { side: OwnWordsRoundSide; language: Lear
         )}
       </div>
     </div>
+  );
+}
+
+function ResultMark({ isCorrect, color }: { isCorrect: boolean; color: string }) {
+  return (
+    <span className="flex-shrink-0" style={{ color }}>
+      <svg
+        aria-hidden="true"
+        className="mt-0.5 h-3 w-3"
+        fill="none"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={3.5}
+        viewBox="0 0 24 24"
+      >
+        <path d={isCorrect ? "M4 12.5l5.5 5.5L20 6.5" : "M5 5l14 14M19 5L5 19"} />
+      </svg>
+      <span className="sr-only">{isCorrect ? "Right:" : "Wrong:"}</span>
+    </span>
   );
 }

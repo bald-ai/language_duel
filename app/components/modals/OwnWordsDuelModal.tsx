@@ -246,9 +246,8 @@ function Review({
             {row.key}
           </span>
           <span
-            className="min-w-0 truncate text-right text-sm font-bold"
+            className="min-w-0 text-right text-sm font-bold"
             style={{ color: colors.text.DEFAULT }}
-            title={row.value}
           >
             {row.value}
           </span>

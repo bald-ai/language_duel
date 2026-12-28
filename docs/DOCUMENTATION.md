@@ -43,7 +43,7 @@ The product name makes it sound more competitive than it currently feels in prac
 
 Side-by-side real-life use is an important mental model for this product. A good way to think about it is that the mechanics create rhythm for two people learning together, even when the UI still uses more competitive language.
 
-Each player learns their own language (Spanish, French or German) and two players never need the same one. The language follows the player, the game stays shared: same prompts, same rounds, same rules, own answers. This exists so that two friends can spend time together, not to make the app a deeper language course.
+Each player learns their own language (Spanish, French or German) and two players never need the same one. The language follows the player, the game stays shared: same prompts, same rounds, same rules, own answers. An Own Words Duel goes one step further and lets each player bring their own words too. This exists so that two friends can spend time together, not to make the app a deeper language course.
 
 The direction is still evolving. AI should treat this thesis as the current best description, not as a finished product definition.
 
@@ -54,6 +54,7 @@ The direction is still evolving. AI should treat this thesis as the current best
 - Solo practice: A user practices against the app without needing another player. The ad-hoc Learn + Practice flow, weekly-goal solo practice, boss solo practice, and spaced repetition all support word themes, sentence themes, or mixed selections. Sentence practice uses a fill-the-blanks ladder where higher levels blank more of the sentence until the user builds the whole sentence.
 - Start or join a duel: Two users accept a challenge and practice together. In practice this can be synchronous in-app play or a structure that supports learning together in real life.
 - Duel modes: New challenges choose `PvP`, `PvE`, `Relay`, or `Tag Team`. PvP is the competitive mode with sabotages and request-hint mechanics. PvE is the cooperative mode with a shared hint pool. Relay is the turn-based hand-off mode where one player picks the next round from the remaining content and the other player answers it, then roles swap. Tag Team is the shared sentence-board mode where players alternate placing the next tile together.
+- Own Words Duel: A separate button on the home screen starts a PvP duel in which each player practices their own themes in their own language. The challenger picks a friend, their own language and themes, and a level. The friend picks their own language and themes when accepting. Neither chooses for the other.
 - Weekly goals: A user can create a solo goal, or two users can create a shared goal. Goals collect themes, lock in a snapshot, and track completion toward boss-style milestone moments.
 
 ## System Map
@@ -69,8 +70,8 @@ The direction is still evolving. AI should treat this thesis as the current best
 - `themes`: user-created word or sentence collections with metadata, sharing state and edit permissions. An item is one English concept with a `versions` entry per learning language.
 - `friendRequests`: pending or resolved requests that let users connect before collaborating directly.
 - `friends`: accepted user-to-user relationships used across duels, goals, and shared content flows.
-- `challenges`: pending person-to-person duel invites, including participants, both players' languages, chosen themes, and optional weekly-goal linkage.
-- `duels`: accepted two-person gameplay sessions, including participants, frozen `languages`, chosen themes, one generated deck per language in play (`decks`), game state, and optional weekly-goal linkage.
+- `challenges`: pending person-to-person duel invites, including participants, both players' languages, chosen themes, and optional weekly-goal linkage. An own-words challenge (`ownWords`) holds the challenger's themes in `themeIds` and, once accepted, the friend's in `opponentThemeIds`.
+- `duels`: accepted two-person gameplay sessions, including participants, frozen `languages`, chosen themes, one generated deck per language in play (`decks`), or one per player in an Own Words Duel (`playerDecks`), game state, and optional weekly-goal linkage.
 - `soloPracticeSessions`: single-player practice sessions in one language, including chosen themes, generated session content, and optional weekly-goal linkage.
 - `weeklyGoals`: solo or shared goals that track chosen themes, each participant's language, participant lock state, lifecycle state, completion progress, and boss readiness.
 - `notifications`: in-app event records for friend requests, challenges, duel activity, and weekly-goal events.
@@ -91,7 +92,7 @@ Learning languages:
 - Most code reads one language as flat rows (`projectThemeWords`, `projectSentenceRounds`) and writes them back through the merges in `lib/themes/languageVersions.ts`. A merge touches one language only, so two people can edit different languages of one theme at the same time. Changing the English of an item asks whether the other languages keep their versions. Deleting an item removes it in every language, so the editor names the deleted items (`removedPrompts`): an item that is only missing from the saved rows stays, and rows of an item that a partner renamed or deleted meanwhile are ignored. The editor then says which edits were left out (`getLostEdits`).
 - "Add a language" drafts the missing versions with AI, in batches, using an existing translation to settle the meaning. Drafts land in the editor as unsaved rows, so they are reviewed there before saving.
 - `duels.languages` is frozen when the invite is accepted. The invited player may switch their own language on a normal invite, among the languages its themes are ready in when they accept. If the challenger's language is the one missing by then, no choice is offered and the invite says so. Weekly-goal duels keep the goal's languages.
-- `duels.decks` holds one deck per language in play. Decks are parallel: one `itemOrder`, and position N is the same English item, difficulty and point value in each. Players learning the same language share a deck.
+- `duels.decks` holds one deck per language in play. Decks are parallel: one `itemOrder`, and position N is the same English item, difficulty and point value in each. Players learning the same language share a deck. Own Words Duels are the exception, see below.
 - `convex/helpers/viewerSafeDuel.ts` builds what a client receives, from an explicit list of fields. A player gets their own deck, never the partner's, until the round is over. After that `partnerAnswers` shows how the partner says it, which is the point of playing across languages. `tests/convex/crossLanguageDuels.test.ts` checks every mode for leaked answers.
 - Hint budgets, timers and lives are shared by the pair. What a hint does (`currentQuestionHintEffects`) is per language, because options and tiles are. A PvP hint giver sees the requester's options.
 - Goals store a language per participant, taken from their profile, changeable until they lock. Locking checks both languages. Bosses, practice and spaced repetition use those languages from then on.
@@ -141,6 +142,16 @@ Relay duel lifecycle:
 - The duel completes when every position in `itemOrder` has been resolved and no position is currently assigned (`isRelayFinished`). The final-results panel then replaces the picker/answer UI.
 - Server enforcement lives in `convex/relayDuel.ts` (`relayPick`, `relayAnswer`, `relayAdvance`, `relayTimeout`) and the pure rules in `lib/duel/relayEngine.ts`. UI lives in `app/duel/[duelId]/components/RelayDuelView.tsx`.
 
+Own Words Duel lifecycle:
+
+- An Own Words Duel is a normal PvP duel with a different start: `duelMode` is `pvp` and timers, points, sabotages, pausing and results run through the same code. `playerDecks` on the duel is what makes it one (`isOwnWordsDuel`). Read a player's deck through `getPlayerDeck` in `lib/duel/decks.ts`, never through `decks`, which is empty here.
+- It has its own creation and accept flow (`convex/ownWordsChallenges.ts`, `hooks/useOwnWordsLobby.ts`, `OwnWordsDuelModal`, `OwnWordsInviteModal`). The normal accept mutation refuses these challenges, because accepting needs the friend's language and themes. Declining, cancelling and expiry are shared with normal challenges. Weekly goals, bosses, spaced repetition and the other modes don't use it.
+- Position N is a different item for each player but always the same kind, difficulty and points. The player with fewer words sets the number of word rounds, and the same goes for sentences; the other player gets a random selection. Words never play against sentences, because their timers and points differ, so the two sides need at least one kind in common. `lib/duel/ownWords.ts` holds these rules and the text that explains them while the friend picks.
+- An English prompt that both players brought is played by both in the same round. Two players learning the same language would otherwise see the answer to a word of their own that is still to come.
+- Each theme only has to be ready in the language of the player who brings it. A player can listen to and open only their own side's themes through the duel (`convex/helpers/themeAccess.ts`).
+- `playedRounds` records what both players answered when a round ends. The client gets it as `ownWordsRounds`, for finished rounds only, and shows it on the reveal and in the results. While a round is running a client gets nothing about the partner's item. `tests/convex/ownWordsDuels.test.ts` checks every step for leaks.
+- Begging for help works without showing the helper anything: when they accept, the server removes two wrong options for the player who asked. The helper gets the usual bonus.
+
 Weekly goal lifecycle:
 
 - Stored lifecycle values are `draft`, `locked`, `grace_period`, and `completed`.
@@ -168,11 +179,12 @@ Weekly goal lifecycle:
 - Padded handle: the canonical concrete user label, formatted like `Alex#0123`. Generic status copy can still use product words like "Someone" when no user label is available.
 - Learning language: the language a player answers in. It belongs to the player, not to a theme or a duel.
 - Version: how one theme item is said in one learning language, with its own wrong answers, tiles and recording.
-- Deck: a duel's session items and questions in one language.
+- Deck: a duel's session items and questions in one language, or for one player in an Own Words Duel.
 - Adjective themes use the masculine singular/base form in Spanish and French and the undeclined form in German, without articles or irregular markers.
 - Adverb themes use adverbs in canonical form, preferring -mente / -ment when derivable; pure adverbs (bien, siempre, toujours, immer) stay as-is. German uses the undeclined adjective. In Spanish and French, wrong answers may include at most one bare-adjective distractor (for example, "rápido" as a distractor for "rápidamente").
 - Duel: a structured two-person practice session. The name sounds more competitive than the broader product intent.
 - Challenge: a proposal sent to another person to start a duel.
+- Own Words Duel: a PvP duel where each player brings their own language and themes. Called `ownWords` in code and data.
 - PvP: competitive duel mode with sabotages and request-hint mechanics.
 - PvE: cooperative duel mode with a shared hint pool and no sabotage/request-help mechanics.
 - Relay: turn-based duel mode. The picker hands a single position from the remaining content to the rival, the rival answers it, then the rival becomes the next picker. Six-option word questions, uniform medium difficulty, with a per-player hard-upgrade token budget.
@@ -192,6 +204,7 @@ Weekly goal lifecycle:
 - Mode-specific duel actions are enforced at the Convex mutation boundary through `assertDuelMode`; UI hiding is only for clarity.
 - PvE mode is not just PvP with sabotages hidden. PvE has different interaction rules, a shared hint pool, and a co-located-player product assumption.
 - Relay mode is not a PvP/PvE variant. It has its own phase machine (`pick`/`answer`/`feedback`), its own server mutations in `convex/relayDuel.ts`, and ignores the difficulty preset because difficulty is controlled per-turn via the hard-upgrade token instead.
+- Two players' rounds only line up by item in normal duels. In an Own Words Duel position N holds two different items, so don't compare the partner's answer with the viewer's options.
 - Pick & Prune review state is temporary client-side state. Saved theme data only receives the generated words or sentence rounds the user keeps.
 - Weekly goals, boss challenges, notifications, and reminders are connected. Changes in one area can affect behavior in the others.
 - Themes are reused across study, solo practice, duels, and weekly goals, so content changes can have effects in multiple surfaces.

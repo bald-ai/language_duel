@@ -5,6 +5,7 @@ import HomePageClient from "@/app/HomePageClient";
 const routerPushMock = vi.fn();
 const openSoloPracticeModalMock = vi.fn();
 const openChallengeModalMock = vi.fn();
+const openOwnWordsDuelMock = vi.fn();
 const closeSoloPracticeModalMock = vi.fn();
 const handleContinueSoloPracticeMock = vi.fn();
 const navigateToThemesMock = vi.fn();
@@ -62,6 +63,14 @@ vi.mock("@/hooks/ChallengeLobbyModals", () => ({
   ChallengeLobbyModals: () => null,
 }));
 
+vi.mock("@/hooks/useOwnWordsLobby", () => ({
+  useOwnWordsLobby: () => ({ openCreate: openOwnWordsDuelMock }),
+}));
+
+vi.mock("@/hooks/OwnWordsLobbyModals", () => ({
+  OwnWordsLobbyModals: () => null,
+}));
+
 vi.mock("@/app/components/modals/SoloPracticeModal", () => ({
   SoloPracticeModal: ({ onClose }: { onClose: () => void }) => <button onClick={onClose}>Close practice</button>,
 }));
@@ -88,6 +97,7 @@ beforeEach(() => {
     routerPushMock.mockReset();
     openSoloPracticeModalMock.mockReset();
     openChallengeModalMock.mockReset();
+    openOwnWordsDuelMock.mockReset();
     closeSoloPracticeModalMock.mockReset();
     handleContinueSoloPracticeMock.mockReset();
     navigateToThemesMock.mockReset();
@@ -127,10 +137,12 @@ it("opens authenticated destinations and returns from the experimental menu", ()
   render(<HomePageClient />);
   fireEvent.click(screen.getByTestId("home-solo-practice"));
   fireEvent.click(screen.getByTestId("home-duel"));
+  fireEvent.click(screen.getByTestId("home-own-words-duel"));
   fireEvent.click(screen.getByTestId("home-manage-themes"));
   fireEvent.click(screen.getByTestId("home-online-mock-features"));
   expect(openSoloPracticeModalMock).toHaveBeenCalledOnce();
   expect(openChallengeModalMock).toHaveBeenCalledOnce();
+  expect(openOwnWordsDuelMock).toHaveBeenCalledOnce();
   expect(routerPushMock.mock.calls).toEqual([["/themes"], ["/mock-online"]]);
   fireEvent.click(screen.getByTestId("home-mock-features"));
   fireEvent.click(screen.getByTestId("home-theme-sentences"));

@@ -24,6 +24,11 @@ describe("viewer cooperative hint policy", () => {
     expect(deriveHintFlags({ ...accepted, eliminatedOptions: Array.from({ length: PVP_HINT_ELIMINATION_PICKS - 1 }, (_, i) => `option-${i}`) }).canEliminate).toBe(true);
     expect(deriveHintFlags({ ...accepted, eliminatedOptions: Array.from({ length: PVP_HINT_ELIMINATION_PICKS }, (_, i) => `option-${i}`) })).toEqual({ ...unavailable, theyRequestedHint: true, hintAccepted: true, isHintProvider: true });
   });
+  it("leaves nothing to eliminate for the helper when the game removes the options", () => {
+    const accepted = { ...base, hasAnswered: true, hintRequestedBy: "opponent", hintAccepted: true, gameEliminates: true };
+    expect(deriveHintFlags(accepted)).toEqual({ ...unavailable, theyRequestedHint: true, hintAccepted: true });
+    expect(deriveHintFlags({ ...accepted, hintAccepted: false }).canAcceptHint).toBe(true);
+  });
   it("interprets requests from the opponent viewer's perspective", () => {
     expect(deriveHintFlags({ ...base, myRole: "opponent", theirRole: "challenger", hasAnswered: true, hintRequestedBy: "challenger", hintAccepted: true })).toEqual({ ...unavailable, theyRequestedHint: true, hintAccepted: true, isHintProvider: true, canEliminate: true });
   });
