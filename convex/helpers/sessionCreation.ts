@@ -32,7 +32,7 @@ import { DUEL_MODE_LABELS, type DuelMode } from "../../lib/duelMode";
 import type { HintType } from "../../lib/hintPool/types";
 import type { SentenceHintType } from "../../lib/sentenceGameplay/hints";
 
-type DuelDeck = Infer<typeof duelDeckValidator>;
+export type DuelDeck = Infer<typeof duelDeckValidator>;
 
 export type DuelSourceType = "normal" | "boss" | "spaced_repetition";
 export type SoloPracticeSourceType = "weekly_goal" | "boss" | "spaced_repetition";
@@ -101,6 +101,7 @@ export interface ChallengeInviteFields {
   languages: PlayerLanguages;
   duelDifficultyPreset: DuelDifficultyPreset;
   duelMode: DuelMode;
+  ownWords?: true;
   createdAt: number;
 }
 
@@ -113,6 +114,7 @@ export interface DuelSessionFields
   themeIds: Id<"themes">[];
   languages: PlayerLanguages;
   decks: PerLanguage<DuelDeck>;
+  playerDecks?: Record<keyof PlayerLanguages, DuelDeck>;
   sourceType: DuelSourceType;
   weeklyGoalId?: Id<"weeklyGoals">;
   bossType?: BossType;
@@ -314,23 +316,30 @@ export function buildDuelSession(args: {
     spacedRepetitionStep: args.spacedRepetitionStep,
     livesTotal: args.livesTotal,
     livesRemaining: args.livesRemaining,
-    status: "active",
-    createdAt: args.createdAt,
-    currentItemIndex: 0,
+    ...buildFirstRoundState(args.createdAt),
     itemOrder,
-    challengerAnswered: false,
-    opponentAnswered: false,
-    challengerScore: 0,
-    opponentScore: 0,
     challengerPerfectRun: args.sourceType === "normal" ? undefined : true,
     opponentPerfectRun: args.sourceType === "normal" ? undefined : true,
     duelDifficultyPreset,
     duelMode: args.duelMode,
-    questionStartTime: args.createdAt,
+  };
+}
+
+/** Every duel starts on its first round with nothing answered, scored or used. */
+export function buildFirstRoundState(createdAt: number) {
+  return {
+    status: "active" as const,
+    createdAt,
+    currentItemIndex: 0,
+    challengerAnswered: false,
+    opponentAnswered: false,
+    challengerScore: 0,
+    opponentScore: 0,
+    questionStartTime: createdAt,
     hintPoolUsed: [],
     sentenceHintPoolUsed: [],
     currentQuestionHintFired: false,
-    seed: args.createdAt ^ SEED_XOR_MASK,
+    seed: createdAt ^ SEED_XOR_MASK,
   };
 }
 
@@ -387,7 +396,7 @@ function buildDuelModeState(duelMode: DuelMode, itemCount: number) {
 }
 
 /** One language's items and questions. Every deck follows the same `itemOrder`. */
-function buildDuelDeck(args: {
+export function buildDuelDeck(args: {
   duelMode: DuelMode;
   sessionItems: SessionItem[];
   itemOrder: number[];

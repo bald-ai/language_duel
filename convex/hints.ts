@@ -15,9 +15,11 @@ import {
   HINT_TIME_BONUS_MS,
 } from "./constants";
 import { PVP_HINT_ELIMINATION_PICKS } from "../lib/hintPool/constants";
+import { isOwnWordsDuel } from "../lib/duel/decks";
 import type { LearningLanguage } from "../lib/languages";
+import { shuffleArray } from "./helpers/shuffle";
 import { assertDuelMode } from "./rules/duelModeGuards";
-import { getDuelQuestionOrThrow } from "./rules/duelScoringRules";
+import { getDuelQuestionOrThrow, requireWordDuelQuestion } from "./rules/duelScoringRules";
 
 // ===========================================
 // Duel Hint System
@@ -71,6 +73,20 @@ export const acceptHint = mutation({
     // Add time bonus by shifting start time forward
     const bumpedStart = currentStart + HINT_TIME_BONUS_MS;
 
+    if (isOwnWordsDuel(duel)) {
+      // The helper must not see the requester's options, because the answers are
+      // not theirs to know yet. The game removes the options, so nobody has to
+      // wait and the timer keeps running.
+      await ctx.db.patch(duelId, {
+        hintAccepted: true,
+        questionStartTime: bumpedStart,
+        currentQuestionHintEffects: {
+          [duel.languages[otherRole]]: { eliminatedOptions: pickWrongOptions(duel, otherRole) },
+        },
+      });
+      return;
+    }
+
     await ctx.db.patch(duelId, {
       hintAccepted: true,
       // Pause the question timer while hint is being provided
@@ -90,6 +106,12 @@ export const eliminateOption = mutation({
   handler: async (ctx, { duelId, option }) => {
     const { duel, playerRole } = await getDuelParticipant(ctx, duelId);
     assertDuelMode(duel, "pvp", "eliminateOption");
+    if (isOwnWordsDuel(duel)) {
+      throw new ConvexError({
+        code: "HINT_NOT_AVAILABLE",
+        message: "The game removes the options in this duel",
+      });
+    }
     const otherRole = getOtherRole(playerRole);
 
     if (duel.status !== "active") {
@@ -120,6 +142,15 @@ export const eliminateOption = mutation({
     await ctx.db.patch(duelId, update);
   },
 });
+
+/** The options a hint takes away in an own-words duel. */
+function pickWrongOptions(duel: Doc<"duels">, requesterRole: PlayerRole): string[] {
+  const { options, correctOption } = requireWordDuelQuestion(duel, requesterRole);
+  return shuffleArray(options.filter((option) => option !== correctOption)).slice(
+    0,
+    PVP_HINT_ELIMINATION_PICKS
+  );
+}
 
 function validateEliminationOption(
   duel: Doc<"duels">,

@@ -69,6 +69,7 @@ async function populateSenderData(ctx: ActionCtx, fromUserId: Id<"users">, data:
 async function populateChallengeData(ctx: ActionCtx, challengeId: Id<"challenges">, data: EmailData) {
   const challenge = await ctx.runQuery(internal.emails.notificationEmailData.getChallengeById, { id: challengeId });
   if (!challenge) return;
+  if (challenge.ownWords) data.isOwnWordsChallenge = true;
   const themes = await Promise.all(challenge.themeIds.map((id) =>
     ctx.runQuery(internal.emails.notificationEmailData.getThemeById, { id })
   ));

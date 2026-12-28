@@ -1,0 +1,48 @@
+/**
+ * Own-words duels: two players share one PvP duel, and each answers items from
+ * their own themes in their own language.
+ *
+ * Both answer the same kind of round at the same time, because words and
+ * sentences have different timers and points. The player with fewer words decides
+ * how many word rounds there are, and the same goes for sentences. The player
+ * with more gets a random selection, so nobody has to answer extra rounds.
+ */
+
+import type { ThemeItems } from "../themes/languageVersions";
+import { getThemeItems } from "../themes/languageVersions";
+
+export const OWN_WORDS_DUEL_NAME = "Own Words Duel";
+
+/** How many words and sentences a player brings, or how many rounds of each are played. */
+export interface RoundCounts {
+  words: number;
+  sentences: number;
+}
+
+export function countThemeRounds(themes: readonly ThemeItems[]): RoundCounts {
+  const countItems = (contentType: ThemeItems["contentType"]) =>
+    themes
+      .filter((theme) => theme.contentType === contentType)
+      .reduce((total, theme) => total + getThemeItems(theme).length, 0);
+  return { words: countItems("word"), sentences: countItems("sentence") };
+}
+
+export function getTotalRounds({ words, sentences }: RoundCounts): number {
+  return words + sentences;
+}
+
+/** The rounds two players can play together. */
+export function getSharedRounds(first: RoundCounts, second: RoundCounts): RoundCounts {
+  return {
+    words: Math.min(first.words, second.words),
+    sentences: Math.min(first.sentences, second.sentences),
+  };
+}
+
+/** "8 words", "1 word and 4 sentences". */
+export function formatRoundCounts({ words, sentences }: RoundCounts): string {
+  const parts: string[] = [];
+  if (words > 0) parts.push(`${words} ${words === 1 ? "word" : "words"}`);
+  if (sentences > 0) parts.push(`${sentences} ${sentences === 1 ? "sentence" : "sentences"}`);
+  return parts.join(" and ") || "nothing";
+}

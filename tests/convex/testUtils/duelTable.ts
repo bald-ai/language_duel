@@ -7,6 +7,7 @@ import type { Doc, Id } from "@/convex/_generated/dataModel";
 import * as challenges from "@/convex/challenges";
 import { getDuel } from "@/convex/duels";
 import * as gameplay from "@/convex/gameplay";
+import * as ownWordsChallenges from "@/convex/ownWordsChallenges";
 import * as relayDuel from "@/convex/relayDuel";
 import { tbtTap } from "@/convex/tbtDuel";
 import type { ViewerSafeDuel } from "@/convex/helpers/viewerSafeDuel";
@@ -50,7 +51,11 @@ export class DuelTable {
     });
   }
 
-  addWordTheme(words: ThemeWord[] = MULTILINGUAL_WORDS, name = "TOWN"): Id<"themes"> {
+  addWordTheme(
+    words: ThemeWord[] = MULTILINGUAL_WORDS,
+    name = "TOWN",
+    ownerId = this.alice
+  ): Id<"themes"> {
     return this.backend.insert("themes", {
       name,
       description: name,
@@ -58,14 +63,15 @@ export class DuelTable {
       wordType: "nouns",
       words,
       createdAt: Date.now(),
-      ownerId: this.alice,
+      ownerId,
       visibility: "private",
     });
   }
 
   addSentenceTheme(
     sentenceRounds: ThemeSentenceRound[] = MULTILINGUAL_SENTENCES,
-    name = "MORNING"
+    name = "MORNING",
+    ownerId = this.alice
   ): Id<"themes"> {
     return this.backend.insert("themes", {
       name,
@@ -73,7 +79,7 @@ export class DuelTable {
       contentType: "sentence",
       sentenceRounds,
       createdAt: Date.now(),
-      ownerId: this.alice,
+      ownerId,
       visibility: "private",
     });
   }
@@ -111,6 +117,34 @@ export class DuelTable {
     duelDifficultyPreset?: DuelDifficultyPreset
   ): Promise<DuelGame> {
     return this.accept(await this.invite(themeIds, languages, duelMode, duelDifficultyPreset));
+  }
+
+  /** Alice invites Bob to an own-words duel with her side only. */
+  inviteOwnWords(
+    themeIds: Id<"themes">[],
+    language: LearningLanguage,
+    duelDifficultyPreset: DuelDifficultyPreset = "easy"
+  ): Promise<Id<"challenges">> {
+    return this.backend.run(ownWordsChallenges.createOwnWordsChallenge, this.alice, {
+      opponentId: this.bob,
+      themeIds,
+      language,
+      duelDifficultyPreset,
+    });
+  }
+
+  /** Bob accepts with his own language and themes. */
+  async acceptOwnWords(
+    challengeId: Id<"challenges">,
+    themeIds: Id<"themes">[],
+    language: LearningLanguage
+  ): Promise<DuelGame> {
+    const { duelId } = await this.backend.run<object, { duelId: Id<"duels"> }>(
+      ownWordsChallenges.acceptOwnWordsChallenge,
+      this.bob,
+      { challengeId, language, themeIds }
+    );
+    return new DuelGame(this, duelId);
   }
 
   async startSelfDuel(themeIds: Id<"themes">[], language: LearningLanguage): Promise<DuelGame> {

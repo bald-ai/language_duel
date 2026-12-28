@@ -8,7 +8,7 @@
  */
 
 import type { Doc, Id } from "../_generated/dataModel";
-import { getPlayerDeck, isMixedLanguageDuel } from "../../lib/duel/decks";
+import { getPlayerDeck, isMixedLanguageDuel, isOwnWordsDuel } from "../../lib/duel/decks";
 import { requireRelayState } from "../../lib/duel/relayState";
 import {
   relayAnswerer,
@@ -17,7 +17,12 @@ import {
 } from "../../lib/duel/relayEngine";
 import { getTbtBoardRole } from "../../lib/duel/tbtEngine";
 import type { DuelQuestionSnapshot } from "../../lib/answerShuffle";
-import { getSessionItemAnswer, type SessionItem } from "../../lib/sessionItems";
+import {
+  getSessionItemAnswer,
+  getSessionItemPrompt,
+  getUniqueThemeIds,
+  type SessionItem,
+} from "../../lib/sessionItems";
 import { getOtherRole, hasPlayerAnswered, type PlayerRole } from "./auth";
 import { findSentenceProgress } from "../rules/sentenceGameplayRules";
 import { TIMEOUT_ANSWER } from "../constants";
@@ -141,13 +146,14 @@ function buildQuestionsForViewer(
 /**
  * How the partner's language says each item, by session item index. An entry
  * stays null until the round is over for both players. Null when both players
- * learn the same language, because there is nothing to compare.
+ * learn the same language, because there is nothing to compare, and in own-words
+ * duels, where the partner had another item (see `buildOwnWordsRounds`).
  */
 function buildPartnerAnswers(
   duel: Doc<"duels">,
   viewerRole: PlayerRole,
 ): Array<string | null> | null {
-  if (!isMixedLanguageDuel(duel)) return null;
+  if (!isMixedLanguageDuel(duel) || isOwnWordsDuel(duel)) return null;
   const positions = getPositionsByItemIndex(duel);
   const bothAnswered = duel.challengerAnswered && duel.opponentAnswered;
   return getPlayerDeck(duel, getOtherRole(viewerRole)).sessionItems.map((item, itemIndex) =>
@@ -155,6 +161,46 @@ function buildPartnerAnswers(
       ? getSessionItemAnswer(item)
       : null
   );
+}
+
+/** One player's half of a finished own-words round. */
+export interface OwnWordsRoundSide {
+  /** The English word or sentence they were asked. */
+  prompt: string;
+  answer: string;
+  /** The option they chose. Null on a timeout and on sentence rounds. */
+  pickedOption: string | null;
+  isCorrect: boolean;
+}
+
+export interface OwnWordsRound {
+  viewer: OwnWordsRoundSide;
+  partner: OwnWordsRoundSide;
+}
+
+/**
+ * What both players were asked and how they did, for every finished round of an
+ * own-words duel. Rounds are only recorded once both players have answered, so
+ * the partner's open question never gets in here. Null for other duels.
+ */
+function buildOwnWordsRounds(
+  duel: Doc<"duels">,
+  viewerRole: PlayerRole,
+): OwnWordsRound[] | null {
+  if (!isOwnWordsDuel(duel)) return null;
+  const partnerRole = getOtherRole(viewerRole);
+  return (duel.playedRounds ?? []).map((round, position) => {
+    const buildSide = (role: PlayerRole): OwnWordsRoundSide => {
+      const item = getPlayerDeck(duel, role).sessionItems[duel.itemOrder[position]];
+      return {
+        prompt: getSessionItemPrompt(item),
+        answer: getSessionItemAnswer(item),
+        pickedOption: round[role].pickedOption ?? null,
+        isCorrect: round[role].isCorrect,
+      };
+    };
+    return { viewer: buildSide(viewerRole), partner: buildSide(partnerRole) };
+  });
 }
 
 /** The partner's pick stays hidden while the viewer still has to answer. */
@@ -253,11 +299,16 @@ function isHintProvider(duel: Doc<"duels">, viewerRole: PlayerRole): boolean {
 /**
  * Hint effects belong to one deck. A player sees the effects on their own
  * options, and the player giving a hint sees them on the requester's options.
+ * An own-words duel removes options by itself, so its hint giver sees neither.
  */
 function buildHintView(duel: Doc<"duels">, viewerRole: PlayerRole) {
-  const givesHint = isHintProvider(duel, viewerRole);
+  const isOwnWords = isOwnWordsDuel(duel);
+  const givesHint = !isOwnWords && isHintProvider(duel, viewerRole);
   const boardRole = givesHint ? getOtherRole(viewerRole) : viewerRole;
-  const effects = duel.currentQuestionHintEffects?.[duel.languages[boardRole]];
+  const effects =
+    isOwnWords && duel.hintRequestedBy !== viewerRole
+      ? undefined
+      : duel.currentQuestionHintEffects?.[duel.languages[boardRole]];
   return {
     hintRequestedBy: duel.hintRequestedBy,
     hintAccepted: duel.hintAccepted,
@@ -348,7 +399,9 @@ export function buildViewerSafeDuel(duel: Doc<"duels">, viewerRole: PlayerRole) 
     _id: duel._id,
     challengerId: duel.challengerId,
     opponentId: duel.opponentId,
-    themeIds: duel.themeIds,
+    themeIds: isOwnWordsDuel(duel)
+      ? getUniqueThemeIds(getPlayerDeck(duel, viewerRole).sessionItems)
+      : duel.themeIds,
     sourceType: duel.sourceType,
     weeklyGoalId: duel.weeklyGoalId,
     bossType: duel.bossType,
@@ -385,6 +438,7 @@ export function buildViewerSafeDuel(duel: Doc<"duels">, viewerRole: PlayerRole) 
     sessionItems: buildSessionItemsForViewer(duel, viewerRole),
     duelQuestions: buildQuestionsForViewer(duel, viewerRole),
     partnerAnswers: buildPartnerAnswers(duel, viewerRole),
+    ownWordsRounds: buildOwnWordsRounds(duel, viewerRole),
     sentenceProgress: buildSentenceProgressForViewer(duel, viewerRole),
     ...buildLastAnswers(duel, viewerRole),
     ...buildHintView(duel, viewerRole),

@@ -4,6 +4,9 @@
  * same English item in every deck, and two players learning the same language
  * share one.
  *
+ * An own-words duel has one deck per player instead (`playerDecks`), because each
+ * player brought their own themes. See lib/duel/ownWords.ts.
+ *
  * Structural types on purpose: this file has no Convex imports.
  */
 
@@ -19,6 +22,7 @@ export type PerLanguage<TValue> = Partial<Record<LearningLanguage, TValue>>;
 type DuelWithDecks<TDeck> = {
   languages: PlayerLanguages;
   decks: PerLanguage<TDeck>;
+  playerDecks?: Record<PlayerRole, TDeck>;
 };
 
 /** The languages in play, without repeats and in a stable order. */
@@ -30,6 +34,11 @@ export function getLanguagesInPlay(languages: PlayerLanguages): LearningLanguage
 
 export function isMixedLanguageDuel(duel: { languages: PlayerLanguages }): boolean {
   return duel.languages.challenger !== duel.languages.opponent;
+}
+
+/** Whether each player brought their own themes, so they answer different items. */
+export function isOwnWordsDuel(duel: { playerDecks?: unknown }): boolean {
+  return duel.playerDecks !== undefined;
 }
 
 /** Build one value per language in play. */
@@ -50,5 +59,5 @@ export function getDeck<TDeck>(duel: DuelWithDecks<TDeck>, language: LearningLan
 
 /** The deck a player answers from. */
 export function getPlayerDeck<TDeck>(duel: DuelWithDecks<TDeck>, role: PlayerRole): TDeck {
-  return getDeck(duel, duel.languages[role]);
+  return duel.playerDecks?.[role] ?? getDeck(duel, duel.languages[role]);
 }

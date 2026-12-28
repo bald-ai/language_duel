@@ -107,6 +107,7 @@ export async function createChallengeInviteNotificationAndEmail(
     languages: PlayerLanguages;
     duelDifficultyPreset: "easy" | "medium" | "hard";
     duelMode: DuelMode;
+    ownWords?: true;
     createdAt: number;
   }
 ) {
@@ -120,6 +121,7 @@ export async function createChallengeInviteNotificationAndEmail(
       duelDifficultyPreset: args.duelDifficultyPreset,
       duelMode: args.duelMode,
       languages: args.languages,
+      ownWords: args.ownWords,
     },
     createdAt: args.createdAt,
   });

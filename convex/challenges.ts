@@ -22,7 +22,11 @@ import {
 import { loadWeeklyGoalSessionThemesByThemeIds } from "./helpers/weeklyGoalSnapshots";
 import { requireThemesReadyForLanguages } from "./helpers/languageReadiness";
 import { resolveAccessibleThemes } from "./helpers/resolveAccessibleThemes";
-import { areUsersFriendsInDb } from "./helpers/relationshipPolicy";
+import {
+  assertRespondableByOpponent,
+  rejectExpiredChallenge,
+  requireFriendToChallenge,
+} from "./helpers/challengeRules";
 import { SELF_DUEL_FORCED_MODE } from "../lib/duel/selfDuel";
 import type { DuelDifficultyPreset } from "../lib/difficultyUtils";
 import {
@@ -133,6 +137,12 @@ async function acceptChallengeCore(
   inviteeLanguage: LearningLanguage | undefined,
   now: number
 ) {
+  if (challenge.ownWords) {
+    throw new ConvexError({
+      code: "INVALID_STATE",
+      message: "Pick your own words to accept this challenge",
+    });
+  }
   const languages = resolveAcceptedLanguages(challenge, inviteeLanguage);
   const duelId = await insertDuelSessionForChallenge(ctx, challenge, languages, now);
   await ctx.db.patch(challenge._id, {
@@ -153,35 +163,6 @@ async function declineChallengeCore(
 ) {
   await ctx.db.patch(challenge._id, { status: "declined", resolvedAt: now });
   await dismissChallengeInviteNotificationsByChallengeId(ctx, challenge._id, [challenge.opponentId]);
-}
-
-function rejectExpiredChallenge(challenge: Doc<"challenges">, now: number) {
-  if (!isCreatedAtExpired(challenge.createdAt, now, CHALLENGE_INVITE_TTL_MS)) return;
-  throw new ConvexError({ code: "INVALID_STATE", message: "Challenge has expired" });
-}
-
-/**
- * Shared guard for responding to a challenge invite (accept or decline): the
- * caller must be the invited opponent and the invite must still be pending.
- * Expiry is checked separately because only accept is gated on it — declining
- * an expired-but-pending invite should still dismiss it.
- */
-function assertRespondableByOpponent(
-  challenge: Doc<"challenges">,
-  userId: Id<"users">
-) {
-  if (challenge.opponentId !== userId) {
-    throw new ConvexError({
-      code: "NOT_AUTHORIZED",
-      message: "Only the invited opponent can respond to this challenge",
-    });
-  }
-  if (challenge.status !== "pending") {
-    throw new ConvexError({
-      code: "INVALID_STATE",
-      message: "Challenge is no longer pending",
-    });
-  }
 }
 
 async function resolveBossChallengeLives(
@@ -225,17 +206,7 @@ export const createChallenge = mutation({
   handler: async (ctx, { opponentId, themeIds, languages, duelDifficultyPreset, duelMode }) => {
     const { user: challenger } = await getAuthenticatedUser(ctx);
 
-    if (opponentId === challenger._id) {
-      throw new ConvexError({ code: "CANNOT_SELF_TARGET", message: "Cannot challenge yourself" });
-    }
-
-    const opponent = await ctx.db.get(opponentId);
-    if (!opponent) throw new ConvexError({ code: "NOT_FOUND", message: "Opponent not found" });
-
-    const areFriends = await areUsersFriendsInDb(ctx, challenger._id, opponentId);
-    if (!areFriends) {
-      throw new ConvexError({ code: "NOT_AUTHORIZED", message: "You can only challenge friends" });
-    }
+    await requireFriendToChallenge(ctx, challenger._id, opponentId);
 
     const resolvedThemes = await resolveAccessibleThemes(ctx, challenger._id, themeIds);
 
@@ -353,7 +324,8 @@ export const getInviteLanguageOptions = query({
     if (
       !challenge ||
       challenge.opponentId !== auth.user._id ||
-      challenge.status !== "pending"
+      challenge.status !== "pending" ||
+      challenge.ownWords
     ) {
       return null;
     }
@@ -384,12 +356,14 @@ export const getPendingChallenges = query({
     const auth = await getAuthenticatedUserOrNull(ctx);
     if (!auth) return [];
 
-    const pendingChallenges = await ctx.db
+    const allPendingChallenges = await ctx.db
       .query("challenges")
       .withIndex("by_opponent_status", (q) =>
         q.eq("opponentId", auth.user._id).eq("status", "pending")
       )
       .collect();
+    // Own-words challenges are answered on their own screen, see ownWordsChallenges.ts.
+    const pendingChallenges = allPendingChallenges.filter((challenge) => !challenge.ownWords);
 
     const challengerIds = Array.from(
       new Set(pendingChallenges.map((challenge) => challenge.challengerId))

@@ -196,7 +196,7 @@ const bossTypeValidator = v.union(v.literal("mini"), v.literal("big"));
 
 // A duel's chosen difficulty preset uses the same three levels as a question's
 // difficulty — one validator, not two near-identical copies.
-const duelDifficultyPresetValidator = difficultyLevelValidator;
+export const duelDifficultyPresetValidator = difficultyLevelValidator;
 
 export const duelModeValidator = v.union(
   v.literal(DUEL_MODES[0]),
@@ -314,6 +314,13 @@ export const duelDeckValidator = v.object({
   relayHardQuestions: v.optional(v.array(duelQuestionValidator)),
 });
 
+// What one player did in a finished round of an own-words duel. `pickedOption` is
+// left out when the round timed out and on sentence rounds, which have no option.
+const playedRoundSideValidator = v.object({
+  isCorrect: v.boolean(),
+  pickedOption: v.optional(v.string()),
+});
+
 // What the hints on the current question did to one language's options or tiles.
 const duelHintEffectsValidator = v.object({
   eliminatedOptions: v.optional(v.array(v.string())),
@@ -409,6 +416,7 @@ const challengeInvitePayloadValidator = v.object({
   duelDifficultyPreset: duelDifficultyPresetValidator,
   duelMode: duelModeValidator,
   languages: playerLanguagesValidator,
+  ownWords: v.optional(v.literal(true)),
 });
 export const notificationPayloadValidator = v.union(
   friendRequestPayloadValidator,
@@ -572,6 +580,10 @@ export default defineSchema({
     status: challengeStatusValidator,
     duelDifficultyPreset: duelDifficultyPresetValidator,
     duelMode: duelModeValidator,
+    // Own-words challenge: each player brings their own themes. `themeIds` are the
+    // challenger's, and `opponentThemeIds` is set when the friend accepts.
+    ownWords: v.optional(v.literal(true)),
+    opponentThemeIds: v.optional(v.array(v.id("themes"))),
     duelId: v.optional(v.id("duels")),
     createdAt: v.number(),
     acceptedAt: v.optional(v.number()),
@@ -593,6 +605,18 @@ export default defineSchema({
     ...sessionSourceFields,
     languages: playerLanguagesValidator,
     decks: perLanguage(duelDeckValidator),
+    // Own-words duels only, with `decks` left empty. Each player has their own
+    // items, so position N is a different English item for each of them. It is the
+    // same kind of round (word or sentence) with the same difficulty and points.
+    playerDecks: v.optional(
+      v.object({ challenger: duelDeckValidator, opponent: duelDeckValidator })
+    ),
+    // Own-words duels only: one entry per finished round, in played order.
+    playedRounds: v.optional(
+      v.array(
+        v.object({ challenger: playedRoundSideValidator, opponent: playedRoundSideValidator })
+      )
+    ),
     sourceType: duelSourceTypeValidator,
     livesTotal: v.optional(v.number()),
     livesRemaining: v.optional(v.number()),

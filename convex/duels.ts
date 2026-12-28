@@ -8,6 +8,7 @@ import { v } from "convex/values";
 import {
   getAuthenticatedUserOrNull,
   getDuelParticipant,
+  getOtherRole,
   type PlayerRole,
 } from "./helpers/auth";
 import {
@@ -15,7 +16,7 @@ import {
   summarizeSessionItems,
 } from "./helpers/sessionItems";
 import { buildViewerSafeDuel } from "./helpers/viewerSafeDuel";
-import { getPlayerDeck } from "../lib/duel/decks";
+import { getPlayerDeck, isOwnWordsDuel } from "../lib/duel/decks";
 
 export const getDuel = query({
   args: { duelId: v.id("duels") },
@@ -36,11 +37,16 @@ export const getDuel = query({
     ]);
     const viewerRole: PlayerRole = isChallenger ? "challenger" : "opponent";
 
-    const themes = await loadThemesByIds(ctx, duel.themeIds);
+    const viewerSafeDuel = buildViewerSafeDuel(duel, viewerRole);
+    const themes = await loadThemesByIds(ctx, viewerSafeDuel.themeIds as Id<"themes">[]);
     return {
-      duel: buildViewerSafeDuel(duel, viewerRole),
+      duel: viewerSafeDuel,
       themes: themes.map((sessionTheme) => ({ _id: sessionTheme._id, name: sessionTheme.name })),
       themeSummary: summarizeSessionItems(getPlayerDeck(duel, viewerRole).sessionItems),
+      // Set when the partner plays their own themes instead of the viewer's.
+      partnerThemeSummary: isOwnWordsDuel(duel)
+        ? summarizeSessionItems(getPlayerDeck(duel, getOtherRole(viewerRole)).sessionItems)
+        : null,
       viewerRole,
       viewer: {
         _id: auth.user._id,

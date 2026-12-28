@@ -38,6 +38,8 @@ export type EmailData = {
   recipientName: string;
   senderName?: string;
   themeName?: string;
+  /** Each player brings their own themes, so `themeName` is only the sender's. */
+  isOwnWordsChallenge?: boolean;
   scheduledTime?: string;
   deleteAt?: string;
   hoursLeft?: number;
@@ -76,6 +78,13 @@ const BODY_TEMPLATES = new Map<NotificationEmailTrigger, (data: EmailData) => Em
   ["immediate_challenge_invite", (data) => {
     const sender = data.senderName ?? "Someone";
     const theme = data.themeName ?? "a mystery theme";
+    if (data.isOwnWordsChallenge) {
+      return {
+        heading: `${sender} is calling you out!`,
+        body: `${sender} started an Own Words Duel. They play <strong>${theme}</strong> and you play your own words. Pick your language and themes, then find out who knows theirs better.`,
+        cta: "Pick your words",
+      };
+    }
     return {
       heading: `${sender} is calling you out!`,
       body: `Think you know <strong>${theme}</strong>? ${sender} doesn't think so. They just challenged you to a duel and the clock is ticking. Don't leave them hanging!`,

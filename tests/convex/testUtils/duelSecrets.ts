@@ -5,7 +5,7 @@
  */
 
 import { expect } from "vitest";
-import { getPlayerDeck, isMixedLanguageDuel } from "@/lib/duel/decks";
+import { getPlayerDeck, isMixedLanguageDuel, isOwnWordsDuel } from "@/lib/duel/decks";
 import type { DuelRole } from "@/lib/duelRole";
 import type { ViewerSafeDuelQuestion } from "@/convex/helpers/viewerSafeDuel";
 import { stripAnswerMarker } from "@/lib/stringUtils";
@@ -37,7 +37,8 @@ function withoutChoices(question: ViewerSafeDuelQuestion | null) {
 /** Fail if either player's view holds an answer that is still open for them. */
 export async function expectNoOpenAnswers(game: DuelGame): Promise<void> {
   const duel = game.stored;
-  const isMixed = isMixedLanguageDuel(duel);
+  // In both kinds of duel the partner has answers the viewer does not know.
+  const hasOwnAnswers = isMixedLanguageDuel(duel) || isOwnWordsDuel(duel);
 
   for (const viewer of ["challenger", "opponent"] as const) {
     const partner = otherRole(viewer);
@@ -46,17 +47,17 @@ export async function expectNoOpenAnswers(game: DuelGame): Promise<void> {
       ...view,
       duelQuestions: view.duelQuestions.map(withoutChoices),
       relayServedQuestion: withoutChoices(view.relayServedQuestion),
-      hintRequesterQuestion: null,
+      ...(isOwnWordsDuel(duel) ? {} : { hintRequesterQuestion: null }),
     });
     const everything = JSON.stringify(view);
 
-    for (const privateField of ["decks", "seed", "relayHardQuestions"]) {
+    for (const privateField of ["decks", "playerDecks", "playedRounds", "seed", "relayHardQuestions"]) {
       expect(view, `${viewer} receives ${privateField}`).not.toHaveProperty(privateField);
     }
 
     duel.itemOrder.forEach((_, position) => {
       const revealed = getRevealedRoles(game, viewer, position);
-      for (const role of isMixed ? [viewer, partner] : [viewer]) {
+      for (const role of hasOwnAnswers ? [viewer, partner] : [viewer]) {
         if (revealed.includes(role)) continue;
         const answer = stripAnswerMarker(game.storedAnswer(role, position));
         expect(searchable, `${viewer} can read "${answer}"`).not.toContain(answer);
@@ -65,9 +66,13 @@ export async function expectNoOpenAnswers(game: DuelGame): Promise<void> {
         );
       }
       // Relay shows both players the question the answerer is on, and a hint
-      // giver picks from the partner's options.
-      const givesHint = position === duel.currentItemIndex && duel.hintAccepted && duel.hintRequestedBy === partner;
-      if (!isMixed || revealed.includes(partner) || duel.duelMode === "relay" || givesHint) return;
+      // giver picks from the partner's options. In an own-words duel the game picks.
+      const givesHint =
+        !isOwnWordsDuel(duel) &&
+        position === duel.currentItemIndex &&
+        duel.hintAccepted &&
+        duel.hintRequestedBy === partner;
+      if (!hasOwnAnswers || revealed.includes(partner) || duel.duelMode === "relay" || givesHint) return;
       const partnerQuestion = getPlayerDeck(duel, partner).duelQuestions[position];
       const choices =
         partnerQuestion.kind === "word" ? partnerQuestion.options : partnerQuestion.tilePool;

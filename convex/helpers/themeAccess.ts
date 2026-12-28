@@ -1,6 +1,7 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { hasThemeAccess } from "../../lib/themeAccess";
+import { getUniqueThemeIds } from "../../lib/sessionItems";
 import { loadFriendshipsBetweenUsers } from "./relationshipPolicy";
 
 type CtxWithDb = QueryCtx | MutationCtx;
@@ -35,6 +36,24 @@ export function createThemeAccessLoader(ctx: CtxWithDb, userId: Id<"users">) {
     }
     return hasThemeAccess({ ...access, friendships: await friendships }) ? theme : null;
   };
+}
+
+/**
+ * The themes a challenge opens up for one player. In an own-words challenge that
+ * is only what they picked themselves: the other theme holds the other's answers.
+ */
+function getChallengeThemeIdsFor(
+  challenge: Doc<"challenges">,
+  userId: Id<"users">
+): Id<"themes">[] {
+  if (!challenge.ownWords || challenge.challengerId === userId) return challenge.themeIds;
+  return challenge.opponentThemeIds ?? [];
+}
+
+function getDuelThemeIdsFor(duel: Doc<"duels">, userId: Id<"users">): Id<"themes">[] {
+  if (!duel.playerDecks) return duel.themeIds;
+  const role = duel.challengerId === userId ? "challenger" : "opponent";
+  return getUniqueThemeIds(duel.playerDecks[role].sessionItems) as Id<"themes">[];
 }
 
 async function loadThemeAccessHistory(ctx: CtxWithDb, userId: Id<"users">) {
@@ -81,12 +100,12 @@ async function loadThemeAccessHistory(ctx: CtxWithDb, userId: Id<"users">) {
     challenges: [...challengesAsChallenger, ...challengesAsOpponent].map((challenge) => ({
       challengerId: challenge.challengerId,
       opponentId: challenge.opponentId,
-      themeIds: challenge.themeIds,
+      themeIds: getChallengeThemeIdsFor(challenge, userId),
     })),
     duels: [...duelsAsChallenger, ...duelsAsOpponent].map((duel) => ({
       challengerId: duel.challengerId,
       opponentId: duel.opponentId,
-      themeIds: duel.themeIds,
+      themeIds: getDuelThemeIdsFor(duel, userId),
     })),
     soloPracticeSessions: soloPracticeSessions.map((session) => ({
       userId: session.userId,

@@ -2,6 +2,7 @@ import { ConvexError } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import { TIMEOUT_ANSWER } from "../constants";
 import { forRole } from "../../lib/duelRole";
+import { getPlayerDeck, isOwnWordsDuel } from "../../lib/duel/decks";
 import {
   getLimitedLivesMissPatch,
   getHintClearFields,
@@ -122,6 +123,28 @@ export function getSabotageClearFields(): Partial<Doc<"duels">> {
   };
 }
 
+/** Keep what both players did, so an own-words duel can show it round by round. */
+function getPlayedRoundsPatch(duel: Doc<"duels">): Partial<Doc<"duels">> {
+  if (!isOwnWordsDuel(duel)) return {};
+  const buildSide = (role: PlayerRole) => {
+    const lastAnswer = duel[`${role}LastAnswer`];
+    const question = getPlayerDeck(duel, role).duelQuestions[duel.currentItemIndex];
+    const isTimeout = lastAnswer === undefined || lastAnswer === TIMEOUT_ANSWER;
+    return question.kind === "word"
+      ? {
+          isCorrect: lastAnswer === question.correctOption,
+          pickedOption: isTimeout ? undefined : lastAnswer,
+        }
+      : { isCorrect: !isTimeout };
+  };
+  return {
+    playedRounds: [
+      ...(duel.playedRounds ?? []),
+      { challenger: buildSide("challenger"), opponent: buildSide("opponent") },
+    ],
+  };
+}
+
 export function buildNextRoundPatch(
   duel: Doc<"duels">,
   nextItemIndex: number,
@@ -130,6 +153,7 @@ export function buildNextRoundPatch(
   return mirrorPatchForSelfDuel(
     {
       ...getHintProviderBonusPatch(duel),
+      ...getPlayedRoundsPatch(duel),
       currentItemIndex: nextItemIndex,
       challengerAnswered: false,
       opponentAnswered: false,
@@ -154,6 +178,7 @@ export function buildFinalCompletionPatch(
   return mirrorPatchForSelfDuel(
     {
       ...getHintProviderBonusPatch(duel),
+      ...getPlayedRoundsPatch(duel),
       status: "completed",
       currentItemIndex: lastRealIndex,
       challengerAnswered: false,
